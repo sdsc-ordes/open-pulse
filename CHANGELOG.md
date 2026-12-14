@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1](https://github.com/sdsc-ordes/open-pulse/compare/v2.2.0...v2.2.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* correct wrong numbers in CHAOSS metrics, project roll-ups and pipeline run status ([#263](https://github.com/sdsc-ordes/open-pulse/issues/263)) ([2eaef9d](https://github.com/sdsc-ordes/open-pulse/commit/2eaef9d1eb21924769b0290380ca978c97fdf6c8))
+* **release:** keep image archives out of the sdist ([#261](https://github.com/sdsc-ordes/open-pulse/issues/261)) ([2508a77](https://github.com/sdsc-ordes/open-pulse/commit/2508a7743b69f8dbec07f100ea09b8fcb299c126))
+
 ## [2.2.0](https://github.com/sdsc-ordes/open-pulse/compare/v2.1.0...v2.2.0) (2026-12-14)
 
 
