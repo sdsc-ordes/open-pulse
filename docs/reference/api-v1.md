@@ -65,6 +65,7 @@ its canonical target exists.
 ## Data plane
 
 ### Catalog & search
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | GET | `/api/v1/catalog` | `/api/hub/catalog` |
@@ -73,6 +74,7 @@ its canonical target exists.
 | GET | `/api/v1/catalog/autocomplete` | `/api/hub/autocomplete` |
 
 ### Collections *(kills the `/c/` abbreviation; grid becomes JSON)*
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | GET | `/api/v1/collections` | `/api/hub/collections` (was HTML) |
@@ -82,6 +84,7 @@ its canonical target exists.
 | GET | `/api/v1/collections/{name}/stats` | `/api/hub/c/{name}/stats` |
 
 ### Entities *(one JSON family, `?ref=`)*
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | SSE | `/api/v1/entities/resolve?ref=` | `/api/hub/resolve-stream/{ref}` |
@@ -98,6 +101,7 @@ The HTML facet panels move to `/ui/entity/*`. The `/api/hub/chaoss/{ref}` teaser
 is **removed** — its data comes from the Metrics API.
 
 ### Wanted backlog
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | GET | `/api/v1/wanted` | *new — data of `/hub/wanted`* |
@@ -105,6 +109,7 @@ is **removed** — its data comes from the Metrics API.
 | DELETE | `/api/v1/wanted/{id}` | `/api/hub/wanted/{id}` |
 
 ### Query consoles
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | POST | `/api/v1/query/sparql` | `/api/databases/sparql/query` **+** `/api/projects/sparql/query` |
@@ -116,6 +121,7 @@ is **removed** — its data comes from the Metrics API.
 | GET | `/api/v1/query/examples` | `/api/databases/examples` |
 
 ### Metrics *(already versioned — kept verbatim)*
+
 All `/api/v1/metrics/chaoss/*` endpoints stay unchanged (`topics`, catalogue,
 `metrics/{slug}`, per-repo, per-project, `overview`, `repos`). The older
 `/api/chaoss/v1/*` aliases fold into the deprecation harness.
@@ -123,6 +129,7 @@ All `/api/v1/metrics/chaoss/*` endpoints stay unchanged (`topics`, catalogue,
 ## Control plane
 
 ### Pipeline *(the `run-*` soup becomes a `runs` resource)*
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | GET/POST/DELETE | `/api/v1/pipeline/quests`, `/quests/{id}` | `/quests`, `/quest?path=`, `/create`, `DELETE /quest` |
@@ -133,6 +140,7 @@ All `/api/v1/metrics/chaoss/*` endpoints stay unchanged (`topics`, catalogue,
 | GET/DELETE | `/api/v1/pipeline/archives`, `/archives/{name}` | *(shape unchanged)* |
 
 ### Projects *(three `build-*` verbs → one discriminated build)*
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | POST | `/api/v1/projects/build` `{source: repos\|filters\|owner}` | `/build`, `/build-from-filters`, `/build-by-owner` |
@@ -141,6 +149,7 @@ All `/api/v1/metrics/chaoss/*` endpoints stay unchanged (`topics`, catalogue,
 | — | *removed* → `/api/v1/query/sparql` | `/api/projects/sparql/query` |
 
 ### Services & stack
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | GET | `/api/v1/services`, `/services/{name}/logs` | `/api/services/`, `/logs` |
@@ -148,6 +157,7 @@ All `/api/v1/metrics/chaoss/*` endpoints stay unchanged (`topics`, catalogue,
 | GET/POST | `/api/v1/stack/profiles`, `/up`, `/down`, `/status` | `/api/stack/*` (`ps` → `status`) |
 
 ### Proxies *(both standardize on `/upstream/{path}`)*
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | ANY | `/api/v1/crawler/upstream/{path}` | `/api/crawler/api/v1/{path}` |
@@ -156,6 +166,7 @@ All `/api/v1/metrics/chaoss/*` endpoints stay unchanged (`topics`, catalogue,
 | GET | `/api/v1/{crawler,extractor}/docs`, `/openapi.json` | *(shape unchanged)* |
 
 ### System · AI · Tokens
+
 | Method | Canonical | Replaces |
 |---|---|---|
 | GET | `/api/v1/system/resources` | `/api/admin/resources` |
@@ -168,6 +179,7 @@ All `/api/v1/metrics/chaoss/*` endpoints stay unchanged (`topics`, catalogue,
 | GET | `/api/v1/tokens/{id}/activity` | `/api/users/{id}/activity` |
 
 ## Meta & auth *(unversioned)*
+
 | Method | Path | Note |
 |---|---|---|
 | GET | `/healthz`, `/version` | unchanged |
