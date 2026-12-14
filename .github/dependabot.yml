@@ -4,6 +4,7 @@ updates:
   # GitHub Actions used by workflows in .github/workflows.
   # Dependabot will update the SHA pin and the trailing `# vX.Y.Z` comment together.
   - package-ecosystem: github-actions
+    target-branch: develop
     directory: "/"
     schedule:
       interval: weekly
@@ -25,6 +26,7 @@ updates:
 
   # Python dependencies declared in pyproject.toml (project + dependency-groups).
   - package-ecosystem: pip
+    target-branch: develop
     directory: "/"
     schedule:
       interval: weekly
@@ -47,6 +49,7 @@ updates:
   # Docker base images used by built artefacts and the devcontainer.
   # Compose service images (infra/services/**) use docker-compose, handled below.
   - package-ecosystem: docker
+    target-branch: develop
     directories:
       - "/tools/images"
       - "/.devcontainer"
@@ -65,6 +68,7 @@ updates:
 
   # Compose-managed images for the local services stack.
   - package-ecosystem: docker-compose
+    target-branch: develop
     directories:
       - "/infra/open-pulse-stack"
       - "/infra/services/oxigraph"
@@ -86,6 +90,7 @@ updates:
 
   # Docusaurus site dependencies.
   - package-ecosystem: npm
+    target-branch: develop
     directory: "/docs-site"
     schedule:
       interval: weekly
