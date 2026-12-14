@@ -486,6 +486,280 @@ def _xsd_datetime(dt: datetime) -> str:
     return f'"{_iso(dt)}"^^xsd:dateTime'
 
 
+# ── OpenSearch helpers: git origin forms + exact per-author buckets ──────
+
+_GIT_SEARCH_PATH = "/git_*_enriched/_search"
+
+# How long a resolved origin form is remembered. A repo page computes
+# dozens of metrics in one go; they should share one probe.
+_ORIGIN_FORMS_TTL_S = 300.0
+_origin_forms_cache: dict[str, tuple[float, list[str]]] = {}
+
+
+def _git_origin_forms(full: str) -> list[str]:
+    """The ``origin`` value(s) the git index holds for ``owner/repo``.
+
+    GrimoireLab's git backend indexes the clone URL verbatim, so a repo
+    lives under ``https://github.com/owner/repo`` *or* the same URL with
+    a ``.git`` suffix, depending on how it was written in projects.json
+    (the UI strips the suffix). Both forms are returned so a query
+    matches either.
+
+    Some repos are indexed under **both** forms — the same commits
+    twice. Matching both there would double every commit count, so a
+    cheap probe picks the form with more documents (the fuller copy;
+    the suffix-less one on a tie) and only that form is returned.
+    """
+    base = f"https://github.com/{full}"
+    both = [base, base + ".git"]
+    now = datetime.now(timezone.utc).timestamp()
+    cached = _origin_forms_cache.get(full)
+    if cached is not None and cached[0] > now:
+        return list(cached[1])
+    probe = {
+        "size": 0,
+        "query": {"terms": {"origin": both}},
+        "aggs": {"forms": {"terms": {"field": "origin", "size": 2}}},
+    }
+    raw = os_mod._post(_GIT_SEARCH_PATH, probe)
+    if raw is None:
+        # Unreachable — don't cache; the metric's own query reports it.
+        return both
+    counts = {
+        b.get("key"): int(b.get("doc_count") or 0)
+        for b in (raw.get("aggregations") or {}).get("forms", {}).get("buckets", [])
+    }
+    forms = both
+    if all(counts.get(f) for f in both):
+        forms = [max(both, key=lambda f: counts[f])]
+    if len(_origin_forms_cache) > 20_000:
+        _origin_forms_cache.clear()
+    _origin_forms_cache[full] = (now + _ORIGIN_FORMS_TTL_S, forms)
+    return list(forms)
+
+
+def _origin_filter(full: str) -> dict[str, Any]:
+    """Query clause selecting one repo's commits in ``git_*_enriched``,
+    whichever ``origin`` form (with / without ``.git``) it was indexed
+    under. See :func:`_git_origin_forms`.
+    """
+    return {"terms": {"origin": _git_origin_forms(full)}}
+
+
+# Per-author metrics page through a ``composite`` aggregation instead of
+# a size-capped ``terms`` agg: the long tail of low-commit authors is
+# exactly what "new" / "occasional" / "inactive" measure, and a terms
+# agg drops that tail first.
+_AUTHOR_PAGE_SIZE = 5000
+_AUTHOR_BUCKET_CAP = 200_000
+
+
+def _author_page_body(
+    query: dict[str, Any], *, first: bool = False, last: bool = False
+) -> dict[str, Any]:
+    """First-page request for the per-author composite aggregation.
+
+    One bucket per ``(author_uuid, author_name)`` pair. ``author_uuid``
+    is the SortingHat identity the ``contributors`` metric counts, so
+    alias rows are merged per uuid client-side; ``missing_bucket`` keeps
+    commits without a uuid, which then fall back to ``author_name``.
+    """
+    composite: dict[str, Any] = {
+        "composite": {
+            "size": _AUTHOR_PAGE_SIZE,
+            "sources": [
+                {"uuid": {"terms": {"field": "author_uuid", "missing_bucket": True}}},
+                {"name": {"terms": {"field": "author_name", "missing_bucket": True}}},
+            ],
+        }
+    }
+    sub: dict[str, Any] = {}
+    if first:
+        sub["first"] = {"min": {"field": "grimoire_creation_date"}}
+    if last:
+        sub["last"] = {"max": {"field": "grimoire_creation_date"}}
+    if sub:
+        composite["aggs"] = sub
+    return {
+        "size": 0,
+        "track_total_hits": True,
+        "query": query,
+        "aggs": {"by_author": composite},
+    }
+
+
+def _collect_authors(body: dict[str, Any]) -> dict[str, Any] | None:
+    """Run ``body`` (from :func:`_author_page_body`) and follow
+    ``after_key`` until every page is read.
+
+    Returns ``None`` when any page fails — a partial list would be a
+    silent truncation. Otherwise a dict with:
+
+    * ``authors`` — one entry per person, most commits first:
+      ``{"key", "label", "doc_count", "first", "last"}`` (dates in epoch
+      ms or ``None``);
+    * ``total_commits`` — the true hit count of the query;
+    * ``pages`` — number of requests made;
+    * ``truncated`` — ``True`` only if :data:`_AUTHOR_BUCKET_CAP` buckets
+      were read and more remained.
+    """
+    page_body = json.loads(json.dumps(body))  # private copy; ``after`` mutates
+    rows: list[dict[str, Any]] = []
+    total_commits: int | None = None
+    pages = 0
+    truncated = False
+    while True:
+        raw = os_mod._post(_GIT_SEARCH_PATH, page_body)
+        if raw is None:
+            return None
+        pages += 1
+        if total_commits is None:
+            hits_total = (raw.get("hits") or {}).get("total")
+            if isinstance(hits_total, dict) and hits_total.get("value") is not None:
+                total_commits = int(hits_total["value"])
+        agg = (raw.get("aggregations") or {}).get("by_author") or {}
+        page = agg.get("buckets") or []
+        rows.extend(page)
+        after = agg.get("after_key")
+        if len(page) < _AUTHOR_PAGE_SIZE or not after:
+            break
+        if len(rows) >= _AUTHOR_BUCKET_CAP:
+            truncated = True
+            break
+        page_body["aggs"]["by_author"]["composite"]["after"] = after
+
+    people: dict[str, dict[str, Any]] = {}
+    for b in rows:
+        key_obj = b.get("key") or {}
+        name = key_obj.get("name") or ""
+        key = key_obj.get("uuid") or f"name:{name}"
+        cnt = int(b.get("doc_count") or 0)
+        p = people.get(key)
+        if p is None:
+            p = people[key] = {
+                "key": key,
+                "label": name,
+                "doc_count": 0,
+                "first": None,
+                "last": None,
+                "_label_count": -1,
+            }
+        p["doc_count"] += cnt
+        if name and cnt > p["_label_count"]:
+            # Show the alias the person commits under most often.
+            p["label"], p["_label_count"] = name, cnt
+        first = (b.get("first") or {}).get("value")
+        last = (b.get("last") or {}).get("value")
+        if first is not None and (p["first"] is None or first < p["first"]):
+            p["first"] = first
+        if last is not None and (p["last"] is None or last > p["last"]):
+            p["last"] = last
+    authors = sorted(people.values(), key=lambda p: (-p["doc_count"], p["label"]))
+    for p in authors:
+        del p["_label_count"]
+    if total_commits is None:
+        # No hit total in the response → the bucket sum is the best we
+        # have (and it is exact when the pagination ran to the end).
+        total_commits = sum(p["doc_count"] for p in authors)
+    return {
+        "authors": authors,
+        "total_commits": total_commits,
+        "pages": pages,
+        "truncated": truncated,
+    }
+
+
+def _author_truncation_note(stats: dict[str, Any]) -> str:
+    """Explicit marker for results cut at :data:`_AUTHOR_BUCKET_CAP`."""
+    if not stats.get("truncated"):
+        return ""
+    return f" · truncated at {_AUTHOR_BUCKET_CAP:,} author buckets"
+
+
+def _author_recipe_prelude(trace_no: int, body: dict[str, Any]) -> dict[str, str]:
+    """Recipe snippets (``python`` / ``bash`` / ``js``) that rebuild the
+    per-person ``authors`` list from trace ``trace_no`` the same way
+    :func:`_collect_authors` does: follow ``after_key`` across pages,
+    then merge alias rows per ``author_uuid``. Each metric appends its
+    own one-line filter over ``authors``.
+    """
+    n = trace_no
+    path = _API_PATH_BY_ENGINE["opensearch"]
+    page, cap = _AUTHOR_PAGE_SIZE, _AUTHOR_BUCKET_CAP
+    python = (
+        "# Read every composite page (follow after_key), then merge alias rows per person.\n"
+        f"rows, resp = [], r{n}\n"
+        "while True:\n"
+        "    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n"
+        "    page = agg.get('buckets', [])\n"
+        "    rows.extend(page)\n"
+        f"    if len(page) < {page} or not agg.get('after_key') or len(rows) >= {cap}:\n"
+        "        break\n"
+        f"    body{n}['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n"
+        f"    resp = post({path!r}, body{n})\n"
+        "people = {}\n"
+        "for b in rows:\n"
+        "    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n"
+        "    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n"
+        "    p['doc_count'] += b['doc_count']\n"
+        "    first = (b.get('first') or {}).get('value')\n"
+        "    last = (b.get('last') or {}).get('value')\n"
+        "    if first is not None:\n"
+        "        p['first'] = first if p['first'] is None else min(p['first'], first)\n"
+        "    if last is not None:\n"
+        "        p['last'] = last if p['last'] is None else max(p['last'], last)\n"
+        "authors = sorted(people.values(), key=lambda p: -p['doc_count'])\n"
+    )
+    bash = (
+        "# Read every composite page (follow after_key), then merge alias rows per person.\n"
+        f'rows=$(mktemp); resp="$r{n}"; page_body="$body{n}"\n'
+        "while :; do\n"
+        '  echo "$resp" | jq -c \'.raw.aggregations.by_author.buckets[]?\' >> "$rows"\n'
+        "  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n"
+        "  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n"
+        f'  if [ "$n_page" -lt {page} ] || [ -z "$after" ] || [ "$(wc -l < "$rows")" -ge {cap} ]; then break; fi\n'
+        '  page_body=$(echo "$page_body" | jq -c --argjson a "$after" '
+        "'.query.aggs.by_author.composite.after = $a')\n"
+        '  resp=$(curl -sf -u "$AUTH" -H "content-type: application/json" \\\n'
+        f'        -X POST "$BASE{path}" --data "$page_body")\n'
+        "done\n"
+        'authors=$(jq -sc \'[group_by(if (.key.uuid // "") != "" then .key.uuid '
+        'else "name:" + (.key.name // "") end)[] | '
+        "{doc_count: (map(.doc_count) | add), "
+        "first: (map(.first.value | select(. != null)) | min), "
+        "last: (map(.last.value | select(. != null)) | max)}] "
+        '| sort_by(-.doc_count)\' "$rows")\n'
+        'rm -f "$rows"\n'
+    )
+    js = (
+        "// Read every composite page (follow after_key), then merge alias rows per person.\n"
+        f"const pageBody = {json.dumps({'mode': 'dsl', 'query': body})};\n"
+        "const rows = [];\n"
+        f"let resp = r{n};\n"
+        "for (;;) {\n"
+        "  const agg = resp.raw?.aggregations?.by_author || {};\n"
+        "  const page = agg.buckets || [];\n"
+        "  for (const b of page) rows.push(b);\n"
+        f"  if (page.length < {page} || !agg.after_key || rows.length >= {cap}) break;\n"
+        "  pageBody.query.aggs.by_author.composite.after = agg.after_key;\n"
+        f"  resp = await post({json.dumps(path)}, pageBody);\n"
+        "}\n"
+        "const people = new Map();\n"
+        "for (const b of rows) {\n"
+        "  const key = b.key.uuid || 'name:' + (b.key.name || '');\n"
+        "  const p = people.get(key) || { doc_count: 0, first: null, last: null };\n"
+        "  p.doc_count += b.doc_count;\n"
+        "  const first = b.first?.value ?? null;\n"
+        "  const last = b.last?.value ?? null;\n"
+        "  if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n"
+        "  if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n"
+        "  people.set(key, p);\n"
+        "}\n"
+        "const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n"
+    )
+    return {"python": python, "bash": bash, "js": js}
+
+
 # ── Metric 1 · Contributors ───────────────────────────────────────────────
 
 
@@ -585,7 +859,7 @@ def _metric_contributors(
         "query": {
             "bool": {
                 "must": [
-                    {"term": {"origin": origin}},
+                    _origin_filter(full),
                     {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
                 ]
             }
@@ -803,39 +1077,23 @@ def _metric_new_contributors(
             )
         )
 
-    # ── OpenSearch — terms agg + min(date) sub-agg, filter in Python ──
-    # bucket_selector / having would push the filter into the cluster
-    # but isn't always enabled; doing it client-side keeps this code
-    # readable and the response payload tiny (one bucket per author).
+    # ── OpenSearch — per-author min(date), filter in Python ──────────
+    # Paginated composite agg (every author, not a top-N): new authors
+    # are low-commit, so a size-capped terms agg drops them first.
     origin = f"https://github.com/{full}"
-    body = {
-        "size": 0,
-        "query": {"term": {"origin": origin}},
-        "aggs": {
-            "by_author": {
-                "terms": {"field": "author_name", "size": 1000},
-                "aggs": {"first_commit": {"min": {"field": "grimoire_creation_date"}}},
-            }
-        },
-    }
+    body = _author_page_body(_origin_filter(full), first=True)
     body_text = json.dumps(body, indent=2)
-    raw = os_mod._post("/git_*_enriched/_search", body)
-    if raw is not None:
-        buckets = (
-            (raw.get("aggregations") or {}).get("by_author", {}).get("buckets", [])
-        )
+    stats = _collect_authors(body)
+    if stats is not None:
+        buckets = stats["authors"]
         cutoff_ms = int(cutoff.timestamp() * 1000)
-        new = [
-            b
-            for b in buckets
-            if (b.get("first_commit", {}).get("value") or 0) >= cutoff_ms
-        ]
+        new = [b for b in buckets if (b["first"] or 0) >= cutoff_ms]
         values["opensearch"] = len(new)
         for b in new[:8]:
-            ts = int(b.get("first_commit", {}).get("value") or 0) // 1000
+            ts = int(b["first"] or 0) // 1000
             examples.append(
                 {
-                    "label": b.get("key", ""),
+                    "label": b["label"],
                     "detail": datetime.fromtimestamp(ts, tz=timezone.utc)
                     .date()
                     .isoformat(),
@@ -852,7 +1110,10 @@ def _metric_new_contributors(
                     f"with first ≥ {cutoff_iso[:10]} client-side"
                 ),
                 query=body_text,
-                result_summary=f"{len(new)} new authors out of {len(buckets)} total",
+                result_summary=(
+                    f"{len(new)} new authors out of {len(buckets)} total"
+                    + _author_truncation_note(stats)
+                ),
             )
         )
     else:
@@ -888,7 +1149,7 @@ def _metric_new_contributors(
                 queries=traces,
                 notes="Couldn't reach either store with first-contribution data.",
                 unification=(
-                    "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (terms agg + min commit date per author, filtered client-side)."
+                    "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side)."
                 ),
             )
         winner = observed[0]
@@ -898,9 +1159,13 @@ def _metric_new_contributors(
     if values["sparql"] is not None:
         bits.append(f"SPARQL: {values['sparql']}")
     if values["opensearch"] is not None:
-        bits.append(f"OpenSearch: {values['opensearch']}")
+        bits.append(
+            f"OpenSearch: {values['opensearch']}"
+            + (_author_truncation_note(stats) if stats else "")
+        )
 
     _ci = cutoff if isinstance(cutoff, str) else cutoff_iso
+    _pre = _author_recipe_prelude(2, body)
     nc_recipes = _build_recipes(
         label="new_contributors",
         traces=traces,
@@ -917,13 +1182,16 @@ def _metric_new_contributors(
             },
         ],
         combine={
-            "python": "cutoff_ms = int(_dt.datetime.fromisoformat('{cutoff_iso}').timestamp() * 1000) if '{cutoff_iso}' else 0\nbuckets = v2.get('raw', {}).get('aggregations', {}).get('by_author', {}).get('buckets', [])\nv2_count = sum(1 for b in buckets if (b.get('first_commit', {}).get('value') or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)".replace(
+            "python": _pre["python"]
+            + "cutoff_ms = int(__import__('datetime').datetime.fromisoformat('{cutoff_iso}').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)".replace(
                 "{cutoff_iso}", _ci
             ),
-            "bash": 'cutoff_ms=$(python3 -c \'import datetime as d; print(int(d.datetime.fromisoformat("{cutoff_iso}").timestamp()*1000))\')\nv2_count=$(echo "$v2" | jq --argjson c "$cutoff_ms" \'[.raw.aggregations.by_author.buckets[] | select((.first_commit.value // 0) >= $c)] | length\')\nif [ "$v1" -gt 0 ]; then headline=$v1; elif [ "$v2_count" -gt 0 ]; then headline=$v2_count; else headline=0; fi'.replace(
+            "bash": _pre["bash"]
+            + 'cutoff_ms=$(python3 -c \'import datetime as d; print(int(d.datetime.fromisoformat("{cutoff_iso}").timestamp()*1000))\')\nv2_count=$(echo "$authors" | jq --argjson c "$cutoff_ms" \'[.[] | select((.first // 0) >= $c)] | length\')\nif [ "$v1" -gt 0 ]; then headline=$v1; elif [ "$v2_count" -gt 0 ]; then headline=$v2_count; else headline=0; fi'.replace(
                 "{cutoff_iso}", _ci
             ),
-            "js": "const cutoffMs = new Date('{cutoff_iso}').getTime();\nconst buckets = v2.raw?.aggregations?.by_author?.buckets || [];\nconst v2Count = buckets.filter(b => (b.first_commit?.value || 0) >= cutoffMs).length;\nconst headline = [v1, v2Count].find(v => v) || 0;".replace(
+            "js": _pre["js"]
+            + "const cutoffMs = new Date('{cutoff_iso}').getTime();\nconst v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\nconst headline = [v1, v2Count].find(v => v) || 0;".replace(
                 "{cutoff_iso}", _ci
             ),
         },
@@ -941,8 +1209,9 @@ def _metric_new_contributors(
             "first ever contribution to anything. Counts can differ "
             "between SPARQL and OpenSearch because the crawler "
             "deduplicates by GitHub login while GrimoireLab buckets by "
-            "git author_name (which may include several aliases per "
-            "person)."
+            "``author_uuid`` (the SortingHat identity the *contributors* "
+            "metric counts; ``author_name`` only where a commit has no "
+            "uuid). Every author is read (paginated), not a top-N."
         ),
         examples=examples,
     )
@@ -1544,7 +1813,7 @@ def _metric_activity_dates(
         "query": {
             "bool": {
                 "must": [
-                    {"term": {"origin": origin}},
+                    _origin_filter(full),
                     {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
                 ]
             }
@@ -2569,7 +2838,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
         "query": {
             "bool": {
                 "must": [
-                    {"term": {"origin": origin}},
+                    _origin_filter(full),
                     {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
                 ]
             }
@@ -2750,25 +3019,22 @@ def _metric_absence_factor(
     abs_recipes = None
 
     origin = f"https://github.com/{full}"
-    # 500 author buckets is more than enough for any single-repo
-    # window — once a repo has 500+ committers, the bus factor is
-    # almost certainly large and the long tail doesn't change the
-    # answer.
-    body = {
-        "size": 0,
-        "query": {
+    # Every author in the window (paginated composite agg) and the
+    # true commit total as the denominator — a top-N terms agg would
+    # leave the long tail out of "half of all commits".
+    body = _author_page_body(
+        {
             "bool": {
                 "must": [
-                    {"term": {"origin": origin}},
+                    _origin_filter(full),
                     {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
                 ]
             }
-        },
-        "aggs": {"by_author": {"terms": {"field": "author_name", "size": 500}}},
-    }
+        }
+    )
     body_text = json.dumps(body, indent=2)
-    raw = os_mod._post("/git_*_enriched/_search", body)
-    if raw is None:
+    stats = _collect_authors(body)
+    if stats is None:
         traces.append(
             QueryTrace(
                 store="OpenSearch",
@@ -2789,13 +3055,13 @@ def _metric_absence_factor(
             queries=traces,
             notes="No git activity indexed for this repo.",
             unification=(
-                "Walk descending **OpenSearch** terms agg until cumulative commits ≥ 50 %. Headline = N at threshold; example list shows each top contributor's share."
+                "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share."
             ),
         )
 
-    buckets = (raw.get("aggregations") or {}).get("by_author", {}).get("buckets", [])
-    total = sum(int(b.get("doc_count") or 0) for b in buckets)
-    if total == 0:
+    buckets = stats["authors"]
+    total = stats["total_commits"]
+    if total == 0 or not buckets:
         traces.append(
             QueryTrace(
                 store="OpenSearch",
@@ -2815,7 +3081,7 @@ def _metric_absence_factor(
             queries=traces,
             notes="Widen the window — the bus factor needs at least one commit.",
             unification=(
-                "Walk descending **OpenSearch** terms agg until cumulative commits ≥ 50 %. Headline = N at threshold; example list shows each top contributor's share."
+                "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share."
             ),
         )
 
@@ -2825,12 +3091,12 @@ def _metric_absence_factor(
     top_share: list[dict[str, str]] = []
     half = 0.5 * total
     for i, b in enumerate(buckets):
-        cnt = int(b.get("doc_count") or 0)
+        cnt = b["doc_count"]
         cumul += cnt
         factor = i + 1
         top_share.append(
             {
-                "label": b.get("key") or "(anonymous)",
+                "label": b["label"] or "(anonymous)",
                 "detail": f"{cnt} commits · {cnt / total:.0%}",
                 "source": "OpenSearch",
             }
@@ -2859,6 +3125,7 @@ def _metric_absence_factor(
             result_summary=(
                 f"{len(buckets)} contributors · top {factor} = "
                 f"{cumul / total:.0%} of {total} commits"
+                + _author_truncation_note(stats)
             ),
         )
     )
@@ -2868,18 +3135,19 @@ def _metric_absence_factor(
     # whole contributor pool, not just the ones in the 50 % cut.
     rank_items: list[dict[str, Any]] = []
     if buckets:
-        top = buckets[0].get("doc_count", 0) or 1
+        top = buckets[0]["doc_count"] or 1
         for b in buckets[:8]:
-            cnt = int(b.get("doc_count") or 0)
+            cnt = b["doc_count"]
             rank_items.append(
                 {
-                    "label": b.get("key") or "(anonymous)",
+                    "label": b["label"] or "(anonymous)",
                     "value": cnt,
                     "share": cnt / total if total else 0,
                     "bar": cnt / top,  # 0..1 for the bar width
                 }
             )
 
+    _pre = _author_recipe_prelude(1, body)
     abs_recipes = _build_recipes(
         label="absence_factor",
         traces=traces,
@@ -2891,9 +3159,12 @@ def _metric_absence_factor(
             },
         ],
         combine={
-            "python": "buckets = v1.get('raw', {}).get('aggregations', {}).get('by_author', {}).get('buckets', [])\ntotal = sum(b['doc_count'] for b in buckets)\nhalf = 0.5 * total\nheadline = 0\ncumul = 0\nfor i, b in enumerate(buckets):\n    cumul += b['doc_count']\n    headline = i + 1\n    if cumul >= half:\n        break",
-            "bash": 'buckets=$(echo "$v1" | jq -c \'.raw.aggregations.by_author.buckets // []\')\ntotal=$(echo "$buckets" | jq \'[.[] | .doc_count] | add // 0\')\nheadline=$(echo "$buckets" | python3 -c \'import sys, json; bs=json.load(sys.stdin); t=sum(b["doc_count"] for b in bs); half=t*0.5; c=0; f=0\nfor i,b in enumerate(bs):\n    c+=b["doc_count"]; f=i+1\n    if c>=half: break\nprint(f)\')',
-            "js": "const buckets = v1.raw?.aggregations?.by_author?.buckets || [];\nconst total = buckets.reduce((s, b) => s + b.doc_count, 0);\nconst half = total * 0.5;\nlet headline = 0, cumul = 0;\nfor (let i = 0; i < buckets.length; i++) {\n  cumul += buckets[i].doc_count;\n  headline = i + 1;\n  if (cumul >= half) break;\n}",
+            "python": _pre["python"]
+            + "total = sum(a['doc_count'] for a in authors)\nhalf = 0.5 * total\nheadline = 0\ncumul = 0\nfor i, a in enumerate(authors):\n    cumul += a['doc_count']\n    headline = i + 1\n    if cumul >= half:\n        break",
+            "bash": _pre["bash"]
+            + 'headline=$(echo "$authors" | python3 -c \'import sys, json; bs=json.load(sys.stdin); t=sum(b["doc_count"] for b in bs); half=t*0.5; c=0; f=0\nfor i,b in enumerate(bs):\n    c+=b["doc_count"]; f=i+1\n    if c>=half: break\nprint(f)\')',
+            "js": _pre["js"]
+            + "const total = authors.reduce((s, a) => s + a.doc_count, 0);\nconst half = total * 0.5;\nlet headline = 0, cumul = 0;\nfor (let i = 0; i < authors.length; i++) {\n  cumul += authors[i].doc_count;\n  headline = i + 1;\n  if (cumul >= half) break;\n}",
         },
     )
     return MetricResult(
@@ -2903,7 +3174,7 @@ def _metric_absence_factor(
         label=regime,
         secondary=(
             f"top {factor} of {len(buckets)} contributors carry "
-            f"{cumul / total:.0%} of {total} commits"
+            f"{cumul / total:.0%} of {total} commits" + _author_truncation_note(stats)
         ),
         queries=traces,
         examples=top_share[:8],
@@ -2937,22 +3208,12 @@ def _metric_demographics(
     # Single query that gives us per-author first + last commit dates
     # AND commit counts — enough to compute every demographic bucket
     # we need.
-    body = {
-        "size": 0,
-        "query": {"term": {"origin": origin}},
-        "aggs": {
-            "by_author": {
-                "terms": {"field": "author_name", "size": 500},
-                "aggs": {
-                    "first": {"min": {"field": "grimoire_creation_date"}},
-                    "last": {"max": {"field": "grimoire_creation_date"}},
-                },
-            }
-        },
-    }
+    # Paginated composite agg, so "total contributors" really is every
+    # author rather than the first N buckets.
+    body = _author_page_body(_origin_filter(full), first=True, last=True)
     body_text = json.dumps(body, indent=2)
-    raw = os_mod._post("/git_*_enriched/_search", body)
-    if raw is None:
+    stats = _collect_authors(body)
+    if stats is None:
         traces.append(
             QueryTrace(
                 store="OpenSearch",
@@ -2973,13 +3234,23 @@ def _metric_demographics(
             queries=traces,
             notes="No git activity indexed for this repo.",
             unification=(
-                "**OpenSearch** terms agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side."
+                "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side."
             ),
         )
 
-    buckets = (raw.get("aggregations") or {}).get("by_author", {}).get("buckets", [])
+    buckets = stats["authors"]
     total_contribs = len(buckets)
     if total_contribs == 0:
+        traces.append(
+            QueryTrace(
+                store="OpenSearch",
+                engine="opensearch",
+                mode="dsl",
+                title=f"Per-author first/last commit + count on {origin}",
+                query=body_text,
+                result_summary="0 contributors",
+            )
+        )
         return MetricResult(
             recipes=dem_recipes,
             slug="project_demographics",
@@ -2989,19 +3260,19 @@ def _metric_demographics(
             queries=traces,
             notes="No commits indexed for this repo.",
             unification=(
-                "**OpenSearch** terms agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side."
+                "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side."
             ),
         )
 
-    total_commits = sum(int(b.get("doc_count") or 0) for b in buckets)
+    total_commits = stats["total_commits"]
 
-    # "Core" = smallest set covering 80 % of commits (sorted desc by
-    # default). The bus factor uses 50 %; this is the wider "who
-    # carries the work" view.
+    # "Core" = smallest set covering 80 % of commits (authors come
+    # sorted desc by commit count). The bus factor uses 50 %; this is
+    # the wider "who carries the work" view.
     core = 0
     cumul = 0
     for i, b in enumerate(buckets):
-        cumul += int(b.get("doc_count") or 0)
+        cumul += b["doc_count"]
         if cumul >= 0.8 * total_commits:
             core = i + 1
             break
@@ -3010,15 +3281,9 @@ def _metric_demographics(
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     ninety_days_ms = 90 * 86400 * 1000
     one_eighty_days_ms = 180 * 86400 * 1000
-    recent = sum(
-        1
-        for b in buckets
-        if int((b.get("first") or {}).get("value") or 0) >= now_ms - ninety_days_ms
-    )
+    recent = sum(1 for b in buckets if int(b["first"] or 0) >= now_ms - ninety_days_ms)
     dormant = sum(
-        1
-        for b in buckets
-        if int((b.get("last") or {}).get("value") or 0) < now_ms - one_eighty_days_ms
+        1 for b in buckets if int(b["last"] or 0) < now_ms - one_eighty_days_ms
     )
 
     traces.append(
@@ -3030,7 +3295,7 @@ def _metric_demographics(
             query=body_text,
             result_summary=(
                 f"{total_contribs} contributors · core {core} · "
-                f"recent {recent} · dormant {dormant}"
+                f"recent {recent} · dormant {dormant}" + _author_truncation_note(stats)
             ),
         )
     )
@@ -3042,15 +3307,15 @@ def _metric_demographics(
     #   recent  — first commit in last 90 d AND not already core
     #   dormant — last commit predates 180 d AND not core
     #   other   — middle of the pack
-    core_set = {b.get("key") for b in buckets[:core]}
+    core_set = {b["key"] for b in buckets[:core]}
     recent_set: set[str] = set()
     dormant_set: set[str] = set()
     for b in buckets:
-        key = b.get("key")
+        key = b["key"]
         if key in core_set:
             continue
-        first_val = int((b.get("first") or {}).get("value") or 0)
-        last_val = int((b.get("last") or {}).get("value") or 0)
+        first_val = int(b["first"] or 0)
+        last_val = int(b["last"] or 0)
         if first_val >= now_ms - ninety_days_ms:
             recent_set.add(key)
         elif last_val < now_ms - one_eighty_days_ms:
@@ -3065,31 +3330,30 @@ def _metric_demographics(
         {"label": "dormant", "value": len(dormant_set), "tone": "danger"},
     ]
 
+    _pre = _author_recipe_prelude(1, body)
     dem_recipes = _build_recipes(
         label="project_demographics",
         traces=traces,
-        extracts=[
-            {
-                "python": "len(r1.get('raw', {}).get('aggregations', {}).get('by_author', {}).get('buckets', []))",
-                "bash": ".raw.aggregations.by_author.buckets | length",
-                "js": "(r1.raw?.aggregations?.by_author?.buckets || []).length",
-            },
-        ],
+        extracts=[{"python": "r1", "bash": ".", "js": "r1"}],
         combine={
-            "python": "headline = v1",
-            "bash": "headline=$v1",
-            "js": "const headline = v1;",
+            "python": _pre["python"] + "headline = len(authors)",
+            "bash": _pre["bash"] + "headline=$(echo \"$authors\" | jq 'length')",
+            "js": _pre["js"] + "const headline = authors.length;",
         },
     )
     return MetricResult(
         recipes=dem_recipes,
         slug="project_demographics",
         value=str(total_contribs),
-        label="total contributors (all-time, OpenSearch)",
+        label=(
+            "contributors (all-time, OpenSearch — truncated)"
+            if stats["truncated"]
+            else "total contributors (all-time, OpenSearch)"
+        ),
         secondary=(
             f"core {core} (80 % of {total_commits} commits) · "
             f"recent arrivals {recent} (last 90 d) · "
-            f"dormant {dormant} (no commit in 180 d)"
+            f"dormant {dormant} (no commit in 180 d)" + _author_truncation_note(stats)
         ),
         queries=traces,
         visual={"kind": "stacked_bar", "segments": segments},
@@ -3148,7 +3412,7 @@ def _metric_bot_activity(
         "query": {
             "bool": {
                 "must": [
-                    {"term": {"origin": origin}},
+                    _origin_filter(full),
                     {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
                 ]
             }
@@ -3607,7 +3871,7 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
         "query": {
             "bool": {
                 "must": [
-                    {"term": {"origin": origin}},
+                    _origin_filter(full),
                     {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
                 ]
             }
@@ -3766,19 +4030,10 @@ def _metric_inactive_contributors(
     ic_recipes = None
 
     origin = f"https://github.com/{full}"
-    body = {
-        "size": 0,
-        "query": {"term": {"origin": origin}},
-        "aggs": {
-            "by_author": {
-                "terms": {"field": "author_name", "size": 1000},
-                "aggs": {"last": {"max": {"field": "grimoire_creation_date"}}},
-            }
-        },
-    }
+    body = _author_page_body(_origin_filter(full), last=True)
     body_text = json.dumps(body, indent=2)
-    raw = os_mod._post("/git_*_enriched/_search", body)
-    if raw is None:
+    stats = _collect_authors(body)
+    if stats is None:
         traces.append(
             QueryTrace(
                 store="OpenSearch",
@@ -3797,13 +4052,11 @@ def _metric_inactive_contributors(
             secondary=None,
             queries=traces,
             notes="No git activity indexed for this repo.",
-            unification="Single OpenSearch terms agg + max-date sub-agg.",
+            unification="OpenSearch paginated composite agg + max-date sub-agg.",
         )
 
-    buckets = (raw.get("aggregations") or {}).get("by_author", {}).get("buckets", [])
-    inactive = [
-        b for b in buckets if int((b.get("last") or {}).get("value") or 0) < cutoff_ms
-    ]
+    buckets = stats["authors"]
+    inactive = [b for b in buckets if int(b["last"] or 0) < cutoff_ms]
     n_total = len(buckets)
     n_inactive = len(inactive)
     ratio = (n_inactive / n_total) if n_total else 0.0
@@ -3815,16 +4068,19 @@ def _metric_inactive_contributors(
             mode="dsl",
             title=f"Authors whose last commit predates {cutoff_iso[:10]}",
             query=body_text,
-            result_summary=f"{n_inactive} inactive of {n_total} all-time contributors",
+            result_summary=(
+                f"{n_inactive} inactive of {n_total} all-time contributors"
+                + _author_truncation_note(stats)
+            ),
         )
     )
 
     examples: list[dict[str, str]] = []
     for b in inactive[:8]:
-        ts_s = int((b.get("last") or {}).get("value") or 0) // 1000
+        ts_s = int(b["last"] or 0) // 1000
         examples.append(
             {
-                "label": b.get("key") or "(anonymous)",
+                "label": b["label"] or "(anonymous)",
                 "detail": datetime.fromtimestamp(ts_s, tz=timezone.utc)
                 .date()
                 .isoformat()
@@ -3836,28 +4092,30 @@ def _metric_inactive_contributors(
 
     # Inverse tone — high inactive share is a red flag.
     tone = "good" if ratio < 0.3 else ("warn" if ratio < 0.7 else "danger")
+    _pre = _author_recipe_prelude(1, body)
     ic_recipes = _build_recipes(
         label="inactive_contributors",
         traces=traces,
         extracts=[{"python": "r1", "bash": ".", "js": "r1"}],
         combine={
             "python": (
-                "cutoff_ms = int((__import__('time').time() - "
+                _pre["python"]
+                + "cutoff_ms = int((__import__('time').time() - "
                 + str(window_days)
                 + " * 86400) * 1000)\n"
-                "buckets = v1.get('raw', {}).get('aggregations', {}).get('by_author', {}).get('buckets', [])\n"
-                "inactive = [b for b in buckets if int((b.get('last') or {}).get('value') or 0) < cutoff_ms]\n"
+                "inactive = [a for a in authors if int(a['last'] or 0) < cutoff_ms]\n"
                 "headline = len(inactive)"
             ),
             "bash": (
-                f'cutoff_ms=$(python3 -c "import time; print(int((time.time() - {window_days} * 86400) * 1000))")\n'
-                'headline=$(echo "$v1" | jq --argjson c "$cutoff_ms" '
-                "'[.raw.aggregations.by_author.buckets[] | select((.last.value // 0) < $c)] | length')"
+                _pre["bash"]
+                + f'cutoff_ms=$(python3 -c "import time; print(int((time.time() - {window_days} * 86400) * 1000))")\n'
+                'headline=$(echo "$authors" | jq --argjson c "$cutoff_ms" '
+                "'[.[] | select((.last // 0) < $c)] | length')"
             ),
             "js": (
-                f"const cutoffMs = Date.now() - {window_days} * 86400 * 1000;\n"
-                "const buckets = v1.raw?.aggregations?.by_author?.buckets || [];\n"
-                "const headline = buckets.filter(b => (b.last?.value || 0) < cutoffMs).length;"
+                _pre["js"]
+                + f"const cutoffMs = Date.now() - {window_days} * 86400 * 1000;\n"
+                "const headline = authors.filter(a => (a.last || 0) < cutoffMs).length;"
             ),
         },
     )
@@ -3866,14 +4124,18 @@ def _metric_inactive_contributors(
         slug="inactive_contributors",
         value=str(n_inactive),
         label=f"no commit in last {window_label(window_days)}",
-        secondary=f"{n_inactive} of {n_total} all-time contributors · {ratio:.0%}",
+        secondary=(
+            f"{n_inactive} of {n_total} all-time contributors · {ratio:.0%}"
+            + _author_truncation_note(stats)
+        ),
         queries=traces,
         examples=examples,
         recipes=ic_recipes,
         visual={"kind": "donut", "fraction": ratio, "tone": tone},
         headline_tone=tone,
         unification=(
-            "Single **OpenSearch** terms agg on ``author_name`` with a "
+            "**OpenSearch** composite agg over every author "
+            "(``author_uuid``, paginated via ``after_key``) with a "
             "``max(grimoire_creation_date)`` sub-agg. Bucket is "
             "inactive if its max-date predates the cutoff (now − "
             f"{window_days}d), counted client-side."
@@ -3908,21 +4170,19 @@ def _metric_occasional_contributors(
     threshold = _OCCASIONAL_THRESHOLD
 
     origin = f"https://github.com/{full}"
-    body = {
-        "size": 0,
-        "query": {
+    body = _author_page_body(
+        {
             "bool": {
                 "must": [
-                    {"term": {"origin": origin}},
+                    _origin_filter(full),
                     {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
                 ]
             }
-        },
-        "aggs": {"by_author": {"terms": {"field": "author_name", "size": 1000}}},
-    }
+        }
+    )
     body_text = json.dumps(body, indent=2)
-    raw = os_mod._post("/git_*_enriched/_search", body)
-    if raw is None:
+    stats = _collect_authors(body)
+    if stats is None:
         traces.append(
             QueryTrace(
                 store="OpenSearch",
@@ -3942,13 +4202,13 @@ def _metric_occasional_contributors(
             queries=traces,
             notes="No git activity indexed for this repo.",
             unification=(
-                f"Terms agg on ``author_name`` filtered to last {window_days} d, "
+                f"Composite agg on ``author_uuid`` (paginated) filtered to last {window_days} d, "
                 f"client-side filter to ``doc_count ≤ {threshold}``."
             ),
         )
 
-    buckets = (raw.get("aggregations") or {}).get("by_author", {}).get("buckets", [])
-    occasional = [b for b in buckets if int(b.get("doc_count") or 0) <= threshold]
+    buckets = stats["authors"]
+    occasional = [b for b in buckets if b["doc_count"] <= threshold]
     n_total = len(buckets)
     n_occasional = len(occasional)
     ratio = (n_occasional / n_total) if n_total else 0.0
@@ -3960,37 +4220,41 @@ def _metric_occasional_contributors(
             mode="dsl",
             title=f"Authors with ≤ {threshold} commits in last {window_days} d",
             query=body_text,
-            result_summary=f"{n_occasional} occasional of {n_total} active contributors",
+            result_summary=(
+                f"{n_occasional} occasional of {n_total} active contributors"
+                + _author_truncation_note(stats)
+            ),
         )
     )
 
     examples: list[dict[str, str]] = []
     for b in occasional[:8]:
-        cnt = int(b.get("doc_count") or 0)
+        cnt = b["doc_count"]
         examples.append(
             {
-                "label": b.get("key") or "(anonymous)",
+                "label": b["label"] or "(anonymous)",
                 "detail": f"{cnt} commit" + ("s" if cnt != 1 else ""),
                 "source": "OpenSearch",
             }
         )
 
+    _pre = _author_recipe_prelude(1, body)
     oc_recipes = _build_recipes(
         label="occasional_contributors",
         traces=traces,
         extracts=[{"python": "r1", "bash": ".", "js": "r1"}],
         combine={
             "python": (
-                "buckets = v1.get('raw', {}).get('aggregations', {}).get('by_author', {}).get('buckets', [])\n"
-                f"headline = sum(1 for b in buckets if int(b.get('doc_count') or 0) <= {threshold})"
+                _pre["python"]
+                + f"headline = sum(1 for a in authors if a['doc_count'] <= {threshold})"
             ),
             "bash": (
-                'headline=$(echo "$v1" | jq '
-                f"'[.raw.aggregations.by_author.buckets[] | select(.doc_count <= {threshold})] | length')"
+                _pre["bash"] + 'headline=$(echo "$authors" | jq '
+                f"'[.[] | select(.doc_count <= {threshold})] | length')"
             ),
             "js": (
-                "const buckets = v1.raw?.aggregations?.by_author?.buckets || [];\n"
-                f"const headline = buckets.filter(b => (b.doc_count || 0) <= {threshold}).length;"
+                _pre["js"]
+                + f"const headline = authors.filter(a => a.doc_count <= {threshold}).length;"
             ),
         },
     )
@@ -3999,13 +4263,17 @@ def _metric_occasional_contributors(
         slug="occasional_contributors",
         value=str(n_occasional),
         label=f"≤ {threshold} commits in window",
-        secondary=f"{n_occasional} of {n_total} active contributors · {ratio:.0%}",
+        secondary=(
+            f"{n_occasional} of {n_total} active contributors · {ratio:.0%}"
+            + _author_truncation_note(stats)
+        ),
         queries=traces,
         examples=examples,
         recipes=oc_recipes,
         unification=(
-            f"Terms agg on ``author_name`` filtered to the window, then "
-            f"a client-side count of buckets whose ``doc_count`` is at "
+            f"Composite agg over every author (``author_uuid``, paginated "
+            f"via ``after_key``) filtered to the window, then "
+            f"a client-side count of authors whose commit count is at "
             f"most {threshold}."
         ),
         notes=(
@@ -5012,14 +5280,14 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
     traces: list[QueryTrace] = []
     origin = f"https://github.com/{full}"
     # The git backend indexes the clone URL, which usually carries a
-    # ``.git`` suffix (``…/dataverse.git``) — match both forms so we
-    # don't silently miss a repo on the suffix alone.
+    # ``.git`` suffix (``…/dataverse.git``) — ``_origin_filter`` matches
+    # both forms so we don't silently miss a repo on the suffix alone.
     body = {
         "size": 0,
         "query": {
             "bool": {
                 "must": [
-                    {"terms": {"origin": [origin, origin + ".git"]}},
+                    _origin_filter(full),
                     {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
                 ]
             }
