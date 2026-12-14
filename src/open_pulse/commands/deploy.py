@@ -236,19 +236,124 @@ def _select_profiles_interactive() -> list[str]:
     return [p for p in selected if p != "default"]
 
 
+_DEFAULT_COMPOSE_PROJECT = "open-pulse"
+# Project names an existing deployment may already run under: the CLI's own
+# default, and the name raw ``docker compose -f infra/open-pulse-stack/…``
+# derives from the compose directory.
+_KNOWN_COMPOSE_PROJECTS = (_DEFAULT_COMPOSE_PROJECT, _COMPOSE_DIR.name)
+
+
+def _compose_project_name() -> str:
+    """Pick the compose project name, adopting an existing deployment.
+
+    Every service has a fixed ``container_name``, so driving a stack under a
+    different project name than the one that created it fails with "container
+    name already in use". Resolution order:
+
+      1. ``$OPEN_PULSE_COMPOSE_PROJECT`` (explicit override).
+      2. The one known project name that already owns containers on this
+         daemon (a stack first brought up with raw ``docker compose`` runs as
+         ``open-pulse-stack``).
+      3. ``open-pulse``.
+    """
+    override = os.environ.get("OPEN_PULSE_COMPOSE_PROJECT", "").strip()
+    if override:
+        return override
+
+    existing: list[str] = []
+    for name in _KNOWN_COMPOSE_PROJECTS:
+        try:
+            result = subprocess.run(
+                [
+                    "docker",
+                    "ps",
+                    "-aq",
+                    "--filter",
+                    f"label=com.docker.compose.project={name}",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError:
+            return _DEFAULT_COMPOSE_PROJECT
+        stdout = result.stdout if isinstance(result.stdout, str) else ""
+        if result.returncode == 0 and stdout.strip():
+            existing.append(name)
+
+    if len(existing) == 1:
+        return existing[0]
+    return _DEFAULT_COMPOSE_PROJECT
+
+
+def _is_absolute_host_path(value: str) -> bool:
+    """True for POSIX-absolute and Windows drive paths (``D:/…``)."""
+    return value.startswith(("/", "\\")) or (
+        len(value) > 2 and value[1] == ":" and value[2] in "/\\"
+    )
+
+
+def _read_env_value(env_files: list[Path], key: str) -> str | None:
+    """Return the last ``KEY=value`` definition across *env_files*, if any."""
+    found: str | None = None
+    for env_file in env_files:
+        if not env_file.is_file():
+            continue
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped.startswith(f"{key}="):
+                found = stripped.split("=", 1)[1].strip().strip("\"'")
+    return found
+
+
+def _compose_env(project_root: Path, env_files: list[Path]) -> dict[str, str]:
+    """Environment for the compose subprocess, with data paths made absolute.
+
+    The compose project directory is the compose files' own directory, so a
+    relative ``OPEN_PULSE_DATA_DIR`` (or the ``./data`` fallback baked into the
+    compose files) would land under ``infra/open-pulse-stack/``. Anchor those
+    to the repo root instead; shell environment takes precedence over
+    ``--env-file`` in compose, so exporting the absolute value is enough.
+    """
+    env = dict(os.environ)
+
+    data_dir = env.get("OPEN_PULSE_DATA_DIR") or _read_env_value(
+        env_files, "OPEN_PULSE_DATA_DIR"
+    )
+    if not data_dir:
+        env["OPEN_PULSE_DATA_DIR"] = (project_root / "data").as_posix()
+    elif not _is_absolute_host_path(data_dir):
+        env["OPEN_PULSE_DATA_DIR"] = (project_root / data_dir).resolve().as_posix()
+
+    grimoire_dir = env.get("GRIMOIRE_DATA_DIR") or _read_env_value(
+        env_files, "GRIMOIRE_DATA_DIR"
+    )
+    if grimoire_dir and not _is_absolute_host_path(grimoire_dir):
+        env["GRIMOIRE_DATA_DIR"] = (project_root / grimoire_dir).resolve().as_posix()
+
+    return env
+
+
 def _compose_base_cmd(
     project_root: Path,
     compose_files: list[Path],
     env_files: list[Path],
 ) -> list[str]:
-    """Build the common ``docker compose`` prefix shared by up/down/ps."""
+    """Build the common ``docker compose`` prefix shared by up/down/ps.
+
+    ``--project-directory`` is the compose files' own directory, matching what
+    raw ``docker compose -f infra/open-pulse-stack/…`` uses, because the
+    compose files reference siblings by relative path
+    (``../services/sparql-proxy/Caddyfile``, ``../.env``,
+    ``./grimoirelab/config/…``).
+    """
     cmd: list[str] = [
         "docker",
         "compose",
         "--project-name",
-        "open-pulse",
+        _compose_project_name(),
         "--project-directory",
-        str(project_root),
+        str(project_root / _COMPOSE_DIR),
     ]
     for cf in compose_files:
         cmd.extend(["-f", str(cf)])
@@ -274,7 +379,9 @@ def _compose_up(
     cmd.extend(["up", "-d", *extra_args])
 
     console.print(f"[bold]Running:[/bold] {' '.join(cmd)}")
-    result = subprocess.run(cmd, cwd=str(project_root))
+    result = subprocess.run(
+        cmd, cwd=str(project_root), env=_compose_env(project_root, env_files)
+    )
     raise typer.Exit(code=result.returncode)
 
 
@@ -409,7 +516,9 @@ def down(
         cmd.append("--volumes")
 
     console.print(f"[bold]Running:[/bold] {' '.join(cmd)}")
-    result = subprocess.run(cmd, cwd=str(project_root))
+    result = subprocess.run(
+        cmd, cwd=str(project_root), env=_compose_env(project_root, env_files)
+    )
     raise typer.Exit(code=result.returncode)
 
 
@@ -449,5 +558,7 @@ def ps(
     env_files = [project_root / _INFRA_ENV_REL]
     cmd = _compose_base_cmd(project_root, files, env_files)
     cmd.extend(["ps", "-a"])
-    result = subprocess.run(cmd, cwd=str(project_root))
+    result = subprocess.run(
+        cmd, cwd=str(project_root), env=_compose_env(project_root, env_files)
+    )
     raise typer.Exit(code=result.returncode)

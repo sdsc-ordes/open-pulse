@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-import re
 import time
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from ..auth import get_settings, require_auth, require_writable
 from ..queries import (
@@ -17,31 +16,14 @@ from ..queries import (
     builtin_query_dicts,
 )
 
-# Reuse the pipeline step's builder so the hub button + the quest step
-# return the exact same projects.json shape — they're literally the same
-# function, just with different triggers.
-from open_pulse.pipeline.apply_grimoire_projects import (
-    build_owner_grouped_projects,
-    post_to_applier as _post_to_applier_sidecar,
-)
+# One shared client for the SPARQL → projects.json → applier flow, so the hub
+# buttons, the CLI and the quest step build the same shape under the same keys.
+from open_pulse.utils.grimoire import applier_client as ac
+
+from .ai_tools import sparql_scope_params
+from .databases import request_scope_graphs, resolve_endpoint
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
-
-_DEFAULT_QUERY = """\
-PREFIX schema: <http://schema.org/>
-SELECT ?repo WHERE {
-  ?repo a schema:SoftwareSourceCode .
-}
-ORDER BY ?repo
-"""
-
-
-def _slugify(s: str) -> str:
-    s = (s or "").strip().lower()
-    s = re.sub(r"\s+", "_", s)
-    s = re.sub(r"[^a-z0-9_]", "", s)
-    return s or "open_pulse_sparql"
-
 
 # Numeric XSD datatypes the SPARQL store returns. Cast cells with these
 # datatypes back to int/float so the tree-table renderer can sort them
@@ -62,10 +44,6 @@ _XSD_FLOAT_TYPES = frozenset(
         "http://www.w3.org/2001/XMLSchema#float",
     }
 )
-# Columns we treat as "the repo URL" when present. First match wins.
-# Lets the GrimoireLab Apply → workflow keep accepting both the
-# canonical ``?repo`` and a few common synonyms users write by hand.
-_REPO_COL_CANDIDATES = ("repo", "repository", "project", "url")
 
 
 def _parse_bindings_to_table(
@@ -79,7 +57,7 @@ def _parse_bindings_to_table(
       rows         list of value lists (one per binding); numeric XSD
                    types cast to int/float, everything else as string
       repos        flat list of repo URLs, derived from whichever
-                   _REPO_COL_CANDIDATES var is present (back-compat
+                   ac.REPO_COLUMN_CANDIDATES var is present (back-compat
                    with the Apply → workflow)
       repo_column  which var supplied the repos list (or None if no
                    recognisable column exists in this query)
@@ -110,7 +88,7 @@ def _parse_bindings_to_table(
         rows.append(row)
 
     repo_col: str | None = None
-    for candidate in _REPO_COL_CANDIDATES:
+    for candidate in ac.REPO_COLUMN_CANDIDATES:
         if candidate in head_vars:
             repo_col = candidate
             break
@@ -136,6 +114,7 @@ def _parse_bindings_to_table(
 
 @router.post("/sparql/query", dependencies=[Depends(require_auth)])
 async def run_sparql(
+    request: Request,
     payload: dict[str, Any] = Body(default_factory=dict),
 ) -> dict[str, Any]:
     """Run a SELECT against the SPARQL endpoint and return the bindings.
@@ -146,24 +125,33 @@ async def run_sparql(
       auth_user / auth_password: optional Basic credentials
     """
     settings = get_settings()
-    endpoint = (payload.get("endpoint") or settings.sparql_url).rstrip("/")
-    if not endpoint.endswith("/query"):
-        endpoint += "/query"
-    query = payload.get("query") or _DEFAULT_QUERY
+    # A non-default endpoint is admin-only and never gets the server creds.
+    base, is_default = resolve_endpoint(
+        request, payload.get("endpoint"), settings.sparql_url, suffix="/query"
+    )
+    endpoint = base + "/query"
+    query = payload.get("query") or ac.DEFAULT_QUERY
+    # A graph-scoped reader token only ever sees its allowed named graphs.
+    try:
+        scope_params = sparql_scope_params(query, request_scope_graphs(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     # Per-request auth wins; otherwise fall back to the server-side
-    # SPARQL_AUTH (parsed into user / password by the settings loader).
-    user = (payload.get("auth_user") or "").strip() or settings.sparql_user
-    pw = payload.get("auth_password")
-    if pw is None or pw == "":
-        pw = settings.sparql_password
+    # SPARQL_AUTH (parsed into user / password by the settings loader) —
+    # only when querying the configured store.
+    user = (payload.get("auth_user") or "").strip()
+    pw = payload.get("auth_password") or ""
+    if is_default:
+        user = user or settings.sparql_user
+        pw = pw or settings.sparql_password
     auth = (user, pw) if user and pw else None
 
     headers = {"Accept": "application/sparql-results+json"}
     async with httpx.AsyncClient(timeout=30.0) as c:
         resp = await c.get(
             endpoint,
-            params={"query": query},
+            params={"query": query, **scope_params},
             headers=headers,
             auth=auth,
         )
@@ -187,9 +175,8 @@ async def run_sparql(
 def build(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
     """Wrap a repo list in the GrimoireLab projects.json envelope (no I/O)."""
     repos = list(payload.get("repos") or [])
-    title = payload.get("title") or "Open Pulse SPARQL"
-    slug = _slugify(title)
-    return {slug: {"meta": {"title": title}, "git": repos}}
+    title = payload.get("title") or ac.DEFAULT_GROUP_TITLE
+    return ac.build_projects_json(repos, title)
 
 
 @router.post("/apply", dependencies=[Depends(require_auth), Depends(require_writable)])
@@ -205,7 +192,13 @@ async def apply(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[st
     # Per-request token (from the Settings page → localStorage) wins;
     # otherwise we fall back to the server-side APPLIER_AUTH the hub
     # container was started with. Only fail if neither is set.
-    token = (payload.get("applier_token") or "").strip() or settings.applier_auth
+    # The server-side token is only ever sent to the configured applier — a
+    # caller-supplied ``applier_url`` must bring its own token.
+    custom_url = (payload.get("applier_url") or "").strip().rstrip("/")
+    is_default = not custom_url or custom_url == settings.applier_url.rstrip("/")
+    token = (payload.get("applier_token") or "").strip()
+    if not token and is_default:
+        token = settings.applier_auth
     if not token:
         raise HTTPException(
             status_code=400,
@@ -218,16 +211,15 @@ async def apply(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[st
         raise HTTPException(
             status_code=400, detail="projects_json must be a non-empty object"
         )
-    url = (payload.get("applier_url") or settings.applier_url).rstrip("/") + "/apply"
-    headers = {"Authorization": f"Bearer {token}"}
-    async with httpx.AsyncClient(timeout=60.0) as c:
-        resp = await c.post(url, json=projects_json, headers=headers)
-    if resp.status_code != 200:
-        raise HTTPException(
-            status_code=502,
-            detail=f"applier returned HTTP {resp.status_code}: {resp.text[:200]}",
+    try:
+        return await asyncio.to_thread(
+            ac.post_to_applier,
+            custom_url or settings.applier_url,
+            token,
+            projects_json,
         )
-    return resp.json()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 # ── Templates + facets ──────────────────────────────────────────────────────
@@ -431,6 +423,7 @@ async def _decorate_wikidata_labels(
     dependencies=[Depends(require_auth), Depends(require_writable)],
 )
 async def build_from_filters(
+    request: Request,
     payload: dict[str, Any] = Body(default_factory=dict),
 ) -> dict[str, Any]:
     """Compose a SPARQL query from a facet-selection map and run it.
@@ -456,13 +449,17 @@ async def build_from_filters(
         cleaned[str(key)] = [str(v) for v in values if isinstance(v, (str, int, float))]
 
     query = build_filtered_query(cleaned)
-    endpoint = (payload.get("endpoint") or settings.sparql_url).rstrip("/")
+    endpoint, is_default = resolve_endpoint(
+        request, payload.get("endpoint"), settings.sparql_url, suffix="/query"
+    )
     # Same fallback rule as /sparql/query — body wins, otherwise pull
-    # the credentials the hub container was started with (SPARQL_AUTH).
-    user = (payload.get("auth_user") or "").strip() or settings.sparql_user
-    pw = payload.get("auth_password")
-    if pw is None or pw == "":
-        pw = settings.sparql_password
+    # the credentials the hub container was started with (SPARQL_AUTH),
+    # only when querying the configured store.
+    user = (payload.get("auth_user") or "").strip()
+    pw = payload.get("auth_password") or ""
+    if is_default:
+        user = user or settings.sparql_user
+        pw = pw or settings.sparql_password
     auth = (user, pw) if user and pw else None
 
     try:
@@ -523,7 +520,7 @@ def build_by_owner(
     do_apply = bool(payload.get("apply", False))
 
     try:
-        projects, total = build_owner_grouped_projects(
+        projects, total = ac.build_owner_grouped_projects(
             neo4j_endpoint=settings.neo4j_url,
             neo4j_auth=("neo4j", pw),
             include_unexplored=include_unexplored,
@@ -551,7 +548,7 @@ def build_by_owner(
                 "and no override was provided.",
             )
         try:
-            applier_resp = _post_to_applier_sidecar(
+            applier_resp = ac.post_to_applier(
                 applier_url=settings.applier_url,
                 bearer_token=token,
                 payload=projects,

@@ -16,7 +16,7 @@
 #     (`_plugins/_sql`); not covered by the built-in `read` action group.
 #
 # Idempotent: the Security API PUTs replace, so re-running is safe. Runs
-# automatically via prepare-opensearch.sh (any *.sh in this dir is executed).
+# automatically via prepare-opensearch.sh (listed in its RUN_SCRIPTS allow-list).
 
 set -euo pipefail
 

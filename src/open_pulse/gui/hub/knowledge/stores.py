@@ -29,7 +29,56 @@ _active_graphs: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar
 # An RDF graph IRI we'll splice into ``GRAPH <...>`` — keep it to safe IRI
 # characters so the value (which originates in the browser) can't break out
 # of the angle brackets and inject SPARQL.
-_GRAPH_IRI_RE = re.compile(r"^https?://[^\s<>{}\"'`]+$")
+_GRAPH_IRI_RE = re.compile(r"^https?://[^\s<>{}\"'`|^\\]+$")
+
+
+# Characters that may never appear inside a SPARQL ``<IRI>`` reference
+# (SPARQL 1.1 IRIREF grammar): whitespace / control chars and ``<>"{}|^`\``.
+_IRI_FORBIDDEN_RE = re.compile(r'[\x00-\x20\x7f-\x9f\s<>"{}|^`\\]')
+_SPARQL_STR_ESCAPES = {
+    "\\": "\\\\",
+    '"': '\\"',
+    "\n": "\\n",
+    "\r": "\\r",
+    "\t": "\\t",
+    "\b": "\\b",
+    "\f": "\\f",
+}
+
+
+def is_safe_iri(value: Any) -> bool:
+    """True when ``value`` can be spliced between ``<`` and ``>`` in SPARQL
+    without being able to break out of the IRI reference."""
+    return (
+        isinstance(value, str) and bool(value) and not _IRI_FORBIDDEN_RE.search(value)
+    )
+
+
+def sparql_iri(value: Any) -> str:
+    """``value`` as a SPARQL IRI reference (``<value>``).
+
+    Raises :class:`ValueError` for anything carrying whitespace, control
+    characters, a backslash, a backtick or one of ``<>"{}|^`` — values
+    reaching the query builders originate in URLs / crawled data, so they
+    must never be able to close the angle brackets and inject SPARQL."""
+    if not is_safe_iri(value):
+        raise ValueError(f"unsafe IRI for SPARQL: {str(value)[:120]!r}")
+    return f"<{value}>"
+
+
+def sparql_str(value: Any) -> str:
+    """``value`` as a double-quoted SPARQL string literal, with backslashes,
+    ``"`` and line breaks escaped (other control characters are dropped) so the
+    value cannot terminate the literal."""
+    out: list[str] = []
+    for ch in str(value if value is not None else ""):
+        if ch in _SPARQL_STR_ESCAPES:
+            out.append(_SPARQL_STR_ESCAPES[ch])
+        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
+            continue
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
 
 
 def set_active_graph(value: str) -> None:
@@ -98,6 +147,8 @@ logging.getLogger("neo4j").setLevel(logging.ERROR)
 
 _SPARQL_TIMEOUT = 6.0
 _NEO4J_TIMEOUT = 6.0
+# Server-side cap on a single read transaction (seconds).
+_NEO4J_QUERY_TIMEOUT = 30.0
 
 # Neo4j now stores GitHub identifiers as full URLs (``Repo.full_name`` /
 # ``User.login`` / ``Org.login`` all carry ``https://github.com/...``).
@@ -211,13 +262,21 @@ def neo4j_run(
     Importing the neo4j driver is deferred so the hub can boot without
     the extra dep (mostly relevant in unit tests where the driver
     isn't installed). Failures degrade to an empty result.
+
+    Values must be passed through ``params`` (``$name`` placeholders), never
+    spliced into ``cypher``. The query runs in a read-only transaction with
+    a server-side timeout — this helper cannot write to the graph.
     """
     settings = get_settings()
     if not settings.neo4j_url:
         return []
 
     try:
-        from neo4j import GraphDatabase  # type: ignore[import-untyped]
+        from neo4j import (  # type: ignore[import-untyped]
+            READ_ACCESS,
+            GraphDatabase,
+            unit_of_work,
+        )
     except ImportError:
         log.info("neo4j driver not installed; skipping Cypher lookup")
         return []
@@ -231,15 +290,25 @@ def neo4j_run(
                 else None
             ),
             connection_timeout=_NEO4J_TIMEOUT,
+            # ``execute_read`` retries transient failures; don't let that
+            # stretch a dead store into the driver's 30 s default.
+            max_transaction_retry_time=_NEO4J_TIMEOUT,
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("neo4j driver init failed: %s", exc)
         return []
 
+    # Managed *read* transaction: every hub lookup through this helper is
+    # read-only, so run it in READ access mode — Neo4j refuses writes there,
+    # which keeps a query built from request input from ever mutating the
+    # graph. The transaction timeout bounds runaway queries server-side.
+    @unit_of_work(timeout=_NEO4J_QUERY_TIMEOUT)
+    def _read_tx(tx: Any) -> list[dict[str, Any]]:
+        return [dict(record) for record in tx.run(cypher, params or {})]
+
     try:
-        with driver.session() as session:
-            result = session.run(cypher, params or {})
-            return [dict(record) for record in result]
+        with driver.session(default_access_mode=READ_ACCESS) as session:
+            return session.execute_read(_read_tx)
     except Exception as exc:  # noqa: BLE001
         log.warning("neo4j query failed: %s", exc)
         return []
@@ -263,6 +332,9 @@ def sparql_describe(
     (contributors / owners) so they don't vanish when a graph that lacks them
     is pinned, even though the descriptive facts stay graph-scoped.
     """
+    if not is_safe_iri(subject_iri):
+        log.warning("sparql_describe: refusing unsafe IRI %r", str(subject_iri)[:120])
+        return []
     inner = f"<{subject_iri}> ?p ?o"
     body = _graph_scoped(inner) if scoped else inner
     query = f"SELECT ?p ?o WHERE {{ {body} }} LIMIT {int(limit)}"

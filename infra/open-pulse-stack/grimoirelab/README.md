@@ -33,8 +33,14 @@ This one-shot container runs first and:
 
 - reads `.env`
 - renders `config/setup.cfg.template` into a concrete `setup.cfg`
-- copies `config/projects.json`
-- writes both files into the shared `grimoire-conf` Docker volume
+  (mode `0600`, owned by the uid Mordred runs as — it holds credentials;
+  the OpenSearch user/password are URL-encoded into the connection URL)
+- **seeds** `projects.json` from `config/projects.json` — only when the
+  shared directory has no (non-empty) `projects.json` yet. The live file
+  is managed by the projects-applier and is never overwritten by a
+  re-render; set `PROJECTS_JSON_FORCE_SEED=1` to overwrite on purpose
+  (a `projects.json.bak-<timestamp>` copy is kept)
+- writes both files into the shared `projects-conf` directory
 
 `mordred` then mounts that generated config from `/home/grimoire/conf`.
 
@@ -45,17 +51,41 @@ This one-shot container waits for:
 - the OpenSearch API
 - the OpenSearch Dashboards API
 
-Then it executes every shell script in `scripts/` in filename order, except the host-only scripts that are explicitly skipped.
+Then it runs an explicit allow-list of scripts from `scripts/` (see
+`RUN_SCRIPTS` / `BEST_EFFORT_SCRIPTS` in `prepare-opensearch.sh`). A script
+added to the directory is **not** picked up automatically — long-running
+helpers such as `mordred-maintenance.sh` live there too.
 
 At the moment, the compose-driven setup path uses the shell scripts under `scripts/`, not the Python equivalents under `python-scripts/`.
 
 The scripts in `scripts/` are used for:
 
+- single-node tuning (`tune_opensearch.sh`, best-effort — a failure is
+  logged and the remaining steps still run):
+  - `number_of_replicas: 0` for new indices (persistent cluster setting
+    `cluster.default_number_of_replicas`) and for existing ones, so a
+    one-node cluster goes green instead of permanently yellow
+  - security audit log: transport-layer auditing off and `INDEX_EVENT`
+    added to the disabled transport categories; REST-layer auditing
+    (including `FAILED_LOGIN`) is left as it is
+  - retention: `security-auditlog-YYYY.MM.DD` indices older than
+    `AUDITLOG_RETENTION_DAYS` (default 14) are deleted
+- creating the read-only `openpulse_reader` role and user
 - creating aliases
 - creating index patterns
 - uploading dashboard NDJSON files
 
-Because these scripts are executed in filename order, failures in an earlier script can prevent later setup steps from running.
+Apart from the tuning step, the scripts run in the listed order and a
+failure stops the ones after it.
+
+The one-shot only runs when the stack is (re)created. To apply the audit
+log retention on a schedule, re-run it from cron, for example weekly:
+
+```bash
+cd infra/open-pulse-stack && docker compose \
+  -f docker-compose.yml -f docker-compose.grimoirelab.yml \
+  --env-file ../.env run --rm --no-deps prepare-opensearch
+```
 
 ## What Docker Compose Does Not Do
 

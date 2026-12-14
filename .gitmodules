@@ -1,0 +1,20 @@
+[submodule "src/open-pulse-crawler"]
+	path = src/open-pulse-crawler
+	url = https://github.com/sdsc-ordes/open-pulse-crawler.git
+	branch = main
+[submodule "src/open-pulse-sources"]
+	path = src/open-pulse-sources
+	url = https://github.com/sdsc-ordes/open-pulse-sources.git
+	branch = main
+[submodule "src/git-metadata-extractor"]
+	path = src/git-metadata-extractor
+	url = https://github.com/Imaging-Plaza/git-metadata-extractor.git
+	branch = main
+[submodule "src/open-pulse-ontology"]
+	path = src/open-pulse-ontology
+	url = https://github.com/sdsc-ordes/open-pulse-ontology.git
+	branch = main
+[submodule "src/open-pulse-webkit"]
+	path = src/open-pulse-webkit
+	url = https://github.com/sdsc-ordes/open-pulse-webkit.git
+	branch = main

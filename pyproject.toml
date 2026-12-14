@@ -36,6 +36,8 @@ hub = [
   "python-multipart>=0.0.20",
   "docker>=7.1",
   "duckdb>=1.1",
+  # Model Context Protocol server for the hub's /mcp endpoint.
+  "mcp>=2.3,<3",
 ]
 
 [project.scripts]
@@ -55,3 +57,14 @@ testpaths = ["tests"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/open_pulse"]
+
+# src/ also hosts the ecosystem repositories as git submodules (see
+# src/README.md); only the open_pulse package ships.
+[tool.hatch.build.targets.sdist]
+exclude = [
+  "/src/open-pulse-crawler",
+  "/src/open-pulse-sources",
+  "/src/git-metadata-extractor",
+  "/src/open-pulse-ontology",
+  "/src/open-pulse-webkit",
+]

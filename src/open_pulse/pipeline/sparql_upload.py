@@ -13,8 +13,11 @@ Named-graph selection (highest precedence first):
     3. Neither set — triples land in the default graph
 
 When ``publish_to_default`` is true (or auto for the hybrid runtime),
-the named graph is then ``COPY``-d to the default graph so clients that
-don't pick a specific GRAPH see the latest snapshot.
+the named graph is then merged into the default graph with SPARQL
+``ADD <g> TO DEFAULT`` so clients that don't pick a specific GRAPH see
+the data. The merge is additive (never ``COPY``, which would replace the
+whole default graph) and only happens when *every* file uploaded — a run
+with any failed file leaves the default graph untouched.
 """
 
 from __future__ import annotations
@@ -23,22 +26,14 @@ import json
 import logging
 from pathlib import Path
 
-from open_pulse.services.container import ServiceContainer
 from open_pulse.services.sparql_store import (
     DEFAULT_RUNTIME_PUBLISHES_TO_DEFAULT,
     derive_monthly_graph_uri,
 )
 
+from ._common import services_from_context
+
 logger = logging.getLogger(__name__)
-
-
-def _services_from_context(context: dict[str, object]) -> ServiceContainer:
-    services = context.get("services")
-    if not isinstance(services, ServiceContainer):
-        raise RuntimeError(
-            "Pipeline context missing ServiceContainer under 'services'."
-        )
-    return services
 
 
 def _resolve_named_graph(
@@ -84,7 +79,7 @@ def _should_publish_to_default(
 
 def run_sparql_upload(context: dict[str, object]) -> None:
     """Upload all metadata-json files into the SPARQL store."""
-    services = _services_from_context(context)
+    services = services_from_context(context)
     step_cfg = context.get("step_config", {})
     if not isinstance(step_cfg, dict):
         raise RuntimeError("Pipeline context 'step_config' must be a dict.")
@@ -124,19 +119,34 @@ def run_sparql_upload(context: dict[str, object]) -> None:
         input_dir,
         named_graph or "default",
     )
-    if success and named_graph and _should_publish_to_default(step_cfg, runtime):
-        # COPY is atomic on the server side — clients querying without a
-        # GRAPH clause flip to the new snapshot in a single transaction.
-        try:
-            services.sparql_store.copy_to_default(named_graph)
-            logger.info("sparql_upload: published <%s> to default graph", named_graph)
-        except Exception as exc:  # noqa: BLE001
+    if named_graph and _should_publish_to_default(step_cfg, runtime):
+        if failed:
+            # A partial upload must never be promoted: the named graph is
+            # incomplete for this run. Fix the failures and re-run.
             logger.warning(
-                "sparql_upload: publish_to_default failed (%s); the named "
-                "graph is still up to date, only the default-graph mirror "
-                "lags behind.",
-                exc,
+                "sparql_upload: NOT publishing <%s> to the default graph — "
+                "%d of %d files failed (first: %s). The default graph is "
+                "left untouched; re-run the step once the failures are fixed.",
+                named_graph,
+                len(failed),
+                len(files),
+                failed[0],
             )
+        elif success:
+            # ADD is additive: it merges this graph into the default graph
+            # and never removes what other runs published there.
+            try:
+                services.sparql_store.add_to_default(named_graph)
+                logger.info(
+                    "sparql_upload: added <%s> to the default graph", named_graph
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "sparql_upload: publish_to_default failed (%s); the named "
+                    "graph is still up to date, only the default-graph mirror "
+                    "lags behind.",
+                    exc,
+                )
     if success == 0 and failed:
         raise RuntimeError(
             f"sparql_upload: all {len(failed)} files failed; first failure: {failed[0]}"

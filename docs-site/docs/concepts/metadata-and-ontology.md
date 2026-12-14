@@ -171,9 +171,11 @@ Quest uploads land in **monthly named graphs** following the pattern
 `{base}/{YYYY-MM}/{runtime}` — e.g.
 `https://open-pulse.epfl.ch/graph/2026-06/hybrid` — derived
 automatically from the run date and the extractor's agent runtime
-(`hybrid` or `rule-based`). Hybrid graphs are additionally mirrored
-into the default graph, so unscoped queries always see the canonical
-data. Query a specific snapshot with `GRAPH <iri> { … }`, or
+(`hybrid` or `rule-based`). Hybrid graphs are additionally merged
+into the default graph (SPARQL `ADD`, additive: nothing already in the
+default graph is removed, and a run with any failed file is not
+published), so unscoped queries see the accumulated canonical data.
+Query a specific snapshot with `GRAPH <iri> { … }`, or
 enumerate them:
 
 ```sparql

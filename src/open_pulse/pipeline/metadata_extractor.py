@@ -13,29 +13,20 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
-from open_pulse.services.container import ServiceContainer
 from open_pulse.services.sparql_store import (
     DEFAULT_RUNTIME_PUBLISHES_TO_DEFAULT,
     derive_monthly_graph_uri,
 )
 
+from ._common import atomic_write_json, services_from_context
+
 logger = logging.getLogger(__name__)
-
-
-def _services_from_context(context: dict[str, object]) -> ServiceContainer:
-    services = context.get("services")
-    if not isinstance(services, ServiceContainer):
-        raise RuntimeError(
-            "Pipeline context missing ServiceContainer under 'services'."
-        )
-    return services
 
 
 def _safe_filename(full_name: str) -> str:
@@ -44,16 +35,9 @@ def _safe_filename(full_name: str) -> str:
     return f"{safe}.json"
 
 
-def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def run_metadata_extractor(context: dict[str, object]) -> None:
     """Fetch JSON-LD from the metadata extractor for each repo in the crawler graph."""
-    services = _services_from_context(context)
+    services = services_from_context(context)
     step_cfg = context.get("step_config", {})
     if not isinstance(step_cfg, dict):
         raise RuntimeError("Pipeline context 'step_config' must be a dict.")
@@ -175,7 +159,7 @@ def run_metadata_extractor(context: dict[str, object]) -> None:
     streamed = 0
     stream_failed = 0
     # Worker threads update ``success`` / ``failed`` so the writes need to
-    # be serialised. ``_atomic_write_json`` already targets a unique
+    # be serialised. ``atomic_write_json`` already targets a unique
     # per-repo path so concurrent writes don't clash on disk.
     counters_lock = threading.Lock()
     # `max_repos = 0` is an explicit "no limit" sentinel: it would be silly
@@ -215,7 +199,7 @@ def run_metadata_extractor(context: dict[str, object]) -> None:
                 payload = services.metadata_extractor.fetch_repo_jsonld(
                     full_name, force_refresh=force_refresh
                 )
-            _atomic_write_json(out_path, payload)
+            atomic_write_json(out_path, payload)
             with counters_lock:
                 success += 1
             logger.info(
@@ -265,23 +249,36 @@ def run_metadata_extractor(context: dict[str, object]) -> None:
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             list(as_completed(pool.submit(_process, fn) for fn in candidates))
 
-    if stream_to_sparql and stream_named_graph and streamed > 0 and publish_to_default:
-        # Atomic snapshot promotion at the end of the run. We do this once,
-        # after the pool drains, so default-graph clients see a consistent
-        # view across all of this run's writes rather than a partial.
-        try:
-            services.sparql_store.copy_to_default(stream_named_graph)
-            logger.info(
-                "metadata_extractor: published <%s> to default graph",
-                stream_named_graph,
-            )
-        except Exception as exc:  # noqa: BLE001
+    if stream_to_sparql and stream_named_graph and publish_to_default:
+        if failed or stream_failed:
+            # Never promote a partial run: the named graph is missing
+            # entities whose extraction or upload failed.
             logger.warning(
-                "metadata_extractor: publish_to_default failed (%s); the "
-                "named graph is up to date, only the default-graph mirror "
-                "lags behind.",
-                exc,
+                "metadata_extractor: NOT publishing <%s> to the default graph — "
+                "extraction failed for %d entities and SPARQL upload failed "
+                "for %d. The default graph is left untouched; re-run once "
+                "the failures are fixed.",
+                stream_named_graph,
+                len(failed),
+                stream_failed,
             )
+        elif streamed > 0:
+            # Promotion at the end of the run, once, after the pool drains.
+            # ADD is additive: it merges this run's graph into the default
+            # graph and never removes what other runs published there.
+            try:
+                services.sparql_store.add_to_default(stream_named_graph)
+                logger.info(
+                    "metadata_extractor: added <%s> to the default graph",
+                    stream_named_graph,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "metadata_extractor: publish_to_default failed (%s); the "
+                    "named graph is up to date, only the default-graph mirror "
+                    "lags behind.",
+                    exc,
+                )
 
     if stream_to_sparql:
         logger.info(

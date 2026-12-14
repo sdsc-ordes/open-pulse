@@ -18,6 +18,7 @@ import hashlib
 import json
 import secrets
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -30,6 +31,16 @@ _SETTINGS = load_settings()
 # the request path at most once a day per process via this in-memory guard.
 _RETENTION_DAYS = 90
 _last_prune: datetime | None = None
+
+# Callbacks run after a token is revoked (the auth layer registers one that
+# drops the token's live sessions). A hook list rather than an import, because
+# ``auth`` imports this module.
+_REVOKE_HOOKS: list[Callable[[int], Any]] = []
+
+
+def on_revoke(hook: Callable[[int], Any]) -> None:
+    if hook not in _REVOKE_HOOKS:
+        _REVOKE_HOOKS.append(hook)
 
 
 def _db_path() -> str:
@@ -147,6 +158,26 @@ def token_scope_graphs(token_id: int | None) -> tuple[str, ...]:
         conn.close()
 
 
+def active_scope_graphs(token_id: int | None) -> tuple[str, ...] | None:
+    """Like :func:`token_scope_graphs`, but tells a revoked / unknown token
+    (``None``) apart from an unrestricted one (``()``), so the auth path can
+    re-check revocation and fetch the ceiling in one indexed lookup. A
+    ``token_id`` of ``None`` (admin / env reader) is always ``()``."""
+    if token_id is None:
+        return ()
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT scope_json FROM reader_tokens WHERE id = ? AND revoked_at IS NULL",
+            (token_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return tuple(_graphs_of(_scope_from_json(row["scope_json"])))
+    finally:
+        conn.close()
+
+
 def revoke_token(token_id: int) -> bool:
     conn = _conn()
     try:
@@ -156,9 +187,14 @@ def revoke_token(token_id: int) -> bool:
             (token_id,),
         )
         conn.commit()
-        return cur.rowcount > 0
+        revoked = cur.rowcount > 0
     finally:
         conn.close()
+    # Kill the token's live sessions even when it was already revoked (cheap,
+    # and covers a session that slipped in around an earlier revoke).
+    for hook in _REVOKE_HOOKS:
+        hook(token_id)
+    return revoked
 
 
 # ── auth path (hot) ────────────────────────────────────────────────────────

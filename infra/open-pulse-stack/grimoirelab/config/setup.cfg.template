@@ -105,10 +105,10 @@ api-token = ${GITHUB_API_TOKEN}
 category = pull_request
 #sleep-for-rate = true
 no-archive = true
-studies = [enrich_geolocation:user,
-           enrich_geolocation:assignee,
-           enrich_extra_data:github,
-           enrich_demography:github]
+# ONE line, no geolocation/extra_data — same rule as [github:issue] above
+# (a multi-line list aborts the whole enrichment with "Missing config for
+# study"). enrich_onion:github already covers PRs from the issue section.
+studies = [enrich_demography:github]
 
 [enrich_onion:github]
 in_index_iss = github_issues_onion-src
