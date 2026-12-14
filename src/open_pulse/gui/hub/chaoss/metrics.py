@@ -166,6 +166,24 @@ class MetricSpec:
     description: str
     is_time_based: bool
     compute: Callable[[str, str, int], MetricResult]
+    # ── Project roll-up declaration (see ``chaoss/rollup.py``) ──────────
+    # How per-repo results combine into the project-level number. Every
+    # registered metric must set ``agg`` explicitly (enforced by
+    # tests/test_chaoss_rollup.py); an undeclared metric rolls up to
+    # nothing rather than to a wrong sum.
+    #   agg         one of rollup.AGG_RULES: sum | mean | median |
+    #               weighted_ratio | share_true | max | distinct | none
+    #   agg_numeric named extractor (rollup.EXTRACTORS) giving the per-repo
+    #               number from a MetricResult
+    #   value_kind  what the per-repo value is (rollup.VALUE_KINDS)
+    #   agg_unit    display unit of the aggregate (rollup.UNITS)
+    #   agg_label   wording shown beside the project value; empty = the
+    #               rule's default wording
+    agg: str | None = None
+    agg_numeric: str = "value"
+    value_kind: str = "count"
+    agg_unit: str = "count"
+    agg_label: str = ""
 
     def __post_init__(self) -> None:
         # Single choke point for every caller (HTML card, JSON API, hub
@@ -5513,6 +5531,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_contributors,
+        agg="sum",
+        value_kind="distinct_count",
     ),
     MetricSpec(
         slug="new_contributors",
@@ -5529,6 +5549,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_new_contributors,
+        agg="sum",
+        value_kind="distinct_count",
     ),
     MetricSpec(
         slug="technical_fork",
@@ -5545,6 +5567,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_technical_fork,
+        agg="sum",
+        value_kind="count",
     ),
     MetricSpec(
         slug="licenses_declared",
@@ -5561,6 +5585,10 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_licenses,
+        agg="share_true",
+        agg_numeric="flag",
+        value_kind="boolean",
+        agg_label="repositories declaring a license",
     ),
     MetricSpec(
         slug="academic_impact",
@@ -5579,6 +5607,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_academic_impact,
+        agg="sum",
+        value_kind="distinct_count",
+        agg_label="sum across repositories (papers by people active in several repositories are counted more than once)",
     ),
     # ── Phase 2 additions ────────────────────────────────────────────
     MetricSpec(
@@ -5596,6 +5627,10 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_project_popularity,
+        agg="sum",
+        agg_numeric="stars",
+        value_kind="count",
+        agg_label="GitHub stars, sum across repositories (repositories without a star count are left out)",
     ),
     MetricSpec(
         slug="programming_languages",
@@ -5613,6 +5648,10 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_languages,
+        agg="distinct",
+        agg_numeric="pills",
+        value_kind="count",
+        agg_label="distinct languages across repositories",
     ),
     MetricSpec(
         slug="activity_dates",
@@ -5628,6 +5667,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_activity_dates,
+        agg="sum",
+        value_kind="count",
     ),
     MetricSpec(
         slug="closure_ratio",
@@ -5643,6 +5684,11 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_closure_ratio,
+        agg="weighted_ratio",
+        agg_numeric="ratio_of",
+        value_kind="ratio",
+        agg_unit="ratio",
+        agg_label="closed PRs ÷ all PRs, pooled across repositories",
     ),
     MetricSpec(
         slug="org_diversity",
@@ -5658,6 +5704,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_org_diversity,
+        agg="sum",
+        value_kind="distinct_count",
+        agg_label="sum across repositories (organisations reachable from several repositories are counted more than once)",
     ),
     # ── Phase 3 additions ────────────────────────────────────────────
     MetricSpec(
@@ -5674,6 +5723,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_first_response,
+        agg="median",
+        value_kind="duration",
+        agg_unit="h",
     ),
     MetricSpec(
         slug="issue_resolution",
@@ -5689,6 +5741,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_issue_resolution,
+        agg="median",
+        value_kind="duration",
+        agg_unit="d",
     ),
     MetricSpec(
         slug="self_merge",
@@ -5704,6 +5759,11 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_self_merge,
+        agg="weighted_ratio",
+        agg_numeric="ratio_of",
+        value_kind="ratio",
+        agg_unit="ratio",
+        agg_label="self-merged PRs ÷ merged PRs, pooled across repositories",
     ),
     MetricSpec(
         slug="burstiness",
@@ -5720,6 +5780,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_burstiness,
+        agg="median",
+        value_kind="score",
+        agg_unit="score",
     ),
     # ── Phase 4 additions ────────────────────────────────────────────
     MetricSpec(
@@ -5736,6 +5799,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_absence_factor,
+        agg="median",
+        value_kind="score",
+        agg_label="median of repository absence factors (not a project-wide absence factor)",
     ),
     MetricSpec(
         slug="project_demographics",
@@ -5752,6 +5818,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_demographics,
+        agg="sum",
+        value_kind="distinct_count",
     ),
     MetricSpec(
         slug="bot_activity",
@@ -5768,6 +5836,11 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_bot_activity,
+        agg="weighted_ratio",
+        agg_numeric="ratio_of",
+        value_kind="ratio",
+        agg_unit="ratio",
+        agg_label="bot commits ÷ all commits, pooled across repositories",
     ),
     # ── Phase 5 additions ────────────────────────────────────────────
     MetricSpec(
@@ -5784,6 +5857,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_issues_new,
+        agg="sum",
+        value_kind="count",
     ),
     MetricSpec(
         slug="issues_active",
@@ -5799,6 +5874,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_issues_active,
+        agg="sum",
+        value_kind="count",
     ),
     MetricSpec(
         slug="issues_closed",
@@ -5810,6 +5887,8 @@ REGISTRY: list[MetricSpec] = [
         description=("Issues whose state flipped to closed inside the window."),
         is_time_based=True,
         compute=_metric_issues_closed,
+        agg="sum",
+        value_kind="count",
     ),
     MetricSpec(
         slug="cr_reviews",
@@ -5825,6 +5904,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_cr_reviews,
+        agg="sum",
+        value_kind="count",
     ),
     MetricSpec(
         slug="code_lines",
@@ -5839,6 +5920,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_code_lines,
+        agg="sum",
+        value_kind="count",
     ),
     # ── Phase 6 — Level-0 quick wins ────────────────────────────────
     MetricSpec(
@@ -5856,6 +5939,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_inactive_contributors,
+        agg="sum",
+        value_kind="distinct_count",
     ),
     MetricSpec(
         slug="occasional_contributors",
@@ -5871,6 +5956,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_occasional_contributors,
+        agg="sum",
+        value_kind="distinct_count",
     ),
     MetricSpec(
         slug="cr_accepted",
@@ -5886,6 +5973,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_cr_accepted,
+        agg="sum",
+        value_kind="count",
     ),
     MetricSpec(
         slug="cr_declined",
@@ -5900,6 +5989,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_cr_declined,
+        agg="sum",
+        value_kind="count",
     ),
     MetricSpec(
         slug="cr_duration",
@@ -5914,6 +6005,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_cr_duration,
+        agg="median",
+        value_kind="duration",
+        agg_unit="d",
     ),
     MetricSpec(
         slug="pr_time_to_close",
@@ -5929,6 +6023,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_pr_time_to_close,
+        agg="median",
+        value_kind="duration",
+        agg_unit="d",
     ),
     MetricSpec(
         slug="upstream_dependencies",
@@ -5944,6 +6041,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_upstream_dependencies,
+        agg="mean",
+        value_kind="count",
+        agg_label="mean direct dependencies per repository (a sum would count shared dependencies repeatedly)",
     ),
     MetricSpec(
         slug="docs_discoverability",
@@ -5959,6 +6059,11 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_docs_discoverability,
+        agg="mean",
+        agg_numeric="fraction",
+        value_kind="score",
+        agg_unit="ratio",
+        agg_label="mean share of documentation signals present per repository",
     ),
     MetricSpec(
         slug="license_coverage",
@@ -5974,6 +6079,10 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_license_coverage,
+        agg="share_true",
+        agg_numeric="flag",
+        value_kind="boolean",
+        agg_label="repositories with a declared license",
     ),
     MetricSpec(
         slug="release_frequency",
@@ -5990,6 +6099,11 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_release_frequency,
+        agg="median",
+        agg_numeric="release_rate",
+        value_kind="score",
+        agg_unit="per_year",
+        agg_label="median of repository release rates (repositories without a computable cadence are left out)",
     ),
     MetricSpec(
         slug="test_coverage",
@@ -6006,6 +6120,10 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=False,
         compute=_metric_test_coverage,
+        agg="median",
+        value_kind="ratio",
+        agg_unit="ratio",
+        agg_label="median of repository percentages (unweighted — line counts are not available)",
     ),
     MetricSpec(
         slug="committers",
@@ -6021,6 +6139,8 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_committers,
+        agg="sum",
+        value_kind="distinct_count",
     ),
     MetricSpec(
         slug="issue_response_time",
@@ -6036,6 +6156,9 @@ REGISTRY: list[MetricSpec] = [
         ),
         is_time_based=True,
         compute=_metric_issue_response_time,
+        agg="median",
+        value_kind="duration",
+        agg_unit="h",
     ),
 ]
 

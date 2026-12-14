@@ -55,6 +55,7 @@ from ..knowledge import stores
 from ..knowledge.ttl_cache import TTLCache
 from . import metrics as metrics_mod
 from . import projects as projects_mod
+from . import rollup as rollup_mod
 
 
 def _md_inline(text: str | None) -> Markup:
@@ -733,63 +734,24 @@ def chaoss_api_repo_metric_one(
 # the per-repo metric across every repo in the project (in parallel) and return
 # both the exact per-repo breakdown and a labelled roll-up.
 
-# Headline roll-up rule per metric. Default "sum" (additive counts); ratios
-# average. Distinct-people counts are summed but flagged ``approx`` — a
-# contributor active in N repos is counted N times (true dedup needs a
-# project-native query, a follow-up).
-_AGG_RULE: dict[str, str] = {
-    "closure_ratio": "mean",
-    "technical_fork": "mean",
-    # Avg direct deps per repo; donut-fraction metrics average to a share.
-    "upstream_dependencies": "mean",
-    "docs_discoverability": "mean",
-    "license_coverage": "mean",
-    "test_coverage": "mean",
-    "release_frequency": "mean",
-    # Median response time averages across repos; committers is a distinct
-    # head-count (summed, flagged approx below).
-    "issue_response_time": "mean",
-    "first_response": "mean",
-}
-_AGG_APPROX = {"contributors", "new_contributors", "org_diversity", "committers"}
+# The roll-up rule is declared per metric on its ``MetricSpec`` (``agg`` /
+# ``agg_numeric`` / ``value_kind``) and applied by ``chaoss/rollup.py`` —
+# counts sum, ratios pool over their denominators, medians and scores take
+# the median of the per-repo values, booleans become a share of repos.
+# Distinct-people counts are summed and flagged ``approx`` — a contributor
+# active in N repos is counted N times (true dedup needs a project-native
+# query, a follow-up).
 # Bound on fan-out per request; larger projects are truncated (reported)
 # until snapshot caching lands.
 _PROJECT_REPO_CAP = 150
 _PROJECT_WORKERS = 4
 
 
-def _metric_numeric(r: metrics_mod.MetricResult) -> float | None:
-    """Best-effort headline number from a MetricResult, for aggregation.
-    Prefers the structured ``visual`` payload; falls back to parsing the
-    display ``value``. None for non-numeric metrics (e.g. a license name)."""
-    v = r.visual or {}
-    kind = v.get("kind")
-    if kind == "stacked_bar":
-        nums = [
-            s.get("value")
-            for s in (v.get("segments") or [])
-            if isinstance(s.get("value"), (int, float))
-        ]
-        return float(sum(nums)) if nums else None
-    if kind == "rank_bars":
-        nums = [
-            i.get("value")
-            for i in (v.get("items") or [])
-            if isinstance(i.get("value"), (int, float))
-        ]
-        return float(sum(nums)) if nums else None
-    if kind == "donut" and isinstance(v.get("fraction"), (int, float)):
-        return float(v["fraction"])
-    s = (r.value or "").strip().replace(",", "")
-    if not s or s in {"—", "-", "n/a", "N/A"}:
-        return None
-    if s.endswith("%"):
-        try:
-            return float(s[:-1]) / 100.0
-        except ValueError:
-            return None
-    m = _re.match(r"-?\d+(?:\.\d+)?", s)
-    return float(m.group(0)) if m else None
+def _metric_numeric(spec: metrics_mod.MetricSpec, r: Any) -> float | None:
+    """Per-repo number for ``spec`` from one MetricResult, via the metric's
+    declared extractor. None when the repo has no usable value (compute
+    crashed, backend unavailable, or a non-numeric headline)."""
+    return rollup_mod.repo_number(spec, r).value
 
 
 def _project_or_404(project: str) -> list[str]:
@@ -816,27 +778,10 @@ def _compute_repo_specs(full: str, window: int, specs: list) -> dict:
     return out
 
 
-def _aggregate(slug: str, per_repo: list[tuple[str, float | None]]) -> dict[str, Any]:
-    """Roll up one metric's per-repo numbers into a labelled aggregate."""
-    nums = [n for _, n in per_repo if n is not None]
-    rule = _AGG_RULE.get(slug, "sum")
-    agg: dict[str, Any] = {
-        "rule": rule,
-        "n_repos": len(per_repo),
-        "n_with_value": len(nums),
-        "sum": sum(nums) if nums else None,
-        "mean": (sum(nums) / len(nums)) if nums else None,
-        "min": min(nums) if nums else None,
-        "max": max(nums) if nums else None,
-    }
-    agg["value"] = agg.get(rule)
-    if slug in _AGG_APPROX:
-        agg["approx"] = True
-        agg["approx_note"] = (
-            "summed per-repo distinct counts; someone active in N repos is "
-            "counted N times (true dedup needs a project-native query)"
-        )
-    return agg
+def _aggregate(spec: metrics_mod.MetricSpec, results: list[Any]) -> dict[str, Any]:
+    """Roll up one metric's per-repo results into a labelled aggregate,
+    using the rule the metric declares (see ``chaoss/rollup.py``)."""
+    return rollup_mod.aggregate(spec, results)
 
 
 def _compute_project(
@@ -1100,12 +1045,14 @@ def chaoss_api_project_metrics(
     )
     metrics_out: list[dict[str, Any]] = []
     for spec in specs:
-        per_repo = [
-            (full, _metric_numeric(by[spec.slug]) if by.get(spec.slug) else None)
-            for full, by in computed
-        ]
+        agg = _aggregate(spec, [by.get(spec.slug) for _, by in computed])
         metrics_out.append(
-            {**_spec_to_dict(spec), "aggregate": _aggregate(spec.slug, per_repo)}
+            {
+                **_spec_to_dict(spec),
+                "aggregation": agg["aggregation"],
+                "repos_counted": agg["repos_counted"],
+                "aggregate": agg,
+            }
         )
     return {
         "project": project,
@@ -1140,14 +1087,20 @@ def chaoss_api_project_metric_one(
     computed, cached_at = _compute_project_cached(
         project, window, repos, [spec], refresh=refresh
     )
-    per_repo: list[tuple[str, float | None]] = []
+    results: list[Any] = []
     rows: list[dict[str, Any]] = []
     for full, by in computed:
         res = by.get(slug)
-        num = _metric_numeric(res) if res else None
-        per_repo.append((full, num))
-        rows.append({"repo": full, "value": res.value if res else "—", "numeric": num})
+        results.append(res)
+        rows.append(
+            {
+                "repo": full,
+                "value": res.value if res else "—",
+                "numeric": _metric_numeric(spec, res),
+            }
+        )
     rows.sort(key=lambda r: (r["numeric"] is None, -(r["numeric"] or 0)))
+    agg = _aggregate(spec, results)
     return {
         "project": project,
         **_spec_to_dict(spec),
@@ -1156,7 +1109,9 @@ def chaoss_api_project_metric_one(
         "truncated": truncated,
         "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "cached_at": cached_at,
-        "aggregate": _aggregate(slug, per_repo),
+        "aggregation": agg["aggregation"],
+        "repos_counted": agg["repos_counted"],
+        "aggregate": agg,
         "repositories": rows,
     }
 
@@ -1196,9 +1151,7 @@ def chaoss_api_project_repositories(
                 {
                     "slug": spec.slug,
                     "value": by[spec.slug].value if by.get(spec.slug) else "—",
-                    "numeric": _metric_numeric(by[spec.slug])
-                    if by.get(spec.slug)
-                    else None,
+                    "numeric": _metric_numeric(spec, by.get(spec.slug)),
                 }
                 for spec in specs
             ],
