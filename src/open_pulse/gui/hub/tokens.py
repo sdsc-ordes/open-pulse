@@ -18,11 +18,18 @@ import hashlib
 import json
 import secrets
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .config import load_settings
 
 _SETTINGS = load_settings()
+
+# Detailed activity is kept for this many days; older rows are rolled up into
+# per-token totals (see ``prune_old``) and deleted. Pruning is triggered off
+# the request path at most once a day per process via this in-memory guard.
+_RETENTION_DAYS = 90
+_last_prune: datetime | None = None
 
 
 def _db_path() -> str:
@@ -50,6 +57,11 @@ def _conn() -> sqlite3.Connection:
             kind      TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_token_access_tid ON token_access(token_id, id);
+        CREATE TABLE IF NOT EXISTS token_rollup (
+            token_id         INTEGER PRIMARY KEY,
+            archived_calls   INTEGER NOT NULL DEFAULT 0,
+            archived_queries INTEGER NOT NULL DEFAULT 0
+        );
         """
     )
     # Migration: per-token data scope (Phase 1 = named-graph allow-list). JSON:
@@ -57,6 +69,12 @@ def _conn() -> sqlite3.Connection:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(reader_tokens)")}
     if "scope_json" not in cols:
         conn.execute("ALTER TABLE reader_tokens ADD COLUMN scope_json TEXT")
+        conn.commit()
+    # Migration: record the full request path (endpoint + query string) so the
+    # activity log shows what each call actually hit, not just the coarse kind.
+    acols = {r[1] for r in conn.execute("PRAGMA table_info(token_access)")}
+    if "path" not in acols:
+        conn.execute("ALTER TABLE token_access ADD COLUMN path TEXT")
         conn.commit()
     return conn
 
@@ -162,7 +180,7 @@ def match_token(password: str) -> int | None:
 
 _KIND_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("chaoss", ("/chaoss", "/metrics/chaoss")),
-    ("sparql", ("/databases/sparql",)),
+    ("sparql", ("/databases/sparql", "/sparql")),
     ("cypher", ("/databases/cypher",)),
     ("opensearch", ("/databases/opensearch",)),
     ("duckdb", ("/databases/duckdb",)),
@@ -188,14 +206,77 @@ def log_access(token_id: int, method: str, path: str) -> None:
         conn = _conn()
         try:
             conn.execute(
-                "INSERT INTO token_access(token_id, method, kind) VALUES (?, ?, ?)",
-                (token_id, method, kind_for(path)),
+                "INSERT INTO token_access(token_id, method, kind, path) "
+                "VALUES (?, ?, ?, ?)",
+                (token_id, method, kind_for(path), (path or "")[:2000]),
             )
             conn.commit()
         finally:
             conn.close()
     except sqlite3.Error:
         pass
+    _maybe_prune()
+
+
+def _maybe_prune() -> None:
+    """Run ``prune_old`` at most once per 24h per process, off the request
+    path. First call after a (re)start always prunes. Never raises."""
+    global _last_prune
+    now = datetime.now(timezone.utc)
+    if _last_prune is not None and now - _last_prune < timedelta(hours=24):
+        return
+    _last_prune = now
+    try:
+        prune_old(_RETENTION_DAYS)
+    except sqlite3.Error:
+        pass
+
+
+def prune_old(days: int = _RETENTION_DAYS) -> dict[str, int]:
+    """Roll up then delete activity older than ``days``.
+
+    Detailed rows (``token_access`` calls and token-tagged ``query_history``
+    queries) beyond the window are counted into ``token_rollup`` — so a token's
+    lifetime call/query totals survive — and then removed. Untagged console
+    history (admin/env-reader, ``token_id IS NULL``) is simply trimmed to the
+    same window; there is no token to attribute it to. Returns the number of
+    rows deleted from each table."""
+    cutoff = (f"-{int(days)} days",)
+    conn = _conn()
+    try:
+        conn.execute(
+            "INSERT INTO token_rollup(token_id, archived_calls) "
+            "SELECT token_id, COUNT(*) FROM token_access "
+            "WHERE ts < datetime('now', ?) GROUP BY token_id "
+            "ON CONFLICT(token_id) DO UPDATE SET "
+            "archived_calls = archived_calls + excluded.archived_calls",
+            cutoff,
+        )
+        calls = conn.execute(
+            "DELETE FROM token_access WHERE ts < datetime('now', ?)", cutoff
+        ).rowcount
+        queries = 0
+        try:
+            conn.execute(
+                "INSERT INTO token_rollup(token_id, archived_queries) "
+                "SELECT token_id, COUNT(*) FROM query_history "
+                "WHERE token_id IS NOT NULL AND ran_at < datetime('now', ?) "
+                "GROUP BY token_id "
+                "ON CONFLICT(token_id) DO UPDATE SET "
+                "archived_queries = archived_queries + excluded.archived_queries",
+                cutoff,
+            )
+            queries = conn.execute(
+                "DELETE FROM query_history WHERE ran_at < datetime('now', ?)",
+                cutoff,
+            ).rowcount
+        except sqlite3.OperationalError:
+            # query_history is created lazily on the first console call.
+            pass
+        conn.commit()
+        return {"token_access": calls, "query_history": queries}
+    finally:
+        conn.close()
 
 
 # ── reads (admin panel) ────────────────────────────────────────────────────
@@ -228,7 +309,7 @@ def token_activity(token_id: int, limit: int = 60) -> dict[str, Any]:
         recent = [
             dict(r)
             for r in conn.execute(
-                "SELECT ts, method, kind FROM token_access "
+                "SELECT ts, method, kind, path FROM token_access "
                 "WHERE token_id = ? ORDER BY id DESC LIMIT ?",
                 (token_id, limit),
             ).fetchall()
@@ -241,6 +322,38 @@ def token_activity(token_id: int, limit: int = 60) -> dict[str, Any]:
                 (token_id,),
             ).fetchall()
         ]
-        return {"recent": recent, "by_kind": by_kind}
+        # Raw console queries this token ran (SPARQL/Cypher/OpenSearch/DuckDB),
+        # tagged by the databases router. The table is created lazily on the
+        # first console call, so tolerate its absence on a fresh deploy.
+        try:
+            queries = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT ran_at, engine, query, row_count, error "
+                    "FROM query_history WHERE token_id = ? "
+                    "ORDER BY id DESC LIMIT ?",
+                    (token_id, limit),
+                ).fetchall()
+            ]
+        except sqlite3.OperationalError:
+            queries = []
+        # Totals for detail already pruned (older than the retention window).
+        row = conn.execute(
+            "SELECT archived_calls, archived_queries FROM token_rollup "
+            "WHERE token_id = ?",
+            (token_id,),
+        ).fetchone()
+        archived = (
+            {"calls": row["archived_calls"], "queries": row["archived_queries"]}
+            if row
+            else {"calls": 0, "queries": 0}
+        )
+        return {
+            "recent": recent,
+            "by_kind": by_kind,
+            "queries": queries,
+            "retention_days": _RETENTION_DAYS,
+            "archived": archived,
+        }
     finally:
         conn.close()
