@@ -53,3 +53,39 @@ jobs:
           HUB_AUTH: ci-placeholder
           OPEN_PULSE_HOST_PATH: /tmp/open-pulse
         run: docker compose ${{ matrix.compose_files }} config > /dev/null
+
+      - name: Render with the stack's project identity and check bind sources
+        # The compose files are written relative to infra/open-pulse-stack
+        # (`../services/...`, `./grimoirelab/...`, `env_file: ../.env`) and the
+        # stack runs as project `open-pulse-stack`. Render exactly that way
+        # and fail if a repo-relative bind source does not exist: that is
+        # what a wrong `--project-directory` (e.g. the repo root) produces.
+        env:
+          APPLIER_AUTH: ci-placeholder
+          CRAWLER_API_TOKEN: ci-placeholder
+          CRAWLER_GITHUB_TOKEN: ci-placeholder
+          EXTRACTOR_GITHUB_TOKEN: ci-placeholder
+          HUB_AUTH: ci-placeholder
+          OPEN_PULSE_HOST_PATH: ${{ github.workspace }}
+          OPEN_PULSE_DATA_DIR: /tmp/open-pulse-data
+        run: |
+          set -euo pipefail
+          docker compose \
+            --project-name open-pulse-stack \
+            --project-directory "$PWD/infra/open-pulse-stack" \
+            ${{ matrix.compose_files }} \
+            --profile '*' config --format json > /tmp/rendered.json
+          test "$(jq -r .name /tmp/rendered.json)" = "open-pulse-stack"
+          missing=0
+          while IFS= read -r src; do
+            case "$src" in
+              /tmp/open-pulse-data | /tmp/open-pulse-data/*) continue ;;  # runtime data
+              /var/run/docker.sock) continue ;;
+              "$PWD"/infra/services/sparql-proxy/users) continue ;;  # gitignored
+            esac
+            if [ ! -e "$src" ]; then
+              echo "::error::bind source does not exist: $src"
+              missing=1
+            fi
+          done < <(jq -r '.services[].volumes[]? | select(.type == "bind") | .source' /tmp/rendered.json | sort -u)
+          exit "$missing"

@@ -189,11 +189,12 @@ class MetadataExtractorStepConfig(StepConfig):
     graph idempotently. Ignored when ``stream_named_graph`` is set
     explicitly (literal URI wins over derivation)."""
     publish_to_default: bool | None = None
-    """At the end of the step, ``COPY`` the named graph contents to the
-    default graph. Use this to keep ``default`` pointing at the most
-    recent canonical snapshot. ``None`` (default) means the step picks
-    based on ``v2_agent_runtime`` — ``hybrid`` publishes, anything else
-    doesn't. ``True`` / ``False`` is an explicit override."""
+    """At the end of the step, merge the named graph into the default
+    graph with SPARQL ``ADD`` (additive — existing default-graph triples
+    are kept). Skipped when any entity failed to extract or upload.
+    ``None`` (default) means the step picks based on
+    ``v2_agent_runtime`` — ``hybrid`` publishes, anything else doesn't.
+    ``True`` / ``False`` is an explicit override."""
 
 
 class SparqlUploadStepConfig(StepConfig):
@@ -217,9 +218,11 @@ class SparqlUploadStepConfig(StepConfig):
     ``"hybrid"``, ``"rule_based"``, ``"llm-inference"``). Ignored when
     ``named_graph`` is set."""
     publish_to_default: bool | None = None
-    """After upload, ``COPY`` the named graph contents to the default
-    graph. ``None`` means "auto" — publishes when ``runtime`` is
-    ``hybrid``; explicit ``True`` / ``False`` overrides."""
+    """After upload, merge the named graph into the default graph with
+    SPARQL ``ADD`` (additive — existing default-graph triples are kept).
+    Skipped when any file failed to upload. ``None`` means "auto" —
+    publishes when ``runtime`` is ``hybrid``; explicit ``True`` /
+    ``False`` overrides."""
 
 
 class ApplyGrimoireProjectsStepConfig(StepConfig):

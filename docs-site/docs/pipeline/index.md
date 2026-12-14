@@ -38,7 +38,7 @@ Steps run sequentially in this order. Each is enabled/disabled via
 | 2 | `frontier_extend` *(optional)* | Computes the unexplored frontier of an existing crawler graph, re-seeds the crawler with it, and merges the result back idempotently. |
 | 3 | `neo4j_upload` | Batched, idempotent Cypher `MERGE` of users / orgs / repos and their relationships (`OWNS`, `CONTRIBUTES_TO`, `DEPENDS_ON`, `STARRED`, `FORK_OF`, …). |
 | 4 | `metadata_extractor` | Sends each repo to the git-metadata-extractor (v2 async API; `v2_agent_runtime`: `rule_based` or `hybrid`), writes per-repo JSON-LD. Supports `extract_users` / `extract_orgs`, `include_internal_fields` (keeps `gme:`-namespaced signals), `max_workers`, and progressive `stream_to_sparql` uploads. |
-| 5 | `sparql_upload` | Loads the JSON-LD files into the SPARQL store via the Graph Store HTTP Protocol. With `auto_named_graph`, data lands in a monthly named graph `{base}/{YYYY-MM}/{runtime}`; `publish_to_default` mirrors it to the default graph (auto-on for `hybrid` runs). |
+| 5 | `sparql_upload` | Loads the JSON-LD files into the SPARQL store via the Graph Store HTTP Protocol. With `auto_named_graph`, data lands in a monthly named graph `{base}/{YYYY-MM}/{runtime}`; `publish_to_default` merges it into the default graph with an additive SPARQL `ADD` (auto-on for `hybrid` runs; skipped when any file failed, so a partial run never reaches the default graph). |
 | 6 | `apply_grimoire_projects` *(optional)* | Builds an owner-grouped `projects.json` from the Neo4j repos and POSTs it to the GrimoireLab projects-applier sidecar. |
 | 7 | `archive_outputs` *(optional)* | Zips the extractor output (CRC-verified, atomic write) into `data/hub/archives/`. |
 

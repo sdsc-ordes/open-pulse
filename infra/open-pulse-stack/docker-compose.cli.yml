@@ -1,5 +1,15 @@
+# Log rotation for every service. Docker's default json-file driver keeps
+# container logs forever; cap each container at 5 × 20 MB. (YAML anchors are
+# per file, so this block is repeated in each compose file.)
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   open-pulse-cli:
+    logging: *default-logging
     # Single open-pulse image, idled with `sleep infinity`. The hub talks to
     # the host docker daemon via /var/run/docker.sock and `docker exec`s into
     # this container to run `open-pulse deploy …`. For local dev, build the

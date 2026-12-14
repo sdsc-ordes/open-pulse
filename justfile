@@ -35,9 +35,14 @@ pre-commit-matrix:
 # OPENSEARCH_* / SORTINGHAT_* var in .env), then restart mordred so it
 # picks up the new config. The init container is one-shot — `Exited (0)`
 # is its normal resting state; --force-recreate triggers a fresh render.
+# The live projects.json is NOT touched (the committed one is only a seed).
+# Project name + directory must match how the stack was launched (compose
+# files are written relative to infra/open-pulse-stack), otherwise compose
+# creates a second project with bind mounts pointing at non-existent paths.
 regen-grimoire-config:
-    docker compose --project-name open-pulse --project-directory "$PWD" \
+    docker compose --project-name "${COMPOSE_PROJECT_NAME:-open-pulse-stack}" \
+        --project-directory "$PWD/infra/open-pulse-stack" \
         -f infra/open-pulse-stack/docker-compose.grimoirelab.yml \
         --env-file infra/.env \
         up -d --force-recreate --no-deps prepare-grimoire-config
-    docker restart open-pulse-mordred-1
+    docker restart "${MORDRED_CONTAINER_NAME:-open-pulse-mordred}"
