@@ -1,5 +1,10 @@
 name: Docker Publish
 
+# Pushes to main/develop build the multi-arch image and publish it to GHCR.
+# Pull requests only *verify* the build: a single-arch (amd64) image is built
+# and scanned on the runner and never pushed, so PRs leave nothing behind in
+# the registry.
+
 on:
   push:
     branches:
@@ -12,7 +17,7 @@ on:
       - "tools/images/Dockerfile-open-pulse"
       - ".github/workflows/docker-publish.yml"
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened]
     paths:
       - "src/**"
       - "pyproject.toml"
@@ -44,7 +49,6 @@ concurrency:
 jobs:
   build-and-push:
     name: Build, scan and push
-    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -52,6 +56,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Set up QEMU (multi-arch emulation)
+        if: github.event_name != 'pull_request'
         uses: docker/setup-qemu-action@v3
         with:
           platforms: arm64
@@ -60,6 +65,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
@@ -76,26 +82,29 @@ jobs:
             type=ref,event=pr
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Build and push
+      - name: Build (and push, except on pull requests)
         id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: tools/images/Dockerfile-open-pulse
-          push: true
-          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          # PRs: load the amd64 image into the runner's docker for the scan.
+          load: ${{ github.event_name == 'pull_request' }}
+          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          provenance: mode=max
-          sbom: true
+          provenance: ${{ github.event_name != 'pull_request' && 'mode=max' || 'false' }}
+          sbom: ${{ github.event_name != 'pull_request' }}
 
-      - name: Scan published image (CRITICAL — blocking)
+      - name: Scan image (CRITICAL — blocking)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           scan-type: image
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          # Published digest on pushes; the locally loaded pr-<n> tag on PRs.
+          image-ref: ${{ github.event_name == 'pull_request' && steps.meta.outputs.tags || format('{0}/{1}@{2}', env.REGISTRY, env.IMAGE_NAME, steps.build.outputs.digest) }}
           format: table
           severity: CRITICAL
           ignore-unfixed: true
@@ -105,6 +114,7 @@ jobs:
           token-setup-trivy: ${{ github.token }}
 
       - name: Generate SBOM (SPDX)
+        if: github.event_name != 'pull_request'
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610  # v0.24.0
         with:
           image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
@@ -120,45 +130,3 @@ jobs:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
-
-  cleanup-pr-image:
-    name: Cleanup PR image
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Delete pr-<number> tag from GHCR
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const owner = process.env.ORG;
-            const packageName = process.env.PACKAGE_NAME;
-            const prTag = `pr-${context.payload.pull_request.number}`;
-
-            try {
-              const { data: versions } = await github.rest.packages.getAllPackageVersionsForPackageOwnedByOrg({
-                package_type: 'container',
-                package_name: packageName,
-                org: owner,
-                per_page: 100
-              });
-
-              const prVersion = versions.find(version =>
-                version.metadata.container.tags.includes(prTag)
-              );
-
-              if (prVersion) {
-                console.log(`Deleting PR image: ${prTag} (version ID: ${prVersion.id})`);
-                await github.rest.packages.deletePackageVersionForOrg({
-                  package_type: 'container',
-                  package_name: packageName,
-                  org: owner,
-                  package_version_id: prVersion.id
-                });
-                console.log(`Successfully deleted PR image: ${prTag}`);
-              } else {
-                console.log(`No image found for PR: ${prTag}`);
-              }
-            } catch (error) {
-              console.log(`Error cleaning up PR image (this is normal if no image was built): ${error.message}`);
-            }
