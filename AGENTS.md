@@ -87,6 +87,7 @@ open-pulse/
         grimoire_streamlit.py       # legacy Streamlit UI
         hub/                        # FastAPI Hub (section 7)
           main.py auth.py tokens.py config.py docker_client.py queries.py
+          mcp_server.py             # MCP endpoint (/mcp), reuses routes/ai_tools
           routes/                   # JSON APIs + page handlers
           chaoss/                   # CHAOSS metrics (metrics.py, routes.py)
           knowledge/                # catalog, entities, facets, resolvers/
@@ -308,6 +309,11 @@ is no front-end build.
 collections), `/status`, `/services`, `/stack`, `/pipeline`, `/projects`,
 `/databases`, `/agent`, `/logs`, `/users`, `/settings`, `/admin`, plus
 `/healthz` and `/version`.
+
+**MCP** (`mcp_server.py`): `/mcp` exposes the assistant tools to MCP clients.
+It takes a hub credential as `Authorization: Bearer <token>`; readers get the
+read tools, admins also get `extract_metadata` and `run_crawler`. Reference:
+`docs-site/docs/reference/mcp.md`.
 
 **APIs:**
 
