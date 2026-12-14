@@ -1,369 +1,508 @@
 # AGENTS.md
 
-Living project map for AI agents and contributors.
+Working guide for AI agents and contributors. Read this before changing
+anything: it says what the project is, where things live, how the running
+stack is wired, and the rules and pitfalls that are not visible from the code.
 
-## Directory Layout
+- **Installing or operating a node?** Follow [`INSTALL.md`](INSTALL.md) and
+  `docs-site/docs/operations/deployment.md`. This file is about *working on*
+  the repository.
+- **Keep this file current.** If you change the layout, the CLI, the compose
+  services, the pipeline steps or the release flow, update the matching section
+  in the same pull request.
 
+## 1. What Open Pulse is
+
+Open Pulse monitors open-source ecosystems. It crawls repositories and related
+research artefacts, extracts structured metadata, stores the result as a
+property graph and as RDF, and serves metrics and search on top.
+
+```text
+ seeds ──► crawler ──► Neo4j (property graph)
+              │
+              └──► metadata extractor (GME) ──► Oxigraph (RDF, named graphs)
+                                                    │
+                       GrimoireLab (mordred) ◄──────┘  projects.json built from SPARQL
+                              │
+                              ▼
+                         OpenSearch (git / issues / pulls activity)
+
+ Hub (FastAPI) ── reads Neo4j + Oxigraph + OpenSearch ──► catalog, entity pages,
+                                                           CHAOSS metrics, consoles, API
 ```
+
+This repository holds the orchestration layer: one Python package
+(`open-pulse-science`, imported as `open_pulse`) providing the CLI, the quest
+pipeline and the Hub, plus the Docker Compose stack that runs every service.
+The crawler, the extractor, the ontology and the web kit are separate
+repositories, vendored as optional submodules (section 12).
+
+## 2. Ground rules
+
+1. **Never commit to `main` or `develop` directly.** Branch, open a pull
+   request against `develop`, and let CI pass. `main` only receives
+   `develop` through a release pull request.
+2. **Check a pull request's base before merging it**
+   (`gh pr view <n> --json baseRefName`). `gh pr edit --base` fails on this
+   repository; retarget with
+   `gh api -X PATCH repos/sdsc-ordes/open-pulse/pulls/<n> -f base=develop`.
+3. **Semantic commits** (`feat:`, `fix:`, `chore:`, `docs:`, `ci:`,
+   `refactor:`, optional scope). release-please derives the version and the
+   changelog from them. No AI attribution trailers.
+4. **Run the checks before pushing** (section 9). CI is green; keep it green.
+5. **The stack on a node is live.** Recreating a container, editing a
+   bind-mounted config or running a quest has real effects. Touch only the
+   service you mean to (`up -d --no-deps <service>`), and never run
+   `docker compose down` or `--remove-orphans` casually.
+6. **Never print or commit secrets.** They live in `infra/.env` and in rendered
+   configs under `data/`. Redact when showing config.
+7. **Documentation carries no node-specific numbers.** Describe the stores and
+   give the query that counts; do not paste counts from one deployment.
+8. **Other agents may be working in parallel** (separate git worktrees, other
+   branches). Do not stash, reset or clean files you did not create.
+
+## 3. Repository map
+
+```text
 open-pulse/
-  pyproject.toml              # Package metadata (hatchling, "open-pulse")
-  uv.lock                     # Locked dependency resolution (regen pending — see dev/plans/follow-ups.md)
+  AGENTS.md  INSTALL.md  README.md  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md
+  pyproject.toml  uv.lock          # package metadata (hatchling) + locked deps
+  justfile                          # pre-commit helpers, regen-grimoire-config
+  release-please-config.json  .release-please-manifest.json
+  .pre-commit-config.yaml  .markdownlint.jsonc  .yamllint  .gitleaks.toml
+
+  src/
+    open_pulse/                     # THE package (the only thing that ships)
+      cli.py                        # Typer entry point
+      orchestrator.py  tasks.py     # sequential runner, checkpoints
+      commands/                     # CLI groups: deploy, quest, services,
+                                    #   gui, activity, health
+      pipeline/                     # quest steps + runner + pydantic config
+                                    #   (_common.py: helpers shared by steps)
+      services/                     # clients: crawler, extractor, neo4j,
+                                    #   sparql_store, health probes, container
+      utils/grimoire/               # sparql_config.py (SPARQL → projects.json),
+                                    #   applier_client.py (shared by CLI + hub)
+      gui/
+        grimoire_streamlit.py       # legacy Streamlit UI
+        hub/                        # FastAPI Hub (section 7)
+          main.py auth.py tokens.py config.py docker_client.py queries.py
+          routes/                   # JSON APIs + page handlers
+          chaoss/                   # CHAOSS metrics (metrics.py, routes.py)
+          knowledge/                # catalog, entities, facets, resolvers/
+          templates/  static/       # Jinja2 + Alpine.js, no build step
+    open-pulse-crawler/ …           # git submodules (section 12), optional
+
+  tests/                            # pytest suite
+  config/                           # quest YAMLs (quest.example.yml, …)
+  nodes/                            # hosted-node definitions → docs/data/nodes.json
   scripts/
-    op                        # Host-side wrapper: `docker exec` into open-pulse-cli
-                              # with MSYS_NO_PATHCONV=1 (git-bash on Windows safe)
-
-  src/                        # Python package source (src-layout)
-                              # + ecosystem repos as git submodules (see src/README.md):
-                              #   open-pulse-crawler/ · open-pulse-sources/ ·
-                              #   git-metadata-extractor/ · open-pulse-ontology/ ·
-                              #   open-pulse-webkit/   (optional; `git submodule update --init`)
-    open_pulse/
-      __init__.py
-      cli.py                  # Typer CLI entry point
-      orchestrator.py         # Sequential orchestrator with checkpoint/resume
-      tasks.py                # Task protocol and FunctionTask adapter
-
-      commands/               # CLI command groups
-        deploy.py             # Docker Compose orchestration (auto-detects in-cli)
-        quest.py              # Quest pipeline execution
-        services.py           # Service-oriented commands (incl. grimoire apply)
-        gui.py                # Interactive UIs: streamlit + hub
-        health.py             # Service health checks
-
-      utils/grimoire/
-        applier_client.py     # THE shared projects client: SPARQL select, slugify,
-                              # projects.json builders (flat + owner-grouped),
-                              # applier fetch / apply (replace) / single-group merge.
-                              # Used by the CLI, the quest step and the hub.
-        sparql_config.py      # Placeholder generator (writes `{}`); only the
-                              # Streamlit UI still imports it — slated for removal
-
-      gui/                    # GUI surfaces (ship with the package)
-        grimoire_streamlit.py # Streamlit UI (password-protected)
-        hub/                  # FastAPI control-plane dashboard
-          __init__.py
-          main.py             # FastAPI entry, page routes
-          auth.py             # HTTP Basic + cookie session (single password)
-          config.py           # Env-driven settings
-          docker_client.py    # docker SDK wrapper (uses /var/run/docker.sock)
-          routes/
-            services.py       # list/start/stop/restart/tail logs
-            stack.py          # `open-pulse deploy {up,down,ps}` over the socket
-            pipeline.py       # `open-pulse quest run <yaml>` over the socket
-            projects.py       # SPARQL → projects.json → applier
-            databases.py      # DuckDB + SPARQL + Cypher consoles, saved queries
-            stats.py          # Aggregated counts for the marquee + tiles
-          templates/          # Jinja2 (Tailwind via CDN, Alpine.js, no build step)
-            base.html         # Marquee, sidebar, theme switcher
-            home.html · stack.html · services.html · pipeline.html
-            projects.html · databases.html · logs.html
-          static/app.css      # Light + dark theme tokens
-
-      pipeline/               # Quest pipeline steps and runner
-        config.py             # Pydantic config models
-        runner.py             # Pipeline runner (retry, logging)
-        _common.py            # Shared step helpers (services_from_context,
-                              # atomic_write_json)
-        crawler.py            # Step: crawl source repos
-        neo4j_upload.py       # Step: upload to Neo4j
-        metadata_extractor.py # Step: extract metadata (v1 gimie + v2 endpoint)
-        sparql_upload.py      # Step: upload triples to the SPARQL store
-        frontier_extend.py    # Step: crawl one ring further from the frontier
-        apply_grimoire_projects.py  # Step: thin wrapper over
-                              # utils/grimoire/applier_client.py
-        archive_outputs.py    # Step: archive step outputs
-
-      services/               # Shared service clients/config/health probes
-        config.py             # Service endpoint defaults + config models
-        neo4j.py              # Neo4j service client + upload()
-        sparql_store.py       # Technology-agnostic SPARQL store client + upload()
-        metadata_extractor.py # GME extractor client (v1 + v2)
-        health.py             # Endpoint probe helpers
-        container.py          # Run-scoped service container
-
-  tests/                      # pytest test suite (run inside Docker)
-    test_grimoire_applier.py  # SPARQL → applier CLI + util tests
-    ...
-
-  config/
-    quest.example.yml         # Example quest pipeline config
-
-  data/                       # Bind-mounted runtime data (gitignored)
-    {neo4j,oxigraph,sparql-proxy,extractor,portainer,grimoirelab-db}/...
-    grimoirelab/{mariadb,valkey,opensearch-data,projects-conf,mordred,sortinghat}/...
-    hub/{app.db,scratch.duckdb}
+    op                              # host wrapper: docker exec into open-pulse-cli
+    build-nodes.mjs  chaoss_warm.sh  fix-data-perms.sh  extractor-test.sh
+    backfill_neo4j_from_oxigraph.py  refresh_duckdb_ro_snapshots.sh
 
   infra/
-    .env.example              # Deployment env template (auto-seeded → infra/.env)
-    open-pulse-stack/         # Compose stack — all files reference image tags (no build)
-      docker-compose.yml      # Main stack (neo4j, oxigraph, sparql-proxy,
-                              #             crawler, extractor, hub, …)
-      docker-compose.cli.yml  # Overlay for the open-pulse-cli orchestrator
-      docker-compose.grimoirelab.yml  # Overlay for the full GrimoireLab stack
-      grimoirelab/            # GrimoireLab assets (applier sidecar, config templates,
-                              # sigils, scripts)
-        applier/{Dockerfile,main.py}  # FastAPI applier sidecar
-        config/ · python-scripts/ · scripts/ · README.md
-      README.md
-    services/                 # Per-service standalone recipes (opt-in, not used by op deploy)
-      neo4j/ · oxigraph/ · portainer/ · sparql-proxy/
-        sparql-proxy/projects-ui/     # Standalone BYOK projects.json builder
+    .env.example                    # deployment env template → infra/.env
+    open-pulse-stack/               # the compose stack (section 5)
+      docker-compose.yml            # main stack
+      docker-compose.cli.yml        # open-pulse-cli overlay
+      docker-compose.grimoirelab.yml# GrimoireLab overlay
+      grimoirelab/                  # applier/, config/, scripts/, python-scripts/
+      scripts/gme-reindex/          # rebuild the extractor's RAG indices
+    services/                       # configs mounted by the stack + standalone recipes
+      edge-proxy/Caddyfile          # TLS edge for the node's public hostname
+      sparql-proxy/                 # Caddy in front of Oxigraph (+ projects-ui)
+      neo4j/ oxigraph/ portainer/   # standalone compose recipes
 
-  tools/
-    images/
-      Dockerfile-open-pulse   # SINGLE image: CLI + orchestrator + hub
-                              # → ghcr.io/sdsc-ordes/open-pulse:latest
-      README.md               # How to build / publish / run the image
-
-  dev/                        # Carlos's planning workspace
-    plans/                    # Plan documents (this file: follow-ups.md)
-    tasks/                    # Task lists per plan
-    advise/                   # Long-form advisories
-
-  docs/                       # Legacy static docs landing
-  docs-site/                  # Docusaurus documentation site
-  INSTALL.md                  # Agent-oriented install guide; stamped with the tag and
-                              # attached to each release with open-pulse-stack.tar.gz
-  .devcontainer/              # VS Code/Cursor devcontainer config (Python + uv)
-  .github/workflows/          # ci.yml · docker-validate.yml · release.yml · docs-*
+  tools/images/Dockerfile-open-pulse  # the single image: CLI + Hub
+  .devcontainer/                    # devcontainer (Python 3.13 + uv)
+  docs/                             # static landing page (index.html, env-wizard, …)
+  docs-site/                        # Docusaurus documentation source
+  .github/workflows/                # CI, publishing, releases (section 10)
+  data/                             # runtime data, bind-mounted, gitignored
+  dev/                              # local planning notes, gitignored
 ```
 
-## Stack architecture
+## 4. The package
 
-The full open-pulse stack runs in two compose files, both image-only (no
-build context). One image (`open-pulse`) plays two roles via compose
-overrides:
+- **Name:** `open-pulse-science` on PyPI, `open_pulse` in Python, `open-pulse`
+  as console script (`open_pulse.cli:main`).
+- **Python:** `>=3.11`; CI tests 3.11, 3.12 and 3.13; the image runs 3.13.
+- **Extras:** `hub` (FastAPI, uvicorn, Jinja2, docker, duckdb) and
+  `grimoire-ui` (Streamlit). The test suite imports the Hub, so tests need
+  `--extra hub`.
+- **Dependency groups:** `dev` (pre-commit, ruff), `test` (pytest).
+- **Only `src/open_pulse` is packaged** (wheel target) and copied into the
+  image. Anything else under `src/` is a submodule and is excluded from the
+  sdist.
 
-```
-                           open-pulse:local / ghcr.io/sdsc-ordes/open-pulse:latest
-                           ├── command: gui hub serve …          → open-pulse-hub
-                           └── entrypoint: sleep infinity        → open-pulse-cli
-                                  (mounts /var/run/docker.sock and host repo
-                                   identity-mapped, so nested `docker compose`
-                                   resolves bind paths the same on both sides)
+### CLI
 
-  infra/open-pulse-stack/docker-compose.yml   ┐
-   ├── neo4j  oxigraph  sparql-proxy           │ image-only refs;
-   ├── crawler  extractor  selenium            │ OPEN_PULSE_IMAGE pulls
-   ├── hub  (--profile hub)                    │ from GHCR by default;
-   └── grimoirelab-db  portainer …            ─┘ HUB_AUTH gates the hub
+| Command | What it does |
+| --- | --- |
+| `open-pulse deploy up` / `down` / `ps` | Docker Compose orchestration. Profiles via `--profile` (interactive picker if none). `--with-cli` and `--with-grimoire` add the overlays; `down --volumes` also removes volumes. |
+| `open-pulse quest start --config <yaml> [--resume]` | Run the quest pipeline with checkpoints in `.quest-checkpoints/`. |
+| `open-pulse quest run-step <step> --config <yaml>` | Run one step, no checkpoint. |
+| `open-pulse quest list-steps` | List the steps. |
+| `open-pulse services grimoire apply` | SPARQL → `projects.json` → POST to the applier sidecar, which writes it and restarts mordred. |
+| `open-pulse gui hub serve` | Run the Hub (`--host`, `--port`, `--reload`). |
+| `open-pulse gui grimoire` | Legacy Streamlit UI. |
+| `open-pulse activity sync` | Poll GitHub push activity into weekly JSONL. |
+| `open-pulse health` | Docker reachability, container status, endpoint probes. |
 
-  infra/open-pulse-stack/docker-compose.cli.yml
-   └── open-pulse-cli (overlay; auto-included when CLI runs inside it)
+`scripts/op <args>` runs the same CLI inside the `open-pulse-cli` container
+from the host (and survives git-bash path mangling on Windows).
 
-  infra/open-pulse-stack/docker-compose.grimoirelab.yml
-   └── full GrimoireLab stack (mariadb, valkey, opensearch, mordred,
-       sortinghat, nginx, projects-applier sidecar) — opt in via
-       `open-pulse deploy up --with-grimoire`. Supporting assets at
-       `infra/open-pulse-stack/grimoirelab/`.
+**Compose identity** (`commands/deploy.py`, `_compose_base_cmd`):
+`--project-directory` is `infra/open-pulse-stack/`, the same as raw
+`docker compose -f …`, so relative bind mounts resolve identically. The project
+name is `$OPEN_PULSE_COMPOSE_PROJECT` if set, else whichever of
+`open-pulse-stack` / `open-pulse` already owns containers, else `open-pulse`.
+A relative or unset `OPEN_PULSE_DATA_DIR` / `GRIMOIRE_DATA_DIR` is anchored to
+the repo root. Project root resolution: `$OPEN_PULSE_PROJECT_ROOT`, then
+`$OPEN_PULSE_HOST_PATH`, then `cwd` and ancestors, then `__file__` ancestors.
 
-  data/                                ← single root for all bind mounts
-   ├── neo4j/  oxigraph/  …            ← main stack writes here
-   └── grimoirelab/{mariadb,valkey,…}  ← grimoire stack writes here
-```
+## 5. The stack
 
-## Key Commands
+Three compose files under `infra/open-pulse-stack/`, all image-only (nothing is
+built by compose). Compose reads **only** `infra/.env` (seeded from
+`infra/.env.example`). The repo-root `.env` is for running the CLI against
+external infrastructure and is not a compose input.
 
 ```bash
-# Package (host install, optional)
-uv sync --group dev --group test
-uv run open-pulse --help
-uv run pytest -q
-
-# Build the unified image (one image for CLI / orchestrator / hub)
-docker build -f tools/images/Dockerfile-open-pulse -t open-pulse:local .
-echo "OPEN_PULSE_IMAGE=open-pulse:local" >> infra/.env  # otherwise pulls GHCR
-
-# Bring up the stack (interactive profile picker if no --profile flags)
-./scripts/op deploy up --profile crawler --profile extractor --profile sparql --profile hub
-# or directly via the host's docker compose (only infra/.env is loaded):
-docker compose -f infra/open-pulse-stack/docker-compose.yml \
-               -f infra/open-pulse-stack/docker-compose.cli.yml \
-               --env-file infra/.env \
-               --profile hub up -d
-
-# Hub at http://localhost:9090 — log in with openpulse / $HUB_AUTH
-
-# Talk to the cli orchestrator from the host (handles git-bash path mangling):
-./scripts/op deploy ps
-./scripts/op deploy ps --with-grimoire
-./scripts/op services grimoire apply --sparql http://sparql-proxy:7878
-./scripts/op quest run quest-smoke.yml
+C="docker compose -f infra/open-pulse-stack/docker-compose.yml \
+   -f infra/open-pulse-stack/docker-compose.cli.yml \
+   -f infra/open-pulse-stack/docker-compose.grimoirelab.yml \
+   --env-file infra/.env -p open-pulse-stack"
+$C ps
+$C up -d --no-deps <service>     # recreate exactly one service
 ```
 
-## CLI Command Reference
+Use the project name the node already runs under (`docker inspect` a container
+and read the `com.docker.compose.project` label).
 
-### `deploy` — Docker infrastructure management
+### Main stack (`docker-compose.yml`)
 
-| Sub-command | Description |
+| Service | Profile | Container | Role |
+| --- | --- | --- | --- |
+| `neo4j` | default | `neo4j-open-pulse` | Property graph (APOC enabled). |
+| `crawler` | `crawler` | `open-pulse-crawler` | Crawler API. |
+| `git-metadata-extractor` | `extractor` | `git-metadata-extractor` | GME: metadata extraction API. |
+| `gme-gimie-api` | `extractor` | `gme-gimie-api` | gimie sidecar used by GME. |
+| `gme-qdrant` | `extractor` | `gme-qdrant` | Vector store for GME's indices. |
+| `selenium` | `extractor` | `open-pulse-selenium` | Headless browser for GME. |
+| `oxigraph` | `sparql` | `oxigraph-open-pulse` | RDF store. |
+| `sparql-proxy` | `sparql` | `sparql-proxy-open-pulse` | Caddy in front of Oxigraph; auth. |
+| `hub` | `hub` | `open-pulse-hub` | The Hub. |
+| `edge-proxy` | `edge` | `openpulse-edge-proxy` | Public TLS edge (Caddy, Let's Encrypt). |
+| `portainer` | `orchestration` | `portainer` | Optional container UI. |
+| `grimoirelab-db`, `grimoirelab-worker` | `grimoirelab` | same | Lightweight placeholder pair, not the real GrimoireLab. |
+
+### CLI overlay (`docker-compose.cli.yml`)
+
+`open-pulse-cli` is the same image as the Hub, idling with `sleep infinity`.
+The repo is bind-mounted at the **same absolute path** as on the host
+(`OPEN_PULSE_HOST_PATH`) and the Docker socket is mounted, so nested
+`docker compose` calls resolve binds identically. It sets
+`OPEN_PULSE_RUNNING_IN_CLI_CONTAINER=1`, which makes `deploy` include this
+overlay automatically.
+
+### GrimoireLab overlay (`docker-compose.grimoirelab.yml`)
+
+`mariadb`, `valkey` (SortingHat's database and job queue), `opensearch-node1`,
+`opensearch-dashboards`, `sortinghat`, `sortinghat_worker`, `nginx`,
+`mordred` (`open-pulse-mordred`), `mordred-maintenance`, `projects-applier`,
+and two one-shot helpers (`prepare-grimoire-config`, `prepare-opensearch`).
+
+- **mordred** loops forever and its memory grows; it is expected to be
+  OOM-killed and restarted (`restart: unless-stopped`).
+  **mordred-maintenance** stops it daily at `MORDRED_RESTART_AT` (UTC), rotates
+  `all.log`, and starts it again.
+- **projects-applier** is a small FastAPI sidecar that writes `projects.json`
+  and runs `docker restart open-pulse-mordred`. The container name is pinned
+  for that reason.
+- **`setup.cfg`** is rendered from `grimoirelab/config/setup.cfg.template` into
+  `data/grimoirelab/projects-conf/`. Recreating with `--no-deps` skips the
+  render; running `prepare-grimoire-config` overwrites the live file.
+  sirmordred list values must stay on **one line** (it splits on commas and
+  keeps newlines in the names).
+
+### Runtime identity and data
+
+- **Rootless.** `hub`, `open-pulse-cli` and `mordred-maintenance` run as
+  `${HOST_UID}:${HOST_GID}` with `${DOCKER_GID}` added for the socket. Files
+  they write stay host-owned. Database containers keep their own uids, so
+  copying or chowning their data needs a throwaway container, not `sudo`.
+- **All state is under `data/`** (`OPEN_PULSE_DATA_DIR`), one folder per
+  service; GrimoireLab under `data/grimoirelab/` (`GRIMOIRE_DATA_DIR`).
+- **Memory limits** are set per service through `*_MEM_LIMIT` variables in
+  `infra/.env`.
+- **Single-file bind mounts** (the Caddyfiles) are bound by inode. A
+  `git checkout`/`pull` that rewrites the file leaves the container on the old
+  inode: `caddy reload` reads stale content, so restart the container.
+
+### Access and URLs
+
+- The **edge proxy** terminates TLS for the node's hostname and forwards to the
+  Hub. `/sparql/*` goes to the SPARQL proxy; `/docs/*` redirects to the public
+  documentation site.
+- The **SPARQL proxy** delegates read authorisation to the Hub
+  (`forward_auth`), so one reader credential works for both. Writes
+  (`/update`, `/store`) use the proxy's own admin user.
+  `SPARQL_READ_AUTH_PATHS=__off__` opens reads.
+- The Hub reaches the crawler and the extractor through its own path proxies
+  (`/api/crawler/*`, `/api/extractor/*`).
+
+## 6. The quest pipeline
+
+A quest is a YAML file (`config/quest.example.yml`) validated by the pydantic
+models in `pipeline/config.py` and run by `pipeline/runner.py`. Steps run in
+this order; each can be disabled, and each has its own retry policy:
+
+| Step | Module | Purpose |
+| --- | --- | --- |
+| `crawler` | `pipeline/crawler.py` | Crawl from the seeds. |
+| `frontier_extend` | `pipeline/frontier_extend.py` | Extra crawl rounds from the frontier. |
+| `neo4j_upload` | `pipeline/neo4j_upload.py` | Load crawl output into Neo4j. |
+| `metadata_extractor` | `pipeline/metadata_extractor.py` | Call GME per repository. |
+| `sparql_upload` | `pipeline/sparql_upload.py` | Load the JSON-LD into the SPARQL store. |
+| `apply_grimoire_projects` | `pipeline/apply_grimoire_projects.py` | Push `projects.json` to the applier. |
+| `archive_outputs` | `pipeline/archive_outputs.py` | Archive run artefacts. |
+
+Things that are easy to get wrong:
+
+- **Crawler endpoint:** use the GraphQL route (`POST /api/v1/crawl/graphql`),
+  not the REST one.
+- **Extractor concurrency:** keep `metadata_extractor.max_workers` at 1.
+- **Named graphs:** uploads go to `{base}/{YYYY-MM}/{runtime}` (for example
+  `…/2026-06/hybrid`). The config has `named_graph` / `auto_named_graph`;
+  publishing copies a run graph to the default graph.
+- **Dependents** only become nodes with at least two crawl rounds.
+- **Artefacts** land in `.quest-artifacts/`, checkpoints in
+  `.quest-checkpoints/`, logs in `logs/`.
+- A missing quest config is an error, not a silent default.
+
+## 7. The Hub
+
+FastAPI app in `src/open_pulse/gui/hub/`, served by the `hub` compose service
+(container port 8000). Templates use Tailwind and Alpine.js from a CDN; there
+is no front-end build.
+
+**Auth** (`auth.py`, `tokens.py`): two roles.
+
+- `admin` authenticates with `HUB_AUTH`; `reader` with `HUB_AUTH_READER` or
+  with an admin-issued **reader token** (stored hashed in SQLite, optionally
+  scoped to a list of named graphs).
+- HTTP Basic on first request, then a cookie session.
+- Mutating routes require `admin` (`require_writable`). `HUB_READONLY` disables
+  writes for everyone; `HUB_PUBLIC_KNOWLEDGE` opens the knowledge pages and the
+  read APIs without login.
+- The Hub holds the Docker socket: `HUB_AUTH` is effectively a root credential
+  on the host.
+
+**Pages** (`main.py`): `/` and `/hub/…` (catalog, entity pages, sources,
+collections), `/status`, `/services`, `/stack`, `/pipeline`, `/projects`,
+`/databases`, `/agent`, `/logs`, `/users`, `/settings`, `/admin`, plus
+`/healthz` and `/version`.
+
+**APIs:**
+
+| Prefix | Module | Purpose |
+| --- | --- | --- |
+| `/api/hub/*` | `routes/hub.py` | Catalog, facets, entities, graphs. |
+| `/api/v1/metrics/chaoss*` | `chaoss/routes.py` | CHAOSS metrics (section 8). |
+| `/api/v1/system/*` | `routes/system.py` | Versioned system endpoints. |
+| `/api/databases/*` | `routes/databases.py` | DuckDB / SPARQL / Cypher / OpenSearch consoles, saved queries. |
+| `/api/pipeline/*` | `routes/pipeline.py` | Run quests in the CLI container. |
+| `/api/stack/*`, `/api/services/*` | `routes/stack.py`, `routes/services.py` | Compose and per-container control. |
+| `/api/projects/*` | `routes/projects.py` | SPARQL → `projects.json` → applier. |
+| `/api/crawler/*`, `/api/extractor/*` | `routes/crawler.py`, `routes/extractor.py` | Authenticated proxies to those services. |
+| `/api/users/*`, `/api/admin/*` | `routes/users.py`, `routes/admin.py` | Reader tokens, activity log, admin tasks. |
+| `/api/ai/*` | `routes/ai.py`, `routes/ai_tools.py` | Assistant endpoints and tools. |
+| `/api/stats/*` | `routes/stats.py` | Aggregated counts and history. |
+
+Unversioned routes that have a `/api/v1` successor are flagged by
+`deprecation.py`; the mapping is in `docs/reference/api-v1.md`.
+
+**Knowledge layer** (`knowledge/`): `stores.py` holds the store clients,
+`catalog.py`/`facets.py`/`entity.py` build the browsing views, `identity.py`
+and `normalize.py` reconcile identifiers, and `resolvers/` has one module per
+source (GitHub, GitLab, Hugging Face, Zenodo, Infoscience, ROR, generic).
+
+**State:** `data/hub/` (SQLite `app.db` for saved queries, tokens and history;
+a DuckDB scratch file). The shared `data/` is mounted read-only at `/data`.
+
+**Configuration:** every setting is an environment variable read in
+`config.py` (`HUB_SPARQL_URL`, `HUB_NEO4J_URL`, `HUB_OPENSEARCH_*`,
+`HUB_QDRANT_*`, `HUB_APPLIER_URL`, `HUB_LLM_*`, `HUB_PUBLIC_HOST`,
+`HUB_*_BROWSER_URL`, …). Importing the Hub without `HUB_AUTH` raises; tests set
+it with a fixture.
+
+## 8. Data model and metrics
+
+- **Neo4j:** repositories, people, organisations and their relations, loaded
+  by `services/neo4j.py`. Inspect with
+  `CALL db.labels()` / `CALL db.relationshipTypes()`.
+- **Oxigraph:** JSON-LD from GME converted to N-Triples client-side and loaded
+  through `/store`. Endpoints used by the code: `/query`, `/update`, `/store`.
+  The GME namespace is `https://openpulse.science/git-metadata-extractor#`
+  (`gme:`); GME's underscore-prefixed internal fields surface as
+  `gme-internal:<field>` triples.
+- **OpenSearch:** GrimoireLab raw and enriched indices for `git`,
+  `github:issue`, `github:pull` and `github:repo`. Pull-request and issue
+  metrics need those backends in `projects.json`; the applier derives them
+  from the `git` list.
+- **CHAOSS metrics** (`gui/hub/chaoss/metrics.py`): computed only from Neo4j,
+  SPARQL and OpenSearch (no vector store). Grouped as Community, Popularity
+  and Quality. API: `GET /api/v1/metrics/chaoss` with `window` (days),
+  `category`, `include=traces,recipes,series`, `refresh`; plus `/topics` and
+  `/repos`. Reference: `docs-site/docs/reference/chaoss-api.md`.
+
+## 9. Development workflow
+
+### Branches
+
+- `develop` is the integration branch and the default pull-request target.
+  Dependabot targets it too.
+- `main` is the released state. It receives `develop` through a release pull
+  request merged with a **merge commit**; afterwards `develop` is
+  fast-forwarded to `main` so the two do not drift.
+- Feature branches are squash-merged into `develop` and deleted.
+
+### Checks
+
+```bash
+uv sync --group dev --group test --extra hub
+uv run pytest -q
+uv run pre-commit run --all-files
+```
+
+Pre-commit runs trailing-whitespace, end-of-file, YAML/JSON checks, ruff and
+ruff-format (scoped to `src/open_pulse/`), yamllint (line length 140),
+markdownlint (not on the generated `CHANGELOG.md`) and gitleaks. CI adds
+shellcheck over every tracked `*.sh`.
+
+If the host has no `uv` or `pre-commit`, run them in a container:
+
+```bash
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":"$PWD" -w "$PWD" \
+  python:3.12 bash -c 'pip install -q --user pre-commit && ~/.local/bin/pre-commit run --all-files'
+```
+
+For tests, copy the tracked tree somewhere writable and
+`pip install -e ".[hub]" pytest` there. Docs: `cd docs-site && pnpm install &&
+pnpm build` (Node 24, pnpm 9); the build fails on broken links.
+
+### Changing dependencies
+
+- Python: edit `pyproject.toml`, then `uv lock` (or
+  `uv lock --upgrade-package <name>`). The image build scans for CRITICAL
+  vulnerabilities and fails on them.
+- Image base and devcontainer: stay within the Python versions CI tests.
+- Compose image pins for the data stores are **major upgrades of live data**;
+  see section 11.
+
+## 10. CI, images, documentation and releases
+
+| Workflow | Trigger | Purpose |
+| --- | --- | --- |
+| `ci.yml` | PR, push | Pre-commit, shellcheck, pytest on 3.11–3.13 (path-scoped). |
+| `docker-validate.yml` | PR, push | `docker compose config` for the stack files. |
+| `docs-build.yml` | PR, push on docs paths | Docusaurus build and link check. |
+| `docker-publish.yml` | PR, push to `main`/`develop` | Build the `open-pulse` image. |
+| `applier-publish.yml` | PR, push to `main`/`develop` | Build the `open-pulse-applier` image. |
+| `ghcr-prune.yml` | weekly, manual | Remove stale registry versions. |
+| `docs-pages-deploy.yml` | push to `main` | Landing + docs to this repo's GitHub Pages. |
+| `org-site-publish.yml` | push to `main` | Landing + docs to the organisation Pages repo (`openpulse.science`). |
+| `release-please.yml` | push to `main` | Maintain the release pull request. |
+| `release.yml` | tag `vX.Y.Z` | Build artefacts, draft release, publish to PyPI. |
+
+**Images.** Pull requests only *verify* the build: one amd64 image is built
+and scanned on the runner and never pushed. Pushes to `develop` and `main`
+publish multi-arch images tagged with the branch name (`latest` on `main`).
+The prune keeps every digest referenced by a kept tag (the per-platform parts
+of a multi-arch image are untagged versions) and removes `sha256-…`
+attestation tags once their image is gone.
+
+**Documentation.** `docs/` is the static landing page; `docs-site/` is the
+Docusaurus source. The docs are built with `DOCS_BASE_URL`
+(`/open-pulse/docs/` for this repo's Pages, `/docs/` for the organisation
+site) and `DOCS_SITE_URL`. `docs/docs/` is a build output and is gitignored.
+
+**Releases.**
+
+1. Merging `develop` into `main` makes release-please open or update the
+   release pull request (version bump in `pyproject.toml`,
+   `src/open_pulse/__init__.py`, the manifest and `CHANGELOG.md`).
+2. Merging that pull request does **not** create a tag
+   (`skip-github-release` is set). Push `vX.Y.Z` on the merge commit by hand.
+3. The tag triggers `release.yml`: image archives, wheel and sdist,
+   `INSTALL.md` stamped with the tag, the `open-pulse-stack.tar.gz` bundle and
+   a draft GitHub release.
+4. The PyPI job runs in the `pypi` environment, which **waits for a manual
+   approval**. Without it nothing is published. A PyPI version cannot be
+   reused or withdrawn.
+
+Only plain `vX.Y.Z` tags are accepted; pre-release tags fail validation by
+design.
+
+## 11. Operating a live node
+
+- **Find the truth first.** `docker ps`, the compose project label, and the
+  image each container runs tell you what is deployed. The working tree may
+  be ahead of the containers.
+- **Code changes reach the Hub and the CLI only through a new image.**
+  Rebuild (`docker build -f tools/images/Dockerfile-open-pulse -t
+  open-pulse:local .`, with `OPEN_PULSE_IMAGE=open-pulse:local`) and recreate
+  `hub` and `open-pulse-cli` with `--no-deps`. Check that no quest is running
+  in the CLI container first.
+- **Data-store upgrades are one-way.** Neo4j, Oxigraph and Valkey rewrite
+  their on-disk format on first start; the previous version cannot open it
+  afterwards. Procedure: rehearse on a copy, then stop the service, take a
+  cold copy of its data directory, recreate it, and compare counts. MariaDB
+  needs `MARIADB_AUTO_UPGRADE=1` (set in the compose file) to upgrade its
+  system tables.
+- **Take consistent copies cold.** Stop the container, copy with a throwaway
+  container (`docker run --rm -v … alpine cp -a`), start it again.
+- **mordred** is restarted by name (`docker restart open-pulse-mordred`). It
+  resumes incrementally; a full pass over every backend takes a long time.
+- **GHCR logins on a host go stale.** For anonymous pulls, point
+  `DOCKER_CONFIG` at an empty directory.
+- **Secrets on disk:** `infra/.env` and
+  `data/grimoirelab/projects-conf/setup.cfg` contain credentials in plain
+  text. Never echo them; rotate if they leak into a log.
+
+## 12. Submodules
+
+`src/` also holds the ecosystem repositories as git submodules, each tracking
+`main` and pinned to a commit: `open-pulse-crawler`, `open-pulse-sources`,
+`git-metadata-extractor`, `open-pulse-ontology`, `open-pulse-webkit`.
+
+They are optional. Nothing in the package build, the image, the tests or CI
+reads them, and the stack runs the published service images. A plain clone
+leaves them empty.
+
+```bash
+git submodule update --init                  # fetch them
+git submodule update --remote src/<name>     # move one pin to its branch tip
+```
+
+Work inside a submodule is committed and pushed to its own repository; this
+repository only records the new pin. See `src/README.md`.
+
+## 13. Where to read more
+
+| Topic | Location |
 | --- | --- |
-| `open-pulse deploy up` | Deploy services via Docker Compose. Without `--profile` flags, opens an interactive selector. Compose loads only `<repo>/infra/.env` (auto-seeded from `infra/.env.example` if missing). The tool/client `<repo>/.env` is for the open-pulse Python CLI / hub against external infra and is not a compose input. |
-| `open-pulse deploy down` | Tear down deployed services. `--volumes` / `-v` also removes named volumes. |
-| `open-pulse deploy ps` | Show the status of deployed containers. |
-
-**Profiles:**
-- `default` — Core services only (Neo4j)
-- `crawler` — Open Pulse Crawler API
-- `extractor` — GME extractor + Selenium
-- `sparql` — Oxigraph + sparql-proxy
-- `hub` — Open Pulse Hub dashboard (port 9090)
-- `grimoirelab` — GrimoireLab DB & worker (within the main compose)
-- `orchestration` — Portainer
-
-**Flags applicable to `up` / `down` / `ps`:**
-- `--with-cli` — Include `infra/open-pulse-stack/docker-compose.cli.yml`
-  (auto-included when the CLI itself runs inside the cli container, via
-  the `OPEN_PULSE_RUNNING_IN_CLI_CONTAINER=1` marker).
-- `--with-grimoire` — Also include
-  `infra/open-pulse-stack/docker-compose.grimoirelab.yml`.
-
-**Project root resolution** (`_find_project_root`):
-1. `$OPEN_PULSE_PROJECT_ROOT` if set
-2. `$OPEN_PULSE_HOST_PATH` (the cli container's bind-mount root)
-3. `cwd` and ancestors
-4. `__file__` ancestors (editable / host install)
-
-**Compose identity** (`_compose_base_cmd`): `--project-directory` is
-`infra/open-pulse-stack/` (same as raw `docker compose -f …`, so the compose
-files' relative binds resolve identically). The project name is
-`$OPEN_PULSE_COMPOSE_PROJECT` if set, else whichever of `open-pulse-stack` /
-`open-pulse` already owns containers, else `open-pulse`. A relative or unset
-`OPEN_PULSE_DATA_DIR` / `GRIMOIRE_DATA_DIR` is anchored to the repo root.
-
-### `quest` — Analysis pipeline execution
-
-| Sub-command | Description |
-| --- | --- |
-| `open-pulse quest start` | Run the full four-step pipeline. Checkpoint files in `.quest-checkpoints/`. |
-| `open-pulse quest run <yaml>` | Run a quest YAML directly (synchronous; the hub Pipeline page invokes this). |
-| `open-pulse quest run-step <step>` | Run a single step. |
-| `open-pulse quest list-steps` | List available steps. |
-
-**Pipeline steps** (in order): `crawler` → `neo4j_upload` → `metadata_extractor` → `sparql_upload`.
-
-The `services.sparql_store` block in quest YAML drives the SPARQL upload (renamed
-from `tentris` — the service is now technology-agnostic).
-
-### `services grimoire` — GrimoireLab service tools
-
-| Sub-command | Description |
-| --- | --- |
-| `open-pulse services grimoire apply` | Query SPARQL, build `projects.json`, POST to the applier sidecar (which writes the file and restarts mordred). |
-
-`apply --dry-run -o projects.json` builds the file locally without posting.
-(`prepare-config` and `install-watcher` were placeholders and have been
-removed.)
-
-The whole flow lives in `src/open_pulse/utils/grimoire/applier_client.py`,
-shared by the CLI, the `apply_grimoire_projects` quest step and the hub
-`/api/projects/*` routes. One slug rule (`slugify`): lower-case, whitespace →
-`_`, drop everything outside `[a-z0-9_-]` — hyphens are kept so existing
-`projects.json` keys map to themselves. SPARQL reads send
-`SPARQL_READER_AUTH` when set, else `SPARQL_AUTH`.
-
-### `gui` — Interactive UIs
-
-| Sub-command | Description |
-| --- | --- |
-| `open-pulse gui grimoire` | Launch the password-protected Streamlit Grimoire UI (requires `[grimoire-ui]`). |
-| `open-pulse gui hub serve` | Run the Open Pulse Hub dashboard. Requires `[hub]`. |
-
-**`gui hub serve` options:** `--host`, `--port`, `--reload`. Default port 8000;
-the compose `hub` service publishes 9090 → 8000.
-
-### `health` — Service health checks
-
-| Usage | Description |
-| --- | --- |
-| `open-pulse health` | Docker reachability + container status + endpoint probes + smoke tests. |
-
-## Open Pulse Hub
-
-Single FastAPI app, one shared password (`HUB_AUTH`), HTTP Basic on first
-request → 12h cookie session. All Python ships with the package
-(`src/open_pulse/gui/hub/`); templates and static assets are package data
-(hatchling auto-includes everything under `src/open_pulse/`).
-
-| Path | Purpose |
-| --- | --- |
-| `/` | Stat cards (services healthy/total, longest uptime, SPARQL repos, Neo4j nodes/rels) · service tiles · quick links |
-| `/stack` | Profile checkboxes → `open-pulse deploy {up,down,ps}` exec'd inside the cli container |
-| `/services` | Per-container start / stop / restart + logs drawer |
-| `/pipeline` | Discover quest YAMLs and run `open-pulse quest run` (sync, with detach option) |
-| `/projects` | SPARQL → projects.json → applier (the BYOK builder) |
-| `/databases` | Tabbed DuckDB / SPARQL / Cypher consoles + saved queries (SQLite) |
-| `/logs` | Per-container log tail with auto-refresh |
-
-Marquee at the top polls `/api/stats/` every 10s.
-
-**Theme system.** Two themes share CSS variables in `static/app.css`. Light
-mirrors the existing projects-ui (cobalt accent, Apple-ish neutrals); dark is
-the original ink/sky. Toggle in the sidebar footer; persists via
-`localStorage.op-hub-theme`.
-
-**Persistence.** `data/hub/app.db` (SQLite — saved queries, history),
-`data/hub/scratch.duckdb` (DuckDB scratch). The shared `data/` is mounted
-read-only at `/data` inside the hub so DuckDB can read other services' files.
-
-## Conventions
-
-- **Package name**: `open-pulse` (import as `open_pulse`)
-- **Entry point**: `open-pulse` console script → `open_pulse.cli:main`
-- **CLI structure**: five command groups: `deploy`, `quest`, `services`, `gui`, `health`
-- **Commit style**: semantic commits (`feat:`, `fix:`, `refactor:`, etc.)
-- **Changelog**: `CHANGELOG.md` (Keep a Changelog format)
-- **Service code that gets installed lives in `src/`.** UI templates / static
-  assets ship as package data. Deploy / runtime configs live in
-  `infra/services/<name>/`. Container build artifacts live in `tools/images/`.
-- **Single image.** `tools/images/Dockerfile-open-pulse` builds
-  `open-pulse-science[hub]` + `docker-ce-cli` + `docker-compose-plugin`. Compose
-  flips the role with `command:` / `entrypoint:` overrides:
-  - hub service → `command: ["gui","hub","serve","--host","0.0.0.0","--port","8000"]`
-  - cli orchestrator → `entrypoint: ["sleep","infinity"]` (with the host repo
-    bind-mounted at the same absolute path inside, so nested `docker compose`
-    bind paths resolve identically on both sides).
-- **Image var:** `OPEN_PULSE_IMAGE` (default
-  `ghcr.io/sdsc-ordes/open-pulse:latest`). Build local with
-  `-t open-pulse:local` and override.
-- **Data root:** all persistent state under `data/` at the repo root, namespaced
-  per service. Main stack writes to `data/<service>/`; grimoirelab to
-  `data/grimoirelab/<service>/`. Configurable via `OPEN_PULSE_DATA_DIR` /
-  `GRIMOIRE_DATA_DIR`; `data/` is `.gitignore`d at the repo root.
-- **Marker for nested compose**: the cli compose sets
-  `OPEN_PULSE_RUNNING_IN_CLI_CONTAINER=1`; the deploy CLI auto-includes the
-  cli overlay when it sees this, avoiding spurious "orphan container"
-  warnings.
-- **Host-identity bind**: the cli compose mounts `${OPEN_PULSE_HOST_PATH}` to
-  the same path inside the container so docker-in-docker bind paths resolve
-  through Docker Desktop's mount translation.
-- **CI triggers** (path-scoped):
-  - `src/**`, `tests/**`, `pyproject.toml`, `uv.lock` → Python CI
-  - `tools/images/**`, `.devcontainer/**`, `pyproject.toml`, `uv.lock`,
-    `infra/open-pulse-stack/docker-compose*.yml` → Docker validation
-  - `docs-site/**` → docs build
-- **Pre-commit**: `.pre-commit-config.yaml`, Ruff scoped to `src/`
-
-## Dependencies
-
-- Python ≥ 3.11
-- uv
-- Docker + Docker Compose
-- pnpm + Node 20 (docs-site only)
-
-### Optional dependency groups
-
-- `grimoire-ui` (`pip install open-pulse-science[grimoire-ui]`): `streamlit` for the
-  GrimoireLab Streamlit UI.
-- `hub` (`pip install open-pulse-science[hub]`): `fastapi`, `uvicorn`, `jinja2`,
-  `python-multipart`, `docker`, `duckdb` for the FastAPI hub dashboard.
-  Already pulled by the unified container image.
-
-## Pending / known follow-ups
-
-See `dev/plans/follow-ups.md` for the live list. High-impact entries:
-- Publish `ghcr.io/sdsc-ordes/open-pulse:*` from CI.
-- Regenerate `uv.lock` to include the `[hub]` extra so the Dockerfile can
-  re-add `--frozen` for reproducible builds.
-- Pull the grimoire applier sidecar into the main compose (currently the hub
-  default `HUB_APPLIER_URL=http://projects-applier:8000` only resolves when
-  `--with-grimoire` is up).
+| Installing a node | `INSTALL.md` |
+| Deployment and operations | `docs-site/docs/operations/deployment.md` |
+| Architecture | `docs-site/docs/architecture/index.md` |
+| Pipeline | `docs-site/docs/pipeline/index.md` |
+| Hub | `docs-site/docs/hub/index.md` |
+| Access control | `docs-site/docs/reference/access-control.md` |
+| CHAOSS API | `docs-site/docs/reference/chaoss-api.md` |
+| API v1 mapping | `docs/reference/api-v1.md` |
+| GrimoireLab assets | `infra/open-pulse-stack/grimoirelab/README.md` |
+| Image | `tools/images/README.md` |
+| Registering a node | `docs-site/docs/operations/register-a-node.md`, `nodes/README.md` |
+| Release checklist | `docs-site/docs/operations/release-checklist.md` |
