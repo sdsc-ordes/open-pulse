@@ -17,8 +17,6 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .auth import (
-    _COOKIE_NAME,
-    clear_session,
     get_settings,
     require_admin,
     require_auth,
@@ -326,12 +324,12 @@ def databases_page(request: Request, _: None = Depends(require_auth)) -> HTMLRes
         "databases.html",
         {
             "page": "databases",
+            # Usernames only. The store passwords stay server-side: the
+            # /api/databases/* routes fall back to them when the request
+            # body carries no credentials.
             "default_sparql_user": settings.sparql_user,
-            "default_sparql_password": settings.sparql_password,
             "default_opensearch_user": settings.opensearch_username,
-            "default_opensearch_password": settings.opensearch_password,
             "default_neo4j_user": settings.neo4j_user or "neo4j",
-            "default_neo4j_password": settings.neo4j_password,
         },
     )
 
@@ -402,11 +400,3 @@ def admin_page(
 ) -> HTMLResponse:
     """Resources dashboard — disk / RAM / CPU / docker. Polls every 15 min."""
     return templates.TemplateResponse(request, "admin.html", {"page": "admin"})
-
-
-@app.post("/logout")
-def logout(response: Response, request: Request) -> RedirectResponse:
-    clear_session(response, request.cookies.get(_COOKIE_NAME))
-    redirect = RedirectResponse(url="/", status_code=303)
-    redirect.delete_cookie(_COOKIE_NAME)
-    return redirect

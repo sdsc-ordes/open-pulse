@@ -411,6 +411,9 @@ def _repo_contributions(repo_url: str) -> dict[str, tuple[int, str, str]]:
     try:
         from . import stores
 
+        if not stores.is_safe_iri(repo_url):
+            # Never splice a URL that could close the ``<…>`` into the query.
+            return stats
         rows = stores.sparql_select(
             "PREFIX pulse: <https://open-pulse.epfl.ch/ontology#> "
             "PREFIX schema: <http://schema.org/> "

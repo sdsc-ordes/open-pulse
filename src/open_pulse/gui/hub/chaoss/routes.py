@@ -223,6 +223,17 @@ def _featured_split(specs: list) -> tuple[list[dict[str, Any]], list[dict[str, A
     return _grouped(featured), _grouped(advanced)
 
 
+def _repo_full_or_404(owner: str, repo: str) -> str:
+    """``owner/repo`` from the path params, or 404 when either half isn't a
+    plain GitHub name. The slug is spliced into store queries downstream, so
+    anything outside ``[A-Za-z0-9_.-]`` is refused at the boundary."""
+    if not (
+        metrics_mod.is_valid_repo_part(owner) and metrics_mod.is_valid_repo_part(repo)
+    ):
+        raise HTTPException(status_code=404, detail="unknown repository")
+    return f"{owner}/{repo}"
+
+
 def _clamp_window(value: int) -> int:
     """Snap an arbitrary number of days to one of the offered choices."""
     if value in ALLOWED_WINDOWS:
@@ -329,7 +340,7 @@ def chaoss_repo(
     bounded by the slowest store.
     """
     window = _clamp_window(window)
-    full = f"{owner}/{repo}"
+    full = _repo_full_or_404(owner, repo)
     return templates.TemplateResponse(
         request,
         "chaoss/repo.html",
@@ -404,7 +415,7 @@ def chaoss_metric_card(
     if spec is None:
         raise HTTPException(status_code=404, detail=f"unknown metric: {slug}")
     window = _clamp_window(window)
-    full = f"{owner}/{repo}"
+    full = _repo_full_or_404(owner, repo)
     canonical = f"https://github.com/{full}"
     try:
         result = spec.compute(full, canonical, window)
@@ -634,7 +645,7 @@ def chaoss_api_repo_metrics(
     and the metric reports a value of ``"—"``.
     """
     window = _clamp_window(window)
-    full = f"{owner}/{repo}"
+    full = _repo_full_or_404(owner, repo)
     fields = _parse_include(include)
     specs = metrics_mod.REGISTRY
     if category:
@@ -693,7 +704,7 @@ def chaoss_api_repo_metric_one(
     """Compute a single metric for a repository. Same payload shape as
     one element of the ``metrics`` array in the all-metrics endpoint."""
     window = _clamp_window(window)
-    full = f"{owner}/{repo}"
+    full = _repo_full_or_404(owner, repo)
     fields = _parse_include(include)
     spec, result = _compute_one(slug, full, window)
     return {

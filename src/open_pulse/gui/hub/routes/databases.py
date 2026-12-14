@@ -20,8 +20,10 @@ import duckdb
 import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
-from ..auth import get_settings, require_auth
+from .. import tokens
+from ..auth import get_settings, require_auth, require_writable
 from ..db_examples import by_engine as db_examples_by_engine
+from .ai_tools import sandboxed_duckdb, sparql_scope_params, valid_opensearch_index
 
 router = APIRouter(prefix="/api/databases", tags=["databases"])
 
@@ -38,6 +40,49 @@ _LOG_TOKEN_ID: contextvars.ContextVar[int | None] = contextvars.ContextVar(
 def _stamp_token(request: Request) -> None:
     """Record the caller's reader-token id for this request's query logging."""
     _LOG_TOKEN_ID.set(getattr(request.state, "token_id", None))
+
+
+def _role(request: Request) -> str | None:
+    return getattr(request.state, "user_role", None)
+
+
+def resolve_endpoint(
+    request: Request, supplied: Any, default: str, *, suffix: str = ""
+) -> tuple[str, bool]:
+    """Pick the upstream base URL for a console call → ``(base, is_default)``.
+
+    The ``endpoint`` body override makes the hub issue a request to a
+    caller-chosen URL, so it is admin-only (403 for readers), and callers
+    must NOT attach the server-side store credentials when ``is_default`` is
+    False — otherwise any logged-in user could point the hub at their own
+    host and collect them. ``suffix`` (e.g. ``/query``) is ignored when
+    comparing, so both spellings of the configured URL count as the default.
+    """
+
+    def _norm(url: str) -> str:
+        url = url.strip().rstrip("/")
+        if suffix and url.endswith(suffix):
+            url = url[: -len(suffix)].rstrip("/")
+        return url
+
+    base = _norm(default or "")
+    custom = _norm(supplied) if isinstance(supplied, str) else ""
+    if not custom or custom == base:
+        return base, True
+    if _role(request) != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="A custom endpoint is admin-only — omit 'endpoint' to "
+            "query the configured store.",
+        )
+    if not custom.startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="endpoint must be an http(s) URL")
+    return custom, False
+
+
+def request_scope_graphs(request: Request) -> tuple[str, ...]:
+    """The caller's reader-token named-graph ceiling (``()`` = unrestricted)."""
+    return tokens.token_scope_graphs(getattr(request.state, "token_id", None))
 
 
 def _ensure_dirs() -> tuple[Path, Path]:
@@ -83,9 +128,10 @@ def duckdb_query(
     request: Request,
     payload: dict[str, Any] = Body(default_factory=dict),
 ) -> dict[str, Any]:
-    """Run an arbitrary read-only DuckDB query against the scratch DB.
+    """Run a DuckDB query.
 
-    The hub mounts `data/` at /data, so users can do e.g.::
+    Admins (on a hub that isn't HUB_READONLY) get the read-write scratch DB
+    with full filesystem access — the hub mounts `data/` at /data, so e.g.::
 
         SELECT * FROM read_csv_auto('/data/some-export.csv') LIMIT 100
 
@@ -93,6 +139,12 @@ def duckdb_query(
 
         ATTACH '/data/hub/app.db' AS app (TYPE SQLITE);
         SELECT * FROM app.saved_queries;
+
+    Everyone else (readers, or anyone while HUB_READONLY=true) runs on a
+    sandboxed in-memory connection: the index stores attached READ_ONLY
+    (``"<store>"."<table>"``), external access disabled and the configuration
+    locked — so no ``read_text('/proc/self/environ')``, ``COPY … TO``,
+    ``ATTACH`` or extension loading.
     """
     _stamp_token(request)
     query = (payload.get("query") or "").strip()
@@ -102,8 +154,11 @@ def duckdb_query(
     if limit <= 0 or limit > 10_000:
         raise HTTPException(status_code=400, detail="limit must be in 1..10000")
 
-    _, duckdb_path = _ensure_dirs()
-    conn = duckdb.connect(str(duckdb_path), read_only=False)
+    if _role(request) == "admin" and not get_settings().read_only:
+        _, duckdb_path = _ensure_dirs()
+        conn = duckdb.connect(str(duckdb_path), read_only=False)
+    else:
+        conn, _ = sandboxed_duckdb()
     try:
         try:
             cur = conn.execute(query)
@@ -165,7 +220,7 @@ def list_saved() -> dict[str, Any]:
     }
 
 
-@router.post("/saved", dependencies=[Depends(require_auth)])
+@router.post("/saved", dependencies=[Depends(require_auth), Depends(require_writable)])
 def save_query(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
     name = (payload.get("name") or "").strip()
     engine = (payload.get("engine") or "").strip()
@@ -201,23 +256,34 @@ async def sparql_query(
     """Run a SELECT against the SPARQL store and return raw bindings."""
     _stamp_token(request)
     settings = get_settings()
-    endpoint = (payload.get("endpoint") or settings.sparql_url).rstrip("/")
-    if not endpoint.endswith("/query"):
-        endpoint += "/query"
+    base, is_default = resolve_endpoint(
+        request, payload.get("endpoint"), settings.sparql_url, suffix="/query"
+    )
+    endpoint = base + "/query"
     query = (payload.get("query") or "").strip()
     if not query:
         raise HTTPException(status_code=400, detail="query is required")
-    # Body wins; fall back to server-side SPARQL_AUTH (parsed in settings).
-    user = (payload.get("auth_user") or "").strip() or settings.sparql_user
-    pw = payload.get("auth_password")
-    if pw is None or pw == "":
-        pw = settings.sparql_password
+    # A graph-scoped reader token only ever sees its allowed named graphs.
+    try:
+        scope_params = sparql_scope_params(query, request_scope_graphs(request))
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    # Body wins; fall back to server-side SPARQL_AUTH (parsed in settings) —
+    # but only for the configured store, never for a caller-chosen endpoint.
+    user = (payload.get("auth_user") or "").strip()
+    pw = payload.get("auth_password") or ""
+    if is_default:
+        user = user or settings.sparql_user
+        pw = pw or settings.sparql_password
     auth = (user, pw) if user and pw else None
 
     headers = {"Accept": "application/sparql-results+json"}
     async with httpx.AsyncClient(timeout=30.0) as c:
         resp = await c.get(
-            endpoint, params={"query": query}, headers=headers, auth=auth
+            endpoint,
+            params={"query": query, **scope_params},
+            headers=headers,
+            auth=auth,
         )
     if resp.status_code != 200:
         _log_history(
@@ -283,6 +349,7 @@ def cypher_query(
         ks = list(res.keys())
         return ks, [[rec.get(k) for k in ks] for rec in res]
 
+    driver = None
     try:
         driver = GraphDatabase.driver(settings.neo4j_url, auth=(user, pw))
         with driver.session() as s:
@@ -292,7 +359,6 @@ def cypher_query(
                 rows = [[record.get(k) for k in keys] for record in result]
             else:
                 keys, rows = s.execute_read(_read_tx)
-        driver.close()
     except Exception as e:
         _log_history("cypher", query, row_count=None, error=str(e))
         # A reader's write attempt surfaces as a Neo4j access-mode error;
@@ -307,6 +373,9 @@ def cypher_query(
                 ),
             ) from e
         raise HTTPException(status_code=400, detail=msg) from e
+    finally:
+        if driver is not None:
+            driver.close()
 
     _log_history("cypher", query, row_count=len(rows), error=None)
     return {
@@ -361,15 +430,28 @@ def _normalize(value: Any) -> Any:
 
 
 @router.get("/history", dependencies=[Depends(require_auth)])
-def history(limit: int = 50) -> dict[str, Any]:
+def history(request: Request, limit: int = 50) -> dict[str, Any]:
+    """Recent console queries. Admins see everyone's; a reader token sees only
+    the queries it ran itself (``query_history.token_id``). The shared
+    HUB_AUTH_READER password has no per-user identity in the table (its rows
+    are untagged, like the admin's), so it gets a 403 rather than a mixed log.
+    """
     if limit <= 0 or limit > 500:
         raise HTTPException(status_code=400, detail="limit must be in 1..500")
+    where, params = "", [limit]
+    if _role(request) != "admin":
+        token_id = getattr(request.state, "token_id", None)
+        if token_id is None:
+            raise HTTPException(
+                status_code=403, detail="Query history is admin-only for this account."
+            )
+        where, params = "WHERE token_id = ? ", [token_id, limit]
     conn = _sqlite()
     try:
         rows = conn.execute(
             "SELECT id, engine, query, ran_at, row_count, error "
-            "FROM query_history ORDER BY id DESC LIMIT ?",
-            (limit,),
+            f"FROM query_history {where}ORDER BY id DESC LIMIT ?",
+            params,
         ).fetchall()
     finally:
         conn.close()
@@ -391,18 +473,24 @@ def history(limit: int = 50) -> dict[str, Any]:
 # ── OpenSearch console (SQL plugin + raw Search DSL) ───────────────────────
 
 
-def _opensearch_auth(payload: dict[str, Any]) -> tuple[str, str]:
+def _opensearch_auth(
+    payload: dict[str, Any], *, is_default: bool = True
+) -> tuple[str, str] | None:
     """Pick OpenSearch credentials.
 
     Per-request creds (sent from the Settings page's localStorage) win;
     otherwise we fall back to the values the hub container was started
-    with (HUB_OPENSEARCH_USERNAME / HUB_OPENSEARCH_PASSWORD).
+    with (HUB_OPENSEARCH_USERNAME / HUB_OPENSEARCH_PASSWORD) — but only when
+    talking to the configured cluster (``is_default``). A caller-chosen
+    endpoint gets the body credentials or none at all.
     """
     settings = get_settings()
-    user = (payload.get("auth_user") or "").strip() or settings.opensearch_username
-    pw = payload.get("auth_password")
-    if pw is None or pw == "":
-        pw = settings.opensearch_password
+    user = (payload.get("auth_user") or "").strip()
+    pw = payload.get("auth_password") or ""
+    if not is_default:
+        return (user, pw) if user and pw else None
+    user = user or settings.opensearch_username
+    pw = pw or settings.opensearch_password
     if not pw:
         raise HTTPException(
             status_code=400,
@@ -617,8 +705,10 @@ def opensearch_query(
     if not text:
         raise HTTPException(status_code=400, detail="query is required")
 
-    base = (payload.get("endpoint") or settings.opensearch_url).rstrip("/")
-    user, password = _opensearch_auth(payload)
+    base, is_default = resolve_endpoint(
+        request, payload.get("endpoint"), settings.opensearch_url
+    )
+    auth = _opensearch_auth(payload, is_default=is_default)
 
     if mode == "sql":
         url = f"{base}/_plugins/_sql"
@@ -626,7 +716,7 @@ def opensearch_query(
             resp = httpx.post(
                 url,
                 json={"query": text},
-                auth=(user, password),
+                auth=auth,
                 verify=settings.opensearch_verify_tls,
                 timeout=30.0,
             )
@@ -659,17 +749,27 @@ def opensearch_query(
             raise HTTPException(
                 status_code=400, detail=f"DSL must be valid JSON: {exc}"
             ) from exc
+        if not isinstance(doc, dict):
+            raise HTTPException(status_code=400, detail="DSL must be a JSON object.")
         index = doc.pop("index", None)
         if not index:
             raise HTTPException(
                 status_code=400, detail="DSL body must include an 'index' key."
+            )
+        # ``index`` is spliced into the URL path — only a plain index
+        # expression may go there (no ``_plugins/…``, ``../``, ``?…``).
+        if not valid_opensearch_index(index):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid 'index': use index names, wildcards or a comma "
+                "list (letters, digits, _ - . * ,) with no leading '_' or '-'.",
             )
         url = f"{base}/{index}/_search"
         try:
             resp = httpx.post(
                 url,
                 json=doc,
-                auth=(user, password),
+                auth=auth,
                 verify=settings.opensearch_verify_tls,
                 timeout=30.0,
             )

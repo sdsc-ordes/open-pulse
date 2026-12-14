@@ -361,47 +361,6 @@ def lookup_for_ref(
     return mentions, facts
 
 
-def label_for_collection(collection: str) -> str:
-    """Friendly display label for a collection name (for the presence panel)."""
-    return _BACKLINK_LABELS.get(collection, collection.replace("_", " "))
-
-
-def collections_for_ref(ref: HubRef, *, budget: float = 9.0) -> list[str]:
-    """Which Qdrant collections hold a point for this entity's URL / ids.
-
-    Scrolls the high-value collections in parallel with the same payload
-    candidate-key filter the resolver uses, keeping only those that return
-    at least one matching point. The worker pool is sized to clear the
-    whole target set in ~two waves and the budget is generous, so a cold
-    Qdrant doesn't drop the entity's primary collection (the result is
-    cached by the caller, so a partial cold read would otherwise stick)."""
-    import time
-    from concurrent.futures import ThreadPoolExecutor, as_completed
-
-    candidates = _candidate_keys(ref)
-    if not candidates:
-        return []
-    payload_filter = {
-        "should": [{"key": f, "match": {"value": v}} for f, v in candidates]
-    }
-    targets = [c for c, _ in _AUTOCOMPLETE_COLLECTIONS]
-    deadline = time.monotonic() + budget
-    present: list[str] = []
-    with ThreadPoolExecutor(max_workers=min(16, len(targets))) as pool:
-        futures = {pool.submit(_scroll, c, payload_filter, 1): c for c in targets}
-        for fut in as_completed(futures):
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                break
-            try:
-                points = fut.result(timeout=remaining)
-            except Exception:  # noqa: BLE001
-                continue
-            if points:
-                present.append(futures[fut])
-    return sorted(present)
-
-
 def _mention_from_payload(payload: dict[str, Any], collection: str) -> Mention:
     text = ""
     for f in _TEXT_FIELDS:
@@ -612,19 +571,6 @@ def _render_value(v: Any) -> str:
             return ", ".join(keys[:6]) + f", … (+{len(keys) - 6} more)"
         return ", ".join(keys)
     return str(v).strip()
-
-
-# Back-compat: existing resolvers call ``search_by_url``. Keep it but
-# route through the new lookup_for_ref so the broader matching applies.
-def search_by_url(
-    collections: list[str], canonical_url: str, *, limit: int = 8
-) -> list[Mention]:
-    """Legacy entry point — prefer :func:`lookup_for_ref`."""
-    from .normalize import parse_ref
-
-    ref = parse_ref(canonical_url)
-    mentions, _ = lookup_for_ref(collections, ref, limit=limit)
-    return mentions
 
 
 # ── Collection summary surface ────────────────────────────────────────────
@@ -1908,7 +1854,7 @@ def lookup_people(ref: HubRef, *, per_group_limit: int = 30) -> list[RelatedGrou
 
 # ── TTL cache for the lazy panels ────────────────────────────────────────
 
-_PANEL_CACHE: dict[tuple[str, str], tuple[float, Any]] = {}
+_PANEL_CACHE: dict[tuple[str, str, tuple[str, ...]], tuple[float, Any]] = {}
 _PANEL_CACHE_TTL = 300.0
 _PANEL_CACHE_MAX = 256
 
@@ -1991,10 +1937,8 @@ def lookup_connected_github(ref: HubRef, *, limit: int = 10) -> list[RelatedItem
 
     collection = _related_primary_collection(ref.host, ref.path)
     if collection is None:
-        # Infoscience / others not covered by the primary-collection map
-        # — fall through and let the caller decide which collection to
-        # peek into via lookup_for_ref.
-        return _lookup_connected_github_via_lookup(ref, limit=limit)
+        # Not covered by the primary-collection map — nothing to drain.
+        return []
 
     candidates = _candidate_keys(ref)
     if not candidates:
@@ -2006,43 +1950,12 @@ def lookup_connected_github(ref: HubRef, *, limit: int = 10) -> list[RelatedItem
         collection, {"should": should}, 5, timeout=_BACKLINK_TIMEOUT
     )
     if not points:
-        return _lookup_connected_github_via_lookup(ref, limit=limit)
+        return []
 
     slugs: set[str] = set()
     for p in points:
         slugs |= _collect_github_links(p.get("payload") or {})
     return _items_for_github_slugs(sorted(slugs), limit=limit)
-
-
-def _lookup_connected_github_via_lookup(
-    ref: HubRef, *, limit: int
-) -> list[RelatedItem]:
-    """Fallback when we don't have a primary collection registered:
-    rescan all infoscience_* style collections via lookup_for_ref and
-    drain github links from whatever the entity's chunks return."""
-    # Infoscience splits content across infoscience_articles +
-    # infoscience_chunks; ``lookup_for_ref`` already knows the key
-    # candidates per host.
-    mentions, _facts = lookup_for_ref(
-        [
-            "infoscience_articles",
-            "infoscience_persons",
-            "infoscience_organizations",
-            "zenodo_records",
-            "hf_models",
-            "hf_datasets",
-            "works",
-            "ror_worldwide",
-        ],
-        ref,
-        limit=5,
-    )
-    # `lookup_for_ref` doesn't return raw payloads — we'd need a
-    # separate pass to extract URLs. The mentions object only carries
-    # source_url. Skip for now; the primary-collection path covers all
-    # supported hosts already.
-    _ = mentions
-    return []
 
 
 def _items_for_github_slugs(slugs: list[str], *, limit: int) -> list[RelatedItem]:
@@ -2098,7 +2011,7 @@ def _items_for_github_slugs(slugs: list[str], *, limit: int) -> list[RelatedItem
 def cached_panel(
     name: str, canonical_url: str, fn: callable, *, force: bool = False
 ) -> Any:
-    """Memoise a lazy-panel computation by (name, canonical_url).
+    """Memoise a lazy-panel computation by (name, canonical_url, token scope).
 
     The cache lives in the hub process — fine since the data plane is
     visibly slow and these are read-only lookups. Entries expire after
@@ -2108,7 +2021,12 @@ def cached_panel(
     """
     import time
 
-    key = (name, canonical_url)
+    # The token's graph ceiling is part of the key: a panel computed for an
+    # unrestricted (admin) request must never be served to a scoped token,
+    # nor one scope's result to another.
+    from .stores import get_scope_graphs
+
+    key = (name, canonical_url, tuple(sorted(get_scope_graphs())))
     now = time.monotonic()
     hit = _PANEL_CACHE.get(key)
     if not force and hit is not None and (now - hit[0]) < _PANEL_CACHE_TTL:

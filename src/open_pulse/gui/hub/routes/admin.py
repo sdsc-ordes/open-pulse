@@ -20,7 +20,7 @@ import docker
 from docker.errors import DockerException
 from fastapi import APIRouter, Depends
 
-from ..auth import require_auth
+from ..auth import require_admin, require_auth
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 log = logging.getLogger(__name__)
@@ -201,7 +201,7 @@ def _gather() -> dict[str, Any]:
     }
 
 
-@router.get("/resources", dependencies=[Depends(require_auth)])
+@router.get("/resources", dependencies=[Depends(require_auth), Depends(require_admin)])
 def resources() -> dict[str, Any]:
     """Return the latest cached resources snapshot.
 

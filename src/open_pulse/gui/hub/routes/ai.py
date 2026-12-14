@@ -25,15 +25,26 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Body, Depends, File, Header, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    File,
+    Header,
+    HTTPException,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import StreamingResponse
 
-from ..auth import get_settings, require_auth
+from .. import tokens
+from ..auth import get_settings, require_auth, require_writable
 from .ai_tools import (
     AGENT_FILES_DIR,
     MAX_TOOL_TURNS,
     MAX_TOOL_TURNS_CEILING,
     ToolError,
+    ACTION_TOOLS,
     run_tool,
     runtime_tools_spec,
 )
@@ -493,17 +504,41 @@ def _finalize_tool_call(tc: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _execute_tool_safely(tc: dict[str, Any]) -> dict[str, Any]:
+def _caller_is_writable(request: Request) -> bool:
+    try:
+        require_writable(request)
+    except HTTPException:
+        return False
+    return True
+
+
+def _execute_tool_safely(
+    tc: dict[str, Any],
+    allowed: frozenset[str] | set[str] = frozenset(),
+    *,
+    role: str | None = None,
+    scope_graphs: tuple[str, ...] = (),
+) -> dict[str, Any]:
     """Run the tool, capturing every failure shape into the same envelope
-    so the model always sees JSON (never a Python traceback)."""
+    so the model always sees JSON (never a Python traceback).
+
+    ``allowed`` is the set of tool names this request may execute — the
+    names actually offered to the model, minus anything the caller's role
+    forbids. The model's choice is untrusted (prompt injection, or a client
+    that replays a forged ``tool_calls`` history), so a name outside the set
+    is refused here, before dispatch; the default is deny-all."""
     name = (tc.get("function") or {}).get("name", "")
+    if name not in allowed:
+        return {"error": f"Tool {name!r} is not enabled for this request."}
     raw_args = (tc.get("function") or {}).get("arguments", "")
     try:
         args = json.loads(raw_args) if raw_args else {}
     except (TypeError, ValueError) as exc:
         return {"error": f"Could not parse tool arguments: {exc}"}
     try:
-        return run_tool(name, args)
+        return run_tool(
+            name, args, allow=set(allowed), role=role, scope_graphs=scope_graphs
+        )
     except ToolError as exc:
         return {"error": str(exc)}
     except Exception as exc:  # noqa: BLE001 — never propagate to the SSE stream
@@ -578,6 +613,7 @@ def _format_schema_block(schema: dict[str, Any]) -> str:
 
 @router.post("/chat", dependencies=[Depends(require_auth)])
 async def chat(
+    request: Request,
     payload: dict[str, Any] = Body(default_factory=dict),
     x_op_llm_key: Annotated[str | None, Header()] = None,
 ) -> StreamingResponse:
@@ -620,6 +656,24 @@ async def chat(
     # Build the spec per-request so descriptions carry live context (e.g. the
     # real OpenSearch index names) — keeps the model from inventing indices.
     active_tools = runtime_tools_spec(allow)
+    # Readers (and everyone under HUB_READONLY) never get the action tools:
+    # drop them from the spec so the model doesn't try, and from the set the
+    # executor honours so a call for one is refused regardless.
+    if not _caller_is_writable(request):
+        active_tools = [
+            t for t in active_tools if t["function"]["name"] not in ACTION_TOOLS
+        ]
+    allowed_tools = (
+        frozenset(t["function"]["name"] for t in active_tools)
+        if tools_enabled
+        else frozenset()
+    )
+    # Passed down to run_tool, which re-checks the role for action tools and
+    # applies the token's named-graph ceiling to the SPARQL tool.
+    caller_role = getattr(request.state, "user_role", None)
+    caller_scope = tuple(
+        tokens.token_scope_graphs(getattr(request.state, "token_id", None)) or ()
+    )
     # How many chained tool rounds the agent may take this reply. Client
     # can raise/lower it in the UI; clamped to a hard ceiling so a runaway
     # loop can't melt the LLM budget.
@@ -749,7 +803,13 @@ async def chat(
                         # goes idle long enough for an intermediary proxy to
                         # drop it with a 502.
                         task = asyncio.ensure_future(
-                            asyncio.to_thread(_execute_tool_safely, tc)
+                            asyncio.to_thread(
+                                _execute_tool_safely,
+                                tc,
+                                allowed_tools,
+                                role=caller_role,
+                                scope_graphs=caller_scope,
+                            )
                         )
                         while not task.done():
                             done, _ = await asyncio.wait(
@@ -787,11 +847,24 @@ async def chat(
 # with run_duckdb's read_csv / read_parquet on the returned path.
 
 _MAX_FILE_BYTES = 25 * 1024 * 1024  # 25 MB / file
+_MAX_FILES = 50  # files kept in the scratch dir at once
+_MAX_TOTAL_BYTES = 200 * 1024 * 1024  # 200 MB across all of them
 
 
 def _sanitize_filename(name: str) -> str:
     base = re.sub(r"[^A-Za-z0-9._-]", "_", Path(name or "").name).strip("._")
     return (base or "file")[:120]
+
+
+def _scratch_usage() -> tuple[int, int]:
+    """(file count, total bytes) currently in the agent scratch dir."""
+    count = total = 0
+    if AGENT_FILES_DIR.is_dir():
+        for p in AGENT_FILES_DIR.iterdir():
+            if p.is_file() and not p.is_symlink():
+                count += 1
+                total += p.stat().st_size
+    return count, total
 
 
 @router.get("/files", dependencies=[Depends(require_auth)])
@@ -805,29 +878,51 @@ def list_agent_files() -> dict[str, Any]:
     return {"files": files, "dir": str(AGENT_FILES_DIR)}
 
 
-@router.post("/files", dependencies=[Depends(require_auth)])
+@router.post("/files", dependencies=[Depends(require_auth), Depends(require_writable)])
 async def upload_agent_file(file: UploadFile = File(...)) -> dict[str, Any]:
-    """Save an uploaded file to the agent scratch dir, streaming to disk."""
+    """Save an uploaded file to the agent scratch dir, streaming to disk.
+
+    Admin-only (the scratch dir is shared by every user and lives on the
+    hub's own disk) and bounded: 25 MB per file, ``_MAX_FILES`` files and
+    ``_MAX_TOTAL_BYTES`` in total — delete old attachments to make room."""
     AGENT_FILES_DIR.mkdir(parents=True, exist_ok=True)
+    count, used = _scratch_usage()
+    if count >= _MAX_FILES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Too many attached files (max {_MAX_FILES}) — delete some first.",
+        )
+    budget = min(_MAX_FILE_BYTES, _MAX_TOTAL_BYTES - used)
+    # ``_sanitize_filename`` keeps only the basename and maps everything
+    # outside [A-Za-z0-9._-] to "_", so the name can't carry a path separator
+    # or be "."/".."; the resolve() check below is belt and braces.
     name = _sanitize_filename(file.filename or "file")
+    base = AGENT_FILES_DIR.resolve()
     target = AGENT_FILES_DIR / name
     # Don't clobber a different existing upload — suffix the stem.
-    if target.exists():
+    if target.exists() or target.is_symlink():
         stem = target.stem
         suffix = target.suffix
         i = 1
-        while target.exists():
+        while target.exists() or target.is_symlink():
             name = f"{stem}-{i}{suffix}"
             target = AGENT_FILES_DIR / name
             i += 1
+    if target.resolve().parent != base:
+        raise HTTPException(status_code=400, detail="Invalid file name.")
     size = 0
     try:
         with target.open("wb") as out:
             while chunk := await file.read(1 << 20):
                 size += len(chunk)
-                if size > _MAX_FILE_BYTES:
+                if size > budget:
                     raise HTTPException(
-                        status_code=413, detail="File too large (max 25 MB)."
+                        status_code=413,
+                        detail=(
+                            "File too large (max 25 MB)."
+                            if budget == _MAX_FILE_BYTES
+                            else "Attached-files quota exceeded — delete some first."
+                        ),
                     )
                 out.write(chunk)
     except HTTPException:
@@ -836,12 +931,16 @@ async def upload_agent_file(file: UploadFile = File(...)) -> dict[str, Any]:
     return {"name": name, "size": size, "path": str(target)}
 
 
-@router.delete("/files/{name}", dependencies=[Depends(require_auth)])
+@router.delete(
+    "/files/{name}", dependencies=[Depends(require_auth), Depends(require_writable)]
+)
 def delete_agent_file(name: str) -> dict[str, str]:
     """Remove one attached file (name is confined to the scratch dir)."""
     base = AGENT_FILES_DIR.resolve()
-    target = (base / Path(name).name).resolve()
-    if base not in target.parents:
+    # Not resolve()d: a symlink planted in the dir must be removed itself,
+    # never followed to whatever it points at.
+    target = base / Path(name).name
+    if target.parent != base or target.name in ("", ".", ".."):
         raise HTTPException(status_code=400, detail="Invalid file name.")
     target.unlink(missing_ok=True)
     return {"status": "deleted", "name": target.name}

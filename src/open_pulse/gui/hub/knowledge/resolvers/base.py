@@ -17,8 +17,17 @@ human-facing label/kind/identifier mapping.
 from __future__ import annotations
 
 import hashlib
+import http.client
+import ipaddress
 import logging
 import re
+import socket
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import OrderedDict
 from collections.abc import Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import replace
@@ -28,7 +37,7 @@ from ..agent import narrate
 from ..entity import Entity, Fact, Neighbour
 from ..normalize import HubRef, parse_ref
 from ..qdrant import lookup_for_ref
-from ..stores import sparql_describe, sparql_select
+from ..stores import is_safe_iri, sparql_describe, sparql_select
 
 log = logging.getLogger(__name__)
 
@@ -937,29 +946,152 @@ def _aggregate_facts(facts: list[Fact]) -> list[Fact]:
 
 # Fact labels whose value is a project URL worth resolving to a page title.
 _TITLE_FACT_LABELS = frozenset({"homepage", "Homepage", "url", "URL", "Homepage url"})
-_PAGE_TITLES: dict[str, str] = {}
+# url → (expires_at, title). Bounded LRU: the URLs come from crawled data, so
+# the key space is attacker-influenced; failures get a short TTL so a
+# transient outage isn't remembered forever.
+_PAGE_TITLES: OrderedDict[str, tuple[float, str]] = OrderedDict()
+_PAGE_TITLES_MAX = 512
+_PAGE_TITLE_TTL = 24 * 3600.0
+_PAGE_TITLE_FAIL_TTL = 300.0
+_PAGE_TITLES_LOCK = threading.Lock()
+
+
+def _is_public_ip(addr: str) -> bool:
+    """True only for a globally routable unicast address. Loopback, private,
+    link-local (incl. cloud metadata 169.254.169.254), CGNAT, multicast,
+    reserved and unspecified addresses are all refused."""
+    try:
+        ip = ipaddress.ip_address(addr.split("%", 1)[0])
+    except ValueError:
+        return False
+    mapped = getattr(ip, "ipv4_mapped", None)
+    if mapped is not None:
+        ip = mapped
+    if (
+        ip.is_loopback
+        or ip.is_private
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    ):
+        return False
+    return bool(ip.is_global)
+
+
+def _is_public_http_url(url: str) -> bool:
+    """True when ``url`` is http(s) and *every* address its host resolves to
+    is public. The hub fetches these URLs server-side, and they come from
+    crawled metadata — so internal services must be unreachable through them."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname
+        port = parts.port
+    except ValueError:
+        return False
+    if parts.scheme not in ("http", "https") or not host or len(url) > 2048:
+        return False
+    try:
+        infos = socket.getaddrinfo(
+            host,
+            port or (443 if parts.scheme == "https" else 80),
+            type=socket.SOCK_STREAM,
+        )
+    except (OSError, UnicodeError):
+        return False
+    addrs = {info[4][0] for info in infos}
+    return bool(addrs) and all(_is_public_ip(a) for a in addrs)
+
+
+def _check_peer(conn: http.client.HTTPConnection) -> None:
+    """Refuse a socket that ended up connected to a non-public address —
+    closes the gap between the DNS pre-check and the actual connect
+    (DNS rebinding)."""
+    peer = conn.sock.getpeername()[0] if conn.sock else ""
+    if not _is_public_ip(peer):
+        conn.close()
+        raise OSError(f"refusing connection to non-public address {peer!r}")
+
+
+class _PublicHTTPConnection(http.client.HTTPConnection):
+    def connect(self) -> None:
+        super().connect()
+        _check_peer(self)
+
+
+class _PublicHTTPSConnection(http.client.HTTPSConnection):
+    def connect(self) -> None:
+        super().connect()
+        _check_peer(self)
+
+
+class _PublicHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(_PublicHTTPConnection, req)
+
+
+class _PublicHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(_PublicHTTPSConnection, req)
+
+
+class _PublicRedirectHandler(urllib.request.HTTPRedirectHandler):
+    max_redirections = 3
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        if not _is_public_http_url(newurl):
+            raise urllib.error.URLError(f"refusing redirect to {newurl[:120]!r}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _page_title_opener() -> urllib.request.OpenerDirector:
+    """An opener limited to direct http(s) to public hosts: no proxies, no
+    file:/ftp: handlers, redirects re-validated."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (
+        _PublicHTTPHandler(),
+        _PublicHTTPSHandler(),
+        _PublicRedirectHandler(),
+        urllib.request.HTTPDefaultErrorHandler(),
+        urllib.request.HTTPErrorProcessor(),
+    ):
+        opener.add_handler(handler)
+    return opener
 
 
 def _page_title(url: str) -> str:
     """The ``<title>`` of an HTML page, memoised. Best-effort: short timeout,
-    capped read, empty string on any failure (caller falls back to the URL)."""
-    if url in _PAGE_TITLES:
-        return _PAGE_TITLES[url]
+    capped read, empty string on any failure (caller falls back to the URL).
+    Only public http(s) hosts are ever contacted (see
+    :func:`_is_public_http_url`)."""
+    now = time.monotonic()
+    with _PAGE_TITLES_LOCK:
+        hit = _PAGE_TITLES.get(url)
+        if hit and hit[0] > now:
+            _PAGE_TITLES.move_to_end(url)
+            return hit[1]
     title = ""
+    ok = False
     try:
-        import urllib.request
-
+        if not _is_public_http_url(url):
+            raise ValueError("not a public http(s) URL")
         req = urllib.request.Request(url, headers={"User-Agent": "open-pulse-hub/1.0"})
-        with urllib.request.urlopen(req, timeout=4) as r:  # noqa: S310
+        with _page_title_opener().open(req, timeout=4) as r:
             ctype = r.headers.get("Content-Type", "")
             if "html" in ctype.lower() or not ctype:
                 html = r.read(20000).decode("utf-8", "replace")
                 m = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
                 if m:
                     title = re.sub(r"\s+", " ", m.group(1)).strip()[:80]
+        ok = True
     except Exception as exc:  # noqa: BLE001
-        log.info("page title fetch failed (%s): %s", url, exc)
-    _PAGE_TITLES[url] = title
+        log.info("page title fetch failed (%s): %s", url[:200], exc)
+    ttl = _PAGE_TITLE_TTL if ok else _PAGE_TITLE_FAIL_TTL
+    with _PAGE_TITLES_LOCK:
+        _PAGE_TITLES[url] = (now + ttl, title)
+        _PAGE_TITLES.move_to_end(url)
+        while len(_PAGE_TITLES) > _PAGE_TITLES_MAX:
+            _PAGE_TITLES.popitem(last=False)
     return title
 
 
@@ -1337,11 +1469,6 @@ def attach_qdrant_data(entity: Entity, collections: list[str], ref: HubRef) -> E
     return replace(entity, mentions=mentions, facts=merged_facts)
 
 
-def attach_mentions(entity: Entity, collections: list[str]) -> Entity:
-    """Backward-compat shim — prefer :func:`attach_qdrant_data`."""
-    return attach_qdrant_data(entity, collections, parse_ref(entity.ref_url))
-
-
 def sources_summary(
     *,
     sparql_hits: int,
@@ -1369,7 +1496,8 @@ def sparql_label_query(canonical_url: str) -> str:
     selection that scopes :func:`stores.sparql_describe`)."""
     from ..stores import _graph_scoped
 
-    aliases = " ".join(f"<{u}>" for u in url_aliases(canonical_url))
+    # Unsafe aliases are dropped (an empty VALUES block simply matches nothing).
+    aliases = " ".join(f"<{u}>" for u in url_aliases(canonical_url) if is_safe_iri(u))
     pattern = "?s (schema:name|schema:headline|rdfs:label) ?label"
     where = _graph_scoped(pattern)
     return (

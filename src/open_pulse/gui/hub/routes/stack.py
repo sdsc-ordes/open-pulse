@@ -8,7 +8,7 @@ import docker
 from docker.errors import NotFound
 from fastapi import APIRouter, Body, Depends, HTTPException
 
-from ..auth import require_auth, require_writable
+from ..auth import require_admin, require_auth, require_writable
 
 router = APIRouter(prefix="/api/stack", tags=["stack"])
 
@@ -96,7 +96,7 @@ def stack_down(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str
     }
 
 
-@router.get("/ps", dependencies=[Depends(require_auth)])
+@router.get("/ps", dependencies=[Depends(require_auth), Depends(require_admin)])
 def stack_ps(with_grimoire: bool = False) -> dict[str, Any]:
     cmd = ["open-pulse", "deploy", "ps"]
     if with_grimoire:

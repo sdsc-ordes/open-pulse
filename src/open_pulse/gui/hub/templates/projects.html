@@ -472,7 +472,7 @@ function projectsBuilder() {
 
     previewJson() {
       const slug = (this.title || 'open_pulse_sparql').toLowerCase()
-        .replace(/\s+/g,'_').replace(/[^a-z0-9_]/g,'') || 'open_pulse_sparql';
+        .replace(/\s+/g,'_').replace(/[^a-z0-9_-]/g,'') || 'open_pulse_sparql';
       const out = {};
       out[slug] = { meta: { title: this.title }, git: this.repos };
       return JSON.stringify(out, null, 2);
@@ -505,7 +505,7 @@ function projectsBuilder() {
       this.applying = true; this.applyResult = '';
       try {
         const slug = (this.title || 'open_pulse_sparql').toLowerCase()
-          .replace(/\s+/g,'_').replace(/[^a-z0-9_]/g,'') || 'open_pulse_sparql';
+          .replace(/\s+/g,'_').replace(/[^a-z0-9_-]/g,'') || 'open_pulse_sparql';
         const projects_json = {};
         projects_json[slug] = { meta: { title: this.title }, git: this.repos };
         const r = await fetch('/api/projects/apply', {
