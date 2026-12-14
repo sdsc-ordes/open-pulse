@@ -1,0 +1,860 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_day": {
+       "date_histogram": {
+        "calendar_interval": "day",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 1
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_day\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"day\",\n        \"min_doc_count\": 1\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "burstiness",
+   "unavailable": true,
+   "unification": "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_day": {
+       "date_histogram": {
+        "calendar_interval": "day",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 1
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "Poisson-like (random)",
+   "notes": "B = (σ − μ) / (σ + μ) on inter-arrival days between commits, per Goh & Barabási (2008). Range: −1 (strictly periodic) through 0 (random Poisson) to +1 (heavy bursts with long silences). Computed client-side from a daily histogram — multiple commits in a single calendar day collapse to one event, so the score is a day-granularity approximation of the per-commit measure CHAOSS defines. The query shown above is exactly what ran.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_day\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"day\",\n        \"min_doc_count\": 1\n      }\n    }\n  }\n}",
+     "result_summary": "14 active days · mean gap 5.77 d · σ 6.04 d → B=0.023",
+     "store": "OpenSearch",
+     "title": "Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'burstiness' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_day\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"day\",\n          \"min_doc_count\": 1\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\nbuckets=$(echo \"$v1\" | jq -c '.raw.aggregations.by_day.buckets // []')\nn=$(echo \"$buckets\" | jq length)\nif [ \"$n\" -lt 3 ]; then headline=\"—\"; else\n  headline=$(echo \"$buckets\" | python3 -c 'import sys, json, statistics; bs=json.load(sys.stdin); ts=[b[\"key\"] for b in bs]; gaps=[(ts[i+1]-ts[i])/1000/86400 for i in range(len(ts)-1)]; mu=statistics.fmean(gaps); sigma=statistics.pstdev(gaps) if len(gaps)>1 else 0; B=(sigma-mu)/(sigma+mu) if (sigma+mu) else 0; print(f\"{B:+.2f}\")')\nfi\necho \"burstiness = $headline\"",
+    "js": "// Reproduce the CHAOSS 'burstiness' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_day\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"day\",\n            \"min_doc_count\": 1\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const buckets = v1.raw?.aggregations?.by_day?.buckets || [];\n  let headline;\n  if (buckets.length < 3) { headline = '—'; }\n  else {\n    const ts = buckets.map(b => b.key);\n    const gaps = ts.slice(1).map((t, i) => (t - ts[i]) / 1000 / 86400);\n    const mu = gaps.reduce((a, b) => a + b, 0) / gaps.length;\n    const variance = gaps.reduce((s, g) => s + (g - mu) ** 2, 0) / gaps.length;\n    const sigma = Math.sqrt(variance);\n    const B = (sigma + mu) ? (sigma - mu) / (sigma + mu) : 0;\n    headline = (B >= 0 ? '+' : '') + B.toFixed(2);\n  }\n  console.log(`burstiness = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'burstiness' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_day\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"day\",\n                    \"min_doc_count\": 1\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\nimport statistics\nbuckets = v1.get('raw', {}).get('aggregations', {}).get('by_day', {}).get('buckets', [])\nif len(buckets) < 3:\n    headline = '—'\nelse:\n    ts = [b['key'] for b in buckets]\n    gaps = [(ts[i+1]-ts[i])/1000/86400 for i in range(len(ts)-1)]\n    mu = statistics.fmean(gaps)\n    sigma = statistics.pstdev(gaps) if len(gaps) > 1 else 0\n    B = (sigma - mu) / (sigma + mu) if (sigma + mu) else 0\n    headline = f'{B:+.2f}'\nprint(f\"burstiness = {headline}\")"
+   },
+   "secondary": "14 active days · mean gap 5.8 d · σ 6.0 d",
+   "series": [],
+   "series_unit": "events",
+   "slug": "burstiness",
+   "unavailable": false,
+   "unification": "",
+   "value": "+0.02",
+   "visual": {
+    "kind": "gauge",
+    "left_label": "−1 periodic",
+    "marker_pct": 51.1,
+    "right_label": "+1 bursty",
+    "tone": "info"
+   }
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_day": {
+       "date_histogram": {
+        "calendar_interval": "day",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 1
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "bursty (irregular bursts)",
+   "notes": "B = (σ − μ) / (σ + μ) on inter-arrival days between commits, per Goh & Barabási (2008). Range: −1 (strictly periodic) through 0 (random Poisson) to +1 (heavy bursts with long silences). Computed client-side from a daily histogram — multiple commits in a single calendar day collapse to one event, so the score is a day-granularity approximation of the per-commit measure CHAOSS defines. The query shown above is exactly what ran.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_day\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"day\",\n        \"min_doc_count\": 1\n      }\n    }\n  }\n}",
+     "result_summary": "16 active days · mean gap 27.33 d · σ 57.40 d → B=0.355",
+     "store": "OpenSearch",
+     "title": "Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'burstiness' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2024-06-15T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_day\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"day\",\n          \"min_doc_count\": 1\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\nbuckets=$(echo \"$v1\" | jq -c '.raw.aggregations.by_day.buckets // []')\nn=$(echo \"$buckets\" | jq length)\nif [ \"$n\" -lt 3 ]; then headline=\"—\"; else\n  headline=$(echo \"$buckets\" | python3 -c 'import sys, json, statistics; bs=json.load(sys.stdin); ts=[b[\"key\"] for b in bs]; gaps=[(ts[i+1]-ts[i])/1000/86400 for i in range(len(ts)-1)]; mu=statistics.fmean(gaps); sigma=statistics.pstdev(gaps) if len(gaps)>1 else 0; B=(sigma-mu)/(sigma+mu) if (sigma+mu) else 0; print(f\"{B:+.2f}\")')\nfi\necho \"burstiness = $headline\"",
+    "js": "// Reproduce the CHAOSS 'burstiness' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2024-06-15T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_day\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"day\",\n            \"min_doc_count\": 1\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const buckets = v1.raw?.aggregations?.by_day?.buckets || [];\n  let headline;\n  if (buckets.length < 3) { headline = '—'; }\n  else {\n    const ts = buckets.map(b => b.key);\n    const gaps = ts.slice(1).map((t, i) => (t - ts[i]) / 1000 / 86400);\n    const mu = gaps.reduce((a, b) => a + b, 0) / gaps.length;\n    const variance = gaps.reduce((s, g) => s + (g - mu) ** 2, 0) / gaps.length;\n    const sigma = Math.sqrt(variance);\n    const B = (sigma + mu) ? (sigma - mu) / (sigma + mu) : 0;\n    headline = (B >= 0 ? '+' : '') + B.toFixed(2);\n  }\n  console.log(`burstiness = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'burstiness' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2024-06-15T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_day\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"day\",\n                    \"min_doc_count\": 1\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\nimport statistics\nbuckets = v1.get('raw', {}).get('aggregations', {}).get('by_day', {}).get('buckets', [])\nif len(buckets) < 3:\n    headline = '—'\nelse:\n    ts = [b['key'] for b in buckets]\n    gaps = [(ts[i+1]-ts[i])/1000/86400 for i in range(len(ts)-1)]\n    mu = statistics.fmean(gaps)\n    sigma = statistics.pstdev(gaps) if len(gaps) > 1 else 0\n    B = (sigma - mu) / (sigma + mu) if (sigma + mu) else 0\n    headline = f'{B:+.2f}'\nprint(f\"burstiness = {headline}\")"
+   },
+   "secondary": "16 active days · mean gap 27.3 d · σ 57.4 d",
+   "series": [],
+   "series_unit": "events",
+   "slug": "burstiness",
+   "unavailable": false,
+   "unification": "",
+   "value": "+0.35",
+   "visual": {
+    "kind": "gauge",
+    "left_label": "−1 periodic",
+    "marker_pct": 67.7,
+    "right_label": "+1 bursty",
+    "tone": "warn"
+   }
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_day": {
+       "date_histogram": {
+        "calendar_interval": "day",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 1
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "only 0 active days",
+   "notes": "Burstiness needs at least three active days in the window to compute inter-arrival gaps. Widen the window or pick a more active repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_day\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"day\",\n        \"min_doc_count\": 1\n      }\n    }\n  }\n}",
+     "result_summary": "0 active days — too few for burstiness",
+     "store": "OpenSearch",
+     "title": "Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "burstiness",
+   "unavailable": false,
+   "unification": "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_day": {
+       "date_histogram": {
+        "calendar_interval": "day",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 1
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "periodic (steady cadence)",
+   "notes": "B = (σ − μ) / (σ + μ) on inter-arrival days between commits, per Goh & Barabási (2008). Range: −1 (strictly periodic) through 0 (random Poisson) to +1 (heavy bursts with long silences). Computed client-side from a daily histogram — multiple commits in a single calendar day collapse to one event, so the score is a day-granularity approximation of the per-commit measure CHAOSS defines. The query shown above is exactly what ran.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_day\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"day\",\n        \"min_doc_count\": 1\n      }\n    }\n  }\n}",
+     "result_summary": "13 active days · mean gap 7.00 d · σ 0.00 d → B=-1.000",
+     "store": "OpenSearch",
+     "title": "Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'burstiness' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_day\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"day\",\n          \"min_doc_count\": 1\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\nbuckets=$(echo \"$v1\" | jq -c '.raw.aggregations.by_day.buckets // []')\nn=$(echo \"$buckets\" | jq length)\nif [ \"$n\" -lt 3 ]; then headline=\"—\"; else\n  headline=$(echo \"$buckets\" | python3 -c 'import sys, json, statistics; bs=json.load(sys.stdin); ts=[b[\"key\"] for b in bs]; gaps=[(ts[i+1]-ts[i])/1000/86400 for i in range(len(ts)-1)]; mu=statistics.fmean(gaps); sigma=statistics.pstdev(gaps) if len(gaps)>1 else 0; B=(sigma-mu)/(sigma+mu) if (sigma+mu) else 0; print(f\"{B:+.2f}\")')\nfi\necho \"burstiness = $headline\"",
+    "js": "// Reproduce the CHAOSS 'burstiness' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_day\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"day\",\n            \"min_doc_count\": 1\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const buckets = v1.raw?.aggregations?.by_day?.buckets || [];\n  let headline;\n  if (buckets.length < 3) { headline = '—'; }\n  else {\n    const ts = buckets.map(b => b.key);\n    const gaps = ts.slice(1).map((t, i) => (t - ts[i]) / 1000 / 86400);\n    const mu = gaps.reduce((a, b) => a + b, 0) / gaps.length;\n    const variance = gaps.reduce((s, g) => s + (g - mu) ** 2, 0) / gaps.length;\n    const sigma = Math.sqrt(variance);\n    const B = (sigma + mu) ? (sigma - mu) / (sigma + mu) : 0;\n    headline = (B >= 0 ? '+' : '') + B.toFixed(2);\n  }\n  console.log(`burstiness = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'burstiness' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_day\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"day\",\n                    \"min_doc_count\": 1\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\nimport statistics\nbuckets = v1.get('raw', {}).get('aggregations', {}).get('by_day', {}).get('buckets', [])\nif len(buckets) < 3:\n    headline = '—'\nelse:\n    ts = [b['key'] for b in buckets]\n    gaps = [(ts[i+1]-ts[i])/1000/86400 for i in range(len(ts)-1)]\n    mu = statistics.fmean(gaps)\n    sigma = statistics.pstdev(gaps) if len(gaps) > 1 else 0\n    B = (sigma - mu) / (sigma + mu) if (sigma + mu) else 0\n    headline = f'{B:+.2f}'\nprint(f\"burstiness = {headline}\")"
+   },
+   "secondary": "13 active days · mean gap 7.0 d · σ 0.0 d",
+   "series": [],
+   "series_unit": "events",
+   "slug": "burstiness",
+   "unavailable": false,
+   "unification": "",
+   "value": "-1.00",
+   "visual": {
+    "kind": "gauge",
+    "left_label": "−1 periodic",
+    "marker_pct": 0.0,
+    "right_label": "+1 bursty",
+    "tone": "good"
+   }
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_day": {
+       "date_histogram": {
+        "calendar_interval": "day",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 1
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_day\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"day\",\n        \"min_doc_count\": 1\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "burstiness",
+   "unavailable": false,
+   "unification": "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_day": {
+       "date_histogram": {
+        "calendar_interval": "day",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 1
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_day\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"day\",\n        \"min_doc_count\": 1\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "burstiness",
+   "unavailable": false,
+   "unification": "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_day": {
+       "date_histogram": {
+        "calendar_interval": "day",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 1
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "only 2 active days",
+   "notes": "Burstiness needs at least three active days in the window to compute inter-arrival gaps. Widen the window or pick a more active repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_day\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"day\",\n        \"min_doc_count\": 1\n      }\n    }\n  }\n}",
+     "result_summary": "2 active days — too few for burstiness",
+     "store": "OpenSearch",
+     "title": "Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "burstiness",
+   "unavailable": false,
+   "unification": "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_day": {
+       "date_histogram": {
+        "calendar_interval": "day",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 1
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "Poisson-like (random)",
+   "notes": "B = (σ − μ) / (σ + μ) on inter-arrival days between commits, per Goh & Barabási (2008). Range: −1 (strictly periodic) through 0 (random Poisson) to +1 (heavy bursts with long silences). Computed client-side from a daily histogram — multiple commits in a single calendar day collapse to one event, so the score is a day-granularity approximation of the per-commit measure CHAOSS defines. The query shown above is exactly what ran.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_day\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"day\",\n        \"min_doc_count\": 1\n      }\n    }\n  }\n}",
+     "result_summary": "14 active days · mean gap 5.77 d · σ 6.04 d → B=0.023",
+     "store": "OpenSearch",
+     "title": "Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'burstiness' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_day\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"day\",\n          \"min_doc_count\": 1\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\nbuckets=$(echo \"$v1\" | jq -c '.raw.aggregations.by_day.buckets // []')\nn=$(echo \"$buckets\" | jq length)\nif [ \"$n\" -lt 3 ]; then headline=\"—\"; else\n  headline=$(echo \"$buckets\" | python3 -c 'import sys, json, statistics; bs=json.load(sys.stdin); ts=[b[\"key\"] for b in bs]; gaps=[(ts[i+1]-ts[i])/1000/86400 for i in range(len(ts)-1)]; mu=statistics.fmean(gaps); sigma=statistics.pstdev(gaps) if len(gaps)>1 else 0; B=(sigma-mu)/(sigma+mu) if (sigma+mu) else 0; print(f\"{B:+.2f}\")')\nfi\necho \"burstiness = $headline\"",
+    "js": "// Reproduce the CHAOSS 'burstiness' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_day\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"day\",\n            \"min_doc_count\": 1\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const buckets = v1.raw?.aggregations?.by_day?.buckets || [];\n  let headline;\n  if (buckets.length < 3) { headline = '—'; }\n  else {\n    const ts = buckets.map(b => b.key);\n    const gaps = ts.slice(1).map((t, i) => (t - ts[i]) / 1000 / 86400);\n    const mu = gaps.reduce((a, b) => a + b, 0) / gaps.length;\n    const variance = gaps.reduce((s, g) => s + (g - mu) ** 2, 0) / gaps.length;\n    const sigma = Math.sqrt(variance);\n    const B = (sigma + mu) ? (sigma - mu) / (sigma + mu) : 0;\n    headline = (B >= 0 ? '+' : '') + B.toFixed(2);\n  }\n  console.log(`burstiness = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'burstiness' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Daily commit histogram on https://github.com/acme-labs/widget.py for burstiness ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_day\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"day\",\n                    \"min_doc_count\": 1\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\nimport statistics\nbuckets = v1.get('raw', {}).get('aggregations', {}).get('by_day', {}).get('buckets', [])\nif len(buckets) < 3:\n    headline = '—'\nelse:\n    ts = [b['key'] for b in buckets]\n    gaps = [(ts[i+1]-ts[i])/1000/86400 for i in range(len(ts)-1)]\n    mu = statistics.fmean(gaps)\n    sigma = statistics.pstdev(gaps) if len(gaps) > 1 else 0\n    B = (sigma - mu) / (sigma + mu) if (sigma + mu) else 0\n    headline = f'{B:+.2f}'\nprint(f\"burstiness = {headline}\")"
+   },
+   "secondary": "14 active days · mean gap 5.8 d · σ 6.0 d",
+   "series": [],
+   "series_unit": "events",
+   "slug": "burstiness",
+   "unavailable": false,
+   "unification": "",
+   "value": "+0.02",
+   "visual": {
+    "kind": "gauge",
+    "left_label": "−1 periodic",
+    "marker_pct": 51.1,
+    "right_label": "+1 bursty",
+    "tone": "info"
+   }
+  }
+ }
+}

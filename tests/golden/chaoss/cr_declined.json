@@ -1,0 +1,912 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "closed_at",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "term": {
+          "merged": false
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "github-pull_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Declined PRs on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_declined",
+   "unavailable": true,
+   "unification": "Count of **OpenSearch** ``github-pull_enriched`` docs with ``pull_request:true`` + ``state:closed`` + ``merged:false`` + ``closed_at`` in window.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "closed_at",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "term": {
+          "merged": false
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "declined prs (last 90 days)",
+   "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
+     "result_summary": "64 declined PRs",
+     "store": "OpenSearch",
+     "title": "Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_declined' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": false\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"closed_at\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.hits.total.value // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_declined = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": false\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"closed_at\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.hits?.total?.value ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_declined = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": False\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"closed_at\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_declined = {headline}\")"
+   },
+   "secondary": null,
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 60
+    },
+    {
+     "date": "2026-04",
+     "value": 18
+    },
+    {
+     "date": "2026-05",
+     "value": 52
+    },
+    {
+     "date": "2026-06",
+     "value": 42
+    }
+   ],
+   "series_unit": "declined PRs",
+   "slug": "cr_declined",
+   "unavailable": false,
+   "unification": "Count of **OpenSearch** ``github-pull_enriched`` docs with ``pull_request:true`` + ``state:closed`` + ``merged:false`` + ``closed_at`` in window.",
+   "value": "64",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "closed_at",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "term": {
+          "merged": false
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "declined prs (last 2 years)",
+   "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
+     "result_summary": "64 declined PRs",
+     "store": "OpenSearch",
+     "title": "Declined PRs on https://github.com/acme-labs/widget.py since 2024-06-15"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_declined' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": false\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2024-06-15T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"closed_at\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.hits.total.value // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_declined = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2024-06-15 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": false\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2024-06-15T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"closed_at\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.hits?.total?.value ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_declined = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": False\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2024-06-15T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"closed_at\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_declined = {headline}\")"
+   },
+   "secondary": null,
+   "series": [
+    {
+     "date": "2024-06",
+     "value": 60
+    },
+    {
+     "date": "2024-07",
+     "value": 18
+    },
+    {
+     "date": "2024-08",
+     "value": 52
+    },
+    {
+     "date": "2024-09",
+     "value": 42
+    },
+    {
+     "date": "2024-10",
+     "value": 31
+    },
+    {
+     "date": "2024-11",
+     "value": 21
+    },
+    {
+     "date": "2024-12",
+     "value": 19
+    },
+    {
+     "date": "2025-01",
+     "value": 33
+    },
+    {
+     "date": "2025-02",
+     "value": 42
+    },
+    {
+     "date": "2025-03",
+     "value": 4
+    },
+    {
+     "date": "2025-04",
+     "value": 48
+    },
+    {
+     "date": "2025-05",
+     "value": 54
+    },
+    {
+     "date": "2025-06",
+     "value": 40
+    },
+    {
+     "date": "2025-07",
+     "value": 10
+    },
+    {
+     "date": "2025-08",
+     "value": 19
+    },
+    {
+     "date": "2025-09",
+     "value": 1
+    },
+    {
+     "date": "2025-10",
+     "value": 7
+    },
+    {
+     "date": "2025-11",
+     "value": 5
+    },
+    {
+     "date": "2025-12",
+     "value": 34
+    },
+    {
+     "date": "2026-01",
+     "value": 44
+    },
+    {
+     "date": "2026-02",
+     "value": 5
+    },
+    {
+     "date": "2026-03",
+     "value": 47
+    },
+    {
+     "date": "2026-04",
+     "value": 9
+    },
+    {
+     "date": "2026-05",
+     "value": 43
+    },
+    {
+     "date": "2026-06",
+     "value": 54
+    }
+   ],
+   "series_unit": "declined PRs",
+   "slug": "cr_declined",
+   "unavailable": false,
+   "unification": "Count of **OpenSearch** ``github-pull_enriched`` docs with ``pull_request:true`` + ``state:closed`` + ``merged:false`` + ``closed_at`` in window.",
+   "value": "64",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "closed_at",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "term": {
+          "merged": false
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "declined prs (last 90 days)",
+   "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
+     "result_summary": "0 declined PRs",
+     "store": "OpenSearch",
+     "title": "Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_declined' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": false\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"closed_at\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.hits.total.value // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_declined = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": false\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"closed_at\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.hits?.total?.value ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_declined = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": False\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"closed_at\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_declined = {headline}\")"
+   },
+   "secondary": null,
+   "series": [],
+   "series_unit": "declined PRs",
+   "slug": "cr_declined",
+   "unavailable": false,
+   "unification": "Count of **OpenSearch** ``github-pull_enriched`` docs with ``pull_request:true`` + ``state:closed`` + ``merged:false`` + ``closed_at`` in window.",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "closed_at",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "term": {
+          "merged": false
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "declined prs (last 90 days)",
+   "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
+     "result_summary": "64 declined PRs",
+     "store": "OpenSearch",
+     "title": "Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_declined' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": false\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"closed_at\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.hits.total.value // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_declined = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": false\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"closed_at\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.hits?.total?.value ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_declined = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": False\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"closed_at\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_declined = {headline}\")"
+   },
+   "secondary": null,
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 60
+    },
+    {
+     "date": "2026-04",
+     "value": 18
+    },
+    {
+     "date": "2026-05",
+     "value": 52
+    },
+    {
+     "date": "2026-06",
+     "value": 42
+    }
+   ],
+   "series_unit": "declined PRs",
+   "slug": "cr_declined",
+   "unavailable": false,
+   "unification": "Count of **OpenSearch** ``github-pull_enriched`` docs with ``pull_request:true`` + ``state:closed`` + ``merged:false`` + ``closed_at`` in window.",
+   "value": "64",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "closed_at",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "term": {
+          "merged": false
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "github-pull_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Declined PRs on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_declined",
+   "unavailable": false,
+   "unification": "Count of **OpenSearch** ``github-pull_enriched`` docs with ``pull_request:true`` + ``state:closed`` + ``merged:false`` + ``closed_at`` in window.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "closed_at",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "term": {
+          "merged": false
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "github-pull_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Declined PRs on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_declined",
+   "unavailable": false,
+   "unification": "Count of **OpenSearch** ``github-pull_enriched`` docs with ``pull_request:true`` + ``state:closed`` + ``merged:false`` + ``closed_at`` in window.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "closed_at",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "term": {
+          "merged": false
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "declined prs (last 90 days)",
+   "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
+     "result_summary": "2 declined PRs",
+     "store": "OpenSearch",
+     "title": "Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_declined' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": false\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"closed_at\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.hits.total.value // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_declined = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": false\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"closed_at\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.hits?.total?.value ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_declined = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": False\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"closed_at\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_declined = {headline}\")"
+   },
+   "secondary": null,
+   "series": [
+    {
+     "date": "2026-06",
+     "value": 60
+    }
+   ],
+   "series_unit": "declined PRs",
+   "slug": "cr_declined",
+   "unavailable": false,
+   "unification": "Count of **OpenSearch** ``github-pull_enriched`` docs with ``pull_request:true`` + ``state:closed`` + ``merged:false`` + ``closed_at`` in window.",
+   "value": "2",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "closed_at",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "term": {
+          "merged": false
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "declined prs (last 90 days)",
+   "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
+     "result_summary": "64 declined PRs",
+     "store": "OpenSearch",
+     "title": "Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_declined' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": false\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"closed_at\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.hits.total.value // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_declined = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": false\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"closed_at\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.hits?.total?.value ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_declined = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_declined' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Declined PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": False\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"closed_at\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_declined = {headline}\")"
+   },
+   "secondary": null,
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 60
+    },
+    {
+     "date": "2026-04",
+     "value": 18
+    },
+    {
+     "date": "2026-05",
+     "value": 52
+    },
+    {
+     "date": "2026-06",
+     "value": 42
+    }
+   ],
+   "series_unit": "declined PRs",
+   "slug": "cr_declined",
+   "unavailable": false,
+   "unification": "Count of **OpenSearch** ``github-pull_enriched`` docs with ``pull_request:true`` + ``state:closed`` + ``merged:false`` + ``closed_at`` in window.",
+   "value": "64",
+   "visual": null
+  }
+ }
+}
