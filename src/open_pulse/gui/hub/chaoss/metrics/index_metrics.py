@@ -11,7 +11,11 @@ from .backends import (
     _parse_test_coverage,
     _read_readme_card,
 )
-from .model import MetricResult, QueryTrace
+from .model import MetricResult, QueryTrace, _no_data
+from .traces import (
+    _sparql_error,
+    _sparql_trace,
+)
 
 
 def _metric_test_coverage(
@@ -48,28 +52,17 @@ def _metric_test_coverage(
             pct = str(rows[0]["coverage"]["value"]).strip()
             source = "graph"
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"GME test-coverage triple for {full}",
-                query=sparql,
-                result_summary=(
-                    pct
-                    if pct
-                    else "no triple yet (repo not re-extracted with develop GME)"
-                ),
+            _sparql_trace(
+                f"GME test-coverage triple for {full}",
+                sparql,
+                pct
+                if pct
+                else "no triple yet (repo not re-extracted with develop GME)",
             )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"GME test-coverage triple for {full}",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
-            )
+            _sparql_error(f"GME test-coverage triple for {full}", sparql, exc)
         )
 
     # 2) Fallback — re-parse the README card with the GME's own rule.
@@ -97,23 +90,17 @@ def _metric_test_coverage(
                 source = "readme"
 
     if pct is None:
-        return MetricResult(
-            slug="test_coverage",
-            value="—",
-            label="no coverage number",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "No static coverage percentage in the GME graph or the "
-                "README. Dynamic codecov/coveralls badges carry no number "
-                "in the markup — those read as no-number (matching the "
-                "GME's deterministic parser), not 0%."
-            ),
-            unification=(
-                "Prefer ``gme-internal:test_coverage`` from the graph; fall "
-                "back to the GME ``parse_test_coverage`` rule over the "
-                "README card."
-            ),
+        return _no_data(
+            "test_coverage",
+            "no coverage number",
+            traces,
+            notes="No static coverage percentage in the GME graph or the "
+            "README. Dynamic codecov/coveralls badges carry no number "
+            "in the markup — those read as no-number (matching the "
+            "GME's deterministic parser), not 0%.",
+            unification="Prefer ``gme-internal:test_coverage`` from the graph; fall "
+            "back to the GME ``parse_test_coverage`` rule over the "
+            "README card.",
         )
 
     try:
@@ -170,12 +157,10 @@ def _metric_docs_discoverability(
         result_summary="1 row" if row else "no row",
     )
     if row is None:
-        return MetricResult(
-            slug="docs_discoverability",
-            value="—",
-            label="repo not in index",
-            secondary=None,
-            queries=[trace],
+        return _no_data(
+            "docs_discoverability",
+            "repo not in index",
+            [trace],
             notes="No row in the github_repos index for this repository.",
         )
 
@@ -237,12 +222,10 @@ def _metric_license_coverage(
         result_summary="1 row" if row else "no row",
     )
     if row is None:
-        return MetricResult(
-            slug="license_coverage",
-            value="—",
-            label="repo not in index",
-            secondary=None,
-            queries=[trace],
+        return _no_data(
+            "license_coverage",
+            "repo not in index",
+            [trace],
             notes="No row in the github_repos index for this repository.",
         )
 

@@ -21,7 +21,15 @@ from .backends import (
     _xsd_datetime,
     window_label,
 )
-from .model import MetricResult, QueryTrace
+from .model import MetricResult, QueryTrace, _no_data
+from .traces import (
+    _cypher_error,
+    _cypher_trace,
+    _os_no_response,
+    _os_trace,
+    _sparql_error,
+    _sparql_trace,
+)
 from .recipes import _author_recipe_prelude, _build_recipes
 
 
@@ -53,23 +61,16 @@ def _metric_contributors(
         n = int(rows[0].get("contributors") or 0) if rows else 0
         values["neo4j"] = n
         traces.append(
-            QueryTrace(
-                store="Neo4j",
-                engine="cypher",
-                title="All-time distinct contributors in the community graph",
-                query=cypher,
-                result_summary=f"{n} distinct users",
+            _cypher_trace(
+                "All-time distinct contributors in the community graph",
+                cypher,
+                f"{n} distinct users",
             )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="Neo4j",
-                engine="cypher",
-                title="All-time distinct contributors in the community graph",
-                query=cypher,
-                result_summary="error",
-                error=str(exc),
+            _cypher_error(
+                "All-time distinct contributors in the community graph", cypher, exc
             )
         )
 
@@ -94,23 +95,16 @@ def _metric_contributors(
         n = int(rows[0]["n"]["value"]) if rows else 0
         values["sparql"] = n
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Contributors with activity since {cutoff_iso[:10]}",
-                query=sparql,
-                result_summary=f"{n} distinct persons",
+            _sparql_trace(
+                f"Contributors with activity since {cutoff_iso[:10]}",
+                sparql,
+                f"{n} distinct persons",
             )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Contributors with activity since {cutoff_iso[:10]}",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
+            _sparql_error(
+                f"Contributors with activity since {cutoff_iso[:10]}", sparql, exc
             )
         )
 
@@ -160,25 +154,18 @@ def _metric_contributors(
                 }
             )
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Cardinality of git authors on {origin} since {cutoff_iso[:10]} (with monthly trend)",
-                query=body_text,
-                result_summary=f"{n} distinct authors · {len(contrib_series)} months",
+            _os_trace(
+                f"Cardinality of git authors on {origin} since {cutoff_iso[:10]} (with monthly trend)",
+                body_text,
+                f"{n} distinct authors · {len(contrib_series)} months",
             )
         )
     else:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Cardinality of git authors on {origin} since {cutoff_iso[:10]}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or empty",
+            _os_no_response(
+                f"Cardinality of git authors on {origin} since {cutoff_iso[:10]}",
+                body_text,
+                "empty",
             )
         )
 
@@ -198,16 +185,12 @@ def _metric_contributors(
         # whatever we *did* get, even if zero.
         observed = [(v, lbl) for _, v, lbl in candidates if v is not None]
         if not observed:
-            return MetricResult(
-                slug="contributors",
-                value="—",
-                label="no contributor data",
-                secondary=None,
-                queries=traces,
+            return _no_data(
+                "contributors",
+                "no contributor data",
+                traces,
                 notes="None of the three stores returned a value for this repo.",
-                unification=(
-                    "Largest non-zero of three stores: **OpenSearch** (windowed git-cardinality) · **SPARQL** (windowed contribution graph) · **Neo4j** (all-time edges). Fallback ladder skips zeros so an empty index can't hide a real signal."
-                ),
+                unification="Largest non-zero of three stores: **OpenSearch** (windowed git-cardinality) · **SPARQL** (windowed contribution graph) · **Neo4j** (all-time edges). Fallback ladder skips zeros so an empty index can't hide a real signal.",
             )
         winner = observed[0]
     headline, label = winner
@@ -322,23 +305,18 @@ def _metric_new_contributors(
             for r in rows[:8]
         )
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Persons whose first contribution is after {cutoff_iso[:10]}",
-                query=sparql,
-                result_summary=f"{len(rows)} new contributors",
+            _sparql_trace(
+                f"Persons whose first contribution is after {cutoff_iso[:10]}",
+                sparql,
+                f"{len(rows)} new contributors",
             )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Persons whose first contribution is after {cutoff_iso[:10]}",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
+            _sparql_error(
+                f"Persons whose first contribution is after {cutoff_iso[:10]}",
+                sparql,
+                exc,
             )
         )
 
@@ -366,32 +344,17 @@ def _metric_new_contributors(
                 }
             )
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=(
-                    f"First commit per author on {origin}; filter buckets "
-                    f"with first ≥ {cutoff_iso[:10]} client-side"
-                ),
-                query=body_text,
-                result_summary=(
-                    f"{len(new)} new authors out of {len(buckets)} total"
-                    + _author_truncation_note(stats)
-                ),
+            _os_trace(
+                f"First commit per author on {origin}; filter buckets "
+                f"with first ≥ {cutoff_iso[:10]} client-side",
+                body_text,
+                f"{len(new)} new authors out of {len(buckets)} total"
+                + _author_truncation_note(stats),
             )
         )
     else:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"First commit per author on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or empty",
-            )
+            _os_no_response(f"First commit per author on {origin}", body_text, "empty")
         )
 
     # Same "skip zeros if another store has a signal" rule as
@@ -405,17 +368,12 @@ def _metric_new_contributors(
     if winner is None:
         observed = [(v, lbl) for _, v, lbl in candidates if v is not None]
         if not observed:
-            return MetricResult(
-                recipes=nc_recipes,
-                slug="new_contributors",
-                value="—",
-                label="no data",
-                secondary=None,
-                queries=traces,
+            return _no_data(
+                "new_contributors",
+                "no data",
+                traces,
                 notes="Couldn't reach either store with first-contribution data.",
-                unification=(
-                    "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side)."
-                ),
+                unification="Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
             )
         winner = observed[0]
     headline, label = winner
@@ -536,44 +494,31 @@ def _metric_activity_dates(
                 }
             )
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
-                query=body_text,
-                result_summary=f"{total} commits in {len(series)} months",
+            _os_trace(
+                f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
+                body_text,
+                f"{total} commits in {len(series)} months",
             )
         )
     else:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or empty",
+            _os_no_response(
+                f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
+                body_text,
+                "empty",
             )
         )
 
     if total == 0:
-        return MetricResult(
-            recipes=ad_recipes,
-            slug="activity_dates",
+        return _no_data(
+            "activity_dates",
+            "no commits in window",
+            traces,
+            notes="Either this repo isn't indexed by GrimoireLab or it "
+            "had no commits in the selected window. The /hub entity "
+            "page's sparkline runs the same agg over all time.",
+            unification="Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`.",
             value="0",
-            label="no commits in window",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "Either this repo isn't indexed by GrimoireLab or it "
-                "had no commits in the selected window. The /hub entity "
-                "page's sparkline runs the same agg over all time."
-            ),
-            unification=(
-                "Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`."
-            ),
         )
 
     busiest = max(series, key=lambda r: r["value"])
@@ -655,57 +600,38 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
     raw = os_mod._post("/git_*_enriched/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Daily commit histogram on {origin} for burstiness",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or git index empty",
+            _os_no_response(
+                f"Daily commit histogram on {origin} for burstiness",
+                body_text,
+                "git index empty",
             )
         )
-        return MetricResult(
-            recipes=burst_recipes,
-            slug="burstiness",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "burstiness",
+            "no data",
+            traces,
             notes="No git activity indexed for this repo.",
-            unification=(
-                "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean)."
-            ),
+            unification="B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
         )
 
     buckets = (raw.get("aggregations") or {}).get("by_day", {}).get("buckets", [])
     active_days = len(buckets)
     if active_days < 3:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Daily commit histogram on {origin} for burstiness",
-                query=body_text,
-                result_summary=f"{active_days} active days — too few for burstiness",
+            _os_trace(
+                f"Daily commit histogram on {origin} for burstiness",
+                body_text,
+                f"{active_days} active days — too few for burstiness",
             )
         )
-        return MetricResult(
-            recipes=burst_recipes,
-            slug="burstiness",
-            value="—",
-            label=f"only {active_days} active days",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "Burstiness needs at least three active days in the "
-                "window to compute inter-arrival gaps. Widen the "
-                "window or pick a more active repo."
-            ),
-            unification=(
-                "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean)."
-            ),
+        return _no_data(
+            "burstiness",
+            f"only {active_days} active days",
+            traces,
+            notes="Burstiness needs at least three active days in the "
+            "window to compute inter-arrival gaps. Widen the "
+            "window or pick a more active repo.",
+            unification="B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
         )
 
     # Compute inter-arrival times in days. ``key`` on the bucket is
@@ -737,16 +663,11 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
         tone = "info"
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Daily commit histogram on {origin} for burstiness",
-            query=body_text,
-            result_summary=(
-                f"{active_days} active days · mean gap {mu:.2f} d · "
-                f"σ {sigma:.2f} d → B={burstiness:.3f}"
-            ),
+        _os_trace(
+            f"Daily commit histogram on {origin} for burstiness",
+            body_text,
+            f"{active_days} active days · mean gap {mu:.2f} d · "
+            f"σ {sigma:.2f} d → B={burstiness:.3f}",
         )
     )
 
@@ -834,53 +755,36 @@ def _metric_absence_factor(
     stats = _collect_authors(body)
     if stats is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Per-author commit counts on {origin} for bus-factor",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or git index empty",
+            _os_no_response(
+                f"Per-author commit counts on {origin} for bus-factor",
+                body_text,
+                "git index empty",
             )
         )
-        return MetricResult(
-            recipes=abs_recipes,
-            slug="absence_factor",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "absence_factor",
+            "no data",
+            traces,
             notes="No git activity indexed for this repo.",
-            unification=(
-                "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share."
-            ),
+            unification="Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share.",
         )
 
     buckets = stats["authors"]
     total = stats["total_commits"]
     if total == 0 or not buckets:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Per-author commit counts on {origin}",
-                query=body_text,
-                result_summary="0 commits in window",
+            _os_trace(
+                f"Per-author commit counts on {origin}",
+                body_text,
+                "0 commits in window",
             )
         )
-        return MetricResult(
-            recipes=abs_recipes,
-            slug="absence_factor",
-            value="—",
-            label="no commits in window",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "absence_factor",
+            "no commits in window",
+            traces,
             notes="Widen the window — the bus factor needs at least one commit.",
-            unification=(
-                "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share."
-            ),
+            unification="Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share.",
         )
 
     # Walk the (already-sorted-desc) bucket list and accumulate.
@@ -914,17 +818,11 @@ def _metric_absence_factor(
         tone = "good"
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Per-author commit counts on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=(
-                f"{len(buckets)} contributors · top {factor} = "
-                f"{cumul / total:.0%} of {total} commits"
-                + _author_truncation_note(stats)
-            ),
+        _os_trace(
+            f"Per-author commit counts on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{len(buckets)} contributors · top {factor} = "
+            f"{cumul / total:.0%} of {total} commits" + _author_truncation_note(stats),
         )
     )
 
@@ -1013,53 +911,37 @@ def _metric_demographics(
     stats = _collect_authors(body)
     if stats is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Per-author first/last commit + count on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or git index empty",
+            _os_no_response(
+                f"Per-author first/last commit + count on {origin}",
+                body_text,
+                "git index empty",
             )
         )
-        return MetricResult(
-            recipes=dem_recipes,
-            slug="project_demographics",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "project_demographics",
+            "no data",
+            traces,
             notes="No git activity indexed for this repo.",
-            unification=(
-                "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side."
-            ),
+            unification="**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
         )
 
     buckets = stats["authors"]
     total_contribs = len(buckets)
     if total_contribs == 0:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Per-author first/last commit + count on {origin}",
-                query=body_text,
-                result_summary="0 contributors",
+            _os_trace(
+                f"Per-author first/last commit + count on {origin}",
+                body_text,
+                "0 contributors",
             )
         )
-        return MetricResult(
-            recipes=dem_recipes,
-            slug="project_demographics",
-            value="0",
-            label="no contributors",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "project_demographics",
+            "no contributors",
+            traces,
             notes="No commits indexed for this repo.",
-            unification=(
-                "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side."
-            ),
+            unification="**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+            value="0",
         )
 
     total_commits = stats["total_commits"]
@@ -1085,16 +967,11 @@ def _metric_demographics(
     )
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Per-author first/last commit + count on {origin}",
-            query=body_text,
-            result_summary=(
-                f"{total_contribs} contributors · core {core} · "
-                f"recent {recent} · dormant {dormant}" + _author_truncation_note(stats)
-            ),
+        _os_trace(
+            f"Per-author first/last commit + count on {origin}",
+            body_text,
+            f"{total_contribs} contributors · core {core} · "
+            f"recent {recent} · dormant {dormant}" + _author_truncation_note(stats),
         )
     )
 
@@ -1240,27 +1117,18 @@ def _metric_bot_activity(
     raw = os_mod._post("/git_*_enriched/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Commits matching known bot patterns on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or git index empty",
+            _os_no_response(
+                f"Commits matching known bot patterns on {origin}",
+                body_text,
+                "git index empty",
             )
         )
-        return MetricResult(
-            recipes=bot_recipes,
-            slug="bot_activity",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "bot_activity",
+            "no data",
+            traces,
             notes="No git activity indexed for this repo.",
-            unification=(
-                "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …)."
-            ),
+            unification="bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
         )
 
     total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
@@ -1274,28 +1142,20 @@ def _metric_bot_activity(
     )
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Bot vs human commits on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=f"{bot_doc_count} bot commits of {total} total",
+        _os_trace(
+            f"Bot vs human commits on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{bot_doc_count} bot commits of {total} total",
         )
     )
 
     if not total:
-        return MetricResult(
-            recipes=bot_recipes,
-            slug="bot_activity",
-            value="—",
-            label="no commits in window",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "bot_activity",
+            "no commits in window",
+            traces,
             notes="Widen the window to compute bot share.",
-            unification=(
-                "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …)."
-            ),
+            unification="bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
         )
 
     ratio = bot_doc_count / total
@@ -1403,27 +1263,16 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
     raw = os_mod._post("/git_*_enriched/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Lines added + removed on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or git index empty",
+            _os_no_response(
+                f"Lines added + removed on {origin}", body_text, "git index empty"
             )
         )
-        return MetricResult(
-            recipes=cl_recipes,
-            slug="code_lines",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "code_lines",
+            "no data",
+            traces,
             notes="No git activity indexed for this repo.",
-            unification=(
-                "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline."
-            ),
+            unification="`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
         )
     commits = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
     aggs = raw.get("aggregations") or {}
@@ -1448,27 +1297,19 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
             }
         )
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Lines changed on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=f"+{added} −{removed} across {commits} commits / {files} files",
+        _os_trace(
+            f"Lines changed on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"+{added} −{removed} across {commits} commits / {files} files",
         )
     )
     if not commits:
-        return MetricResult(
-            recipes=cl_recipes,
-            slug="code_lines",
-            value="—",
-            label="no commits in window",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "code_lines",
+            "no commits in window",
+            traces,
             notes="Widen the window to compute line churn.",
-            unification=(
-                "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline."
-            ),
+            unification="`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
         )
 
     cl_recipes = _build_recipes(
@@ -1541,22 +1382,14 @@ def _metric_inactive_contributors(
     stats = _collect_authors(body)
     if stats is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Last-commit per author on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or git index empty",
+            _os_no_response(
+                f"Last-commit per author on {origin}", body_text, "git index empty"
             )
         )
-        return MetricResult(
-            slug="inactive_contributors",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "inactive_contributors",
+            "no data",
+            traces,
             notes="No git activity indexed for this repo.",
             unification="OpenSearch paginated composite agg + max-date sub-agg.",
         )
@@ -1568,16 +1401,11 @@ def _metric_inactive_contributors(
     ratio = (n_inactive / n_total) if n_total else 0.0
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Authors whose last commit predates {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=(
-                f"{n_inactive} inactive of {n_total} all-time contributors"
-                + _author_truncation_note(stats)
-            ),
+        _os_trace(
+            f"Authors whose last commit predates {cutoff_iso[:10]}",
+            body_text,
+            f"{n_inactive} inactive of {n_total} all-time contributors"
+            + _author_truncation_note(stats),
         )
     )
 
@@ -1690,27 +1518,17 @@ def _metric_occasional_contributors(
     stats = _collect_authors(body)
     if stats is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Per-author commit counts on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or git index empty",
+            _os_no_response(
+                f"Per-author commit counts on {origin}", body_text, "git index empty"
             )
         )
-        return MetricResult(
-            slug="occasional_contributors",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "occasional_contributors",
+            "no data",
+            traces,
             notes="No git activity indexed for this repo.",
-            unification=(
-                f"Composite agg on ``author_uuid`` (paginated) filtered to last {window_days} d, "
-                f"client-side filter to ``doc_count ≤ {threshold}``."
-            ),
+            unification=f"Composite agg on ``author_uuid`` (paginated) filtered to last {window_days} d, "
+            f"client-side filter to ``doc_count ≤ {threshold}``.",
         )
 
     buckets = stats["authors"]
@@ -1720,16 +1538,11 @@ def _metric_occasional_contributors(
     ratio = (n_occasional / n_total) if n_total else 0.0
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Authors with ≤ {threshold} commits in last {window_days} d",
-            query=body_text,
-            result_summary=(
-                f"{n_occasional} occasional of {n_total} active contributors"
-                + _author_truncation_note(stats)
-            ),
+        _os_trace(
+            f"Authors with ≤ {threshold} commits in last {window_days} d",
+            body_text,
+            f"{n_occasional} occasional of {n_total} active contributors"
+            + _author_truncation_note(stats),
         )
     )
 
@@ -1838,27 +1651,17 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
     series: list[dict[str, Any]] = []
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Distinct committers on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or git index empty",
+            _os_no_response(
+                f"Distinct committers on {origin}", body_text, "git index empty"
             )
         )
-        return MetricResult(
-            slug="committers",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "committers",
+            "no data",
+            traces,
             notes="No git commits indexed for this repo in the window.",
-            unification=(
-                "Distinct committer identities (``Commit_uuid``) on windowed commits via an "
-                "**OpenSearch** cardinality agg."
-            ),
+            unification="Distinct committer identities (``Commit_uuid``) on windowed commits via an "
+            "**OpenSearch** cardinality agg.",
         )
 
     aggs = raw.get("aggregations") or {}
@@ -1875,13 +1678,10 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
             }
         )
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Distinct committers on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=f"{n} committers · {len(series)} months",
+        _os_trace(
+            f"Distinct committers on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{n} committers · {len(series)} months",
         )
     )
     return MetricResult(

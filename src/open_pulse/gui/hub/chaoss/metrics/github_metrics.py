@@ -15,7 +15,11 @@ from .backends import (
     _ttfa_read,
     window_label,
 )
-from .model import MetricResult, QueryTrace
+from .model import MetricResult, QueryTrace, _no_data
+from .traces import (
+    _os_no_response,
+    _os_trace,
+)
 from .recipes import _build_recipes
 
 
@@ -73,43 +77,30 @@ def _metric_closure_ratio(
             ((raw.get("aggregations") or {}).get("merged") or {}).get("doc_count") or 0
         )
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"PR state breakdown on {origin} since {cutoff_iso[:10]}",
-                query=body_text,
-                result_summary=f"{total} PRs · {closed} closed · {merged} merged · {open_} open",
+            _os_trace(
+                f"PR state breakdown on {origin} since {cutoff_iso[:10]}",
+                body_text,
+                f"{total} PRs · {closed} closed · {merged} merged · {open_} open",
             )
         )
     else:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"PR state breakdown on {origin} since {cutoff_iso[:10]}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or github index empty",
+            _os_no_response(
+                f"PR state breakdown on {origin} since {cutoff_iso[:10]}",
+                body_text,
+                "github index empty",
             )
         )
 
     if total == 0:
-        return MetricResult(
-            slug="closure_ratio",
-            value="—",
-            label="no PRs in window",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "Either no pull requests were opened in this window, "
-                "or GrimoireLab hasn't ingested this repo's github "
-                "stream yet."
-            ),
-            unification=(
-                "`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window)."
-            ),
+        return _no_data(
+            "closure_ratio",
+            "no PRs in window",
+            traces,
+            notes="Either no pull requests were opened in this window, "
+            "or GrimoireLab hasn't ingested this repo's github "
+            "stream yet.",
+            unification="`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window).",
         )
 
     ratio = closed / total
@@ -197,68 +188,45 @@ def _metric_first_response(
     raw = os_mod._post("/github_*_enriched/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"P50/P90 time to first response on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or github index empty",
+            _os_no_response(
+                f"P50/P90 time to first response on {origin}",
+                body_text,
+                "github index empty",
             )
         )
-        return MetricResult(
-            recipes=fr_recipes,
-            slug="first_response",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "GrimoireLab hasn't indexed pull-request/issue traffic "
-                "for this repo. The query above is what we'd run once "
-                "github_*_enriched starts receiving documents."
-            ),
-            unification=(
-                "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg."
-            ),
+        return _no_data(
+            "first_response",
+            "no data",
+            traces,
+            notes="GrimoireLab hasn't indexed pull-request/issue traffic "
+            "for this repo. The query above is what we'd run once "
+            "github_*_enriched starts receiving documents.",
+            unification="P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
         )
 
     aggs = raw.get("aggregations") or {}
     n, p50, p90 = _ttfa_read(aggs)
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"P50/P90 time to first response on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=(
-                f"{n} responses · P50 {p50:.1f} h · P90 {p90:.1f} h"
-                if p50 is not None and p90 is not None
-                else f"{n} responses, no percentile available"
-            ),
+        _os_trace(
+            f"P50/P90 time to first response on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{n} responses · P50 {p50:.1f} h · P90 {p90:.1f} h"
+            if p50 is not None and p90 is not None
+            else f"{n} responses, no percentile available",
         )
     )
 
     if not n or p50 is None:
-        return MetricResult(
-            recipes=fr_recipes,
-            slug="first_response",
-            value="—",
-            label="no responses in window",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "No github documents in the window carried a "
-                "time_to_first_attention_without_bot value — either "
-                "no PRs/issues opened, or none have been responded "
-                "to yet."
-            ),
-            unification=(
-                "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg."
-            ),
+        return _no_data(
+            "first_response",
+            "no responses in window",
+            traces,
+            notes="No github documents in the window carried a "
+            "time_to_first_attention_without_bot value — either "
+            "no PRs/issues opened, or none have been responded "
+            "to yet.",
+            unification="P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
         )
 
     fr_recipes = _build_recipes(
@@ -332,27 +300,18 @@ def _metric_issue_resolution(
     raw = os_mod._post("/github_*_enriched/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"P50/P90 issue close duration on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or github index empty",
+            _os_no_response(
+                f"P50/P90 issue close duration on {origin}",
+                body_text,
+                "github index empty",
             )
         )
-        return MetricResult(
-            recipes=ir_recipes,
-            slug="issue_resolution",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "issue_resolution",
+            "no data",
+            traces,
             notes="github_*_enriched has no documents for this repo yet.",
-            unification=(
-                "P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg."
-            ),
+            unification="P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
         )
 
     total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
@@ -363,32 +322,22 @@ def _metric_issue_resolution(
     p90 = float(p90_raw) if p90_raw is not None else None
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Issue close duration on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=(
-                f"{total} closed issues · P50 {p50:.1f} d · P90 {p90:.1f} d"
-                if p50 is not None and p90 is not None
-                else f"{total} closed issues, no percentile"
-            ),
+        _os_trace(
+            f"Issue close duration on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{total} closed issues · P50 {p50:.1f} d · P90 {p90:.1f} d"
+            if p50 is not None and p90 is not None
+            else f"{total} closed issues, no percentile",
         )
     )
 
     if not total or p50 is None:
-        return MetricResult(
-            recipes=ir_recipes,
-            slug="issue_resolution",
-            value="—",
-            label="no closed issues in window",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "issue_resolution",
+            "no closed issues in window",
+            traces,
             notes="No issues closed in the window for this repo.",
-            unification=(
-                "P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg."
-            ),
+            unification="P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
         )
 
     ir_recipes = _build_recipes(
@@ -477,27 +426,18 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
     raw = os_mod._post("/github-pull_enriched/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Self-merged vs merged PRs on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or github index empty",
+            _os_no_response(
+                f"Self-merged vs merged PRs on {origin}",
+                body_text,
+                "github index empty",
             )
         )
-        return MetricResult(
-            recipes=sm_recipes,
-            slug="self_merge",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "self_merge",
+            "no data",
+            traces,
             notes="github_*_enriched has no documents for this repo yet.",
-            unification=(
-                "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg."
-            ),
+            unification="`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
         )
 
     total_merged = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
@@ -506,28 +446,20 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
     )
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"Self-merged vs merged PRs on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=f"{self_merged} self / {total_merged} merged",
+        _os_trace(
+            f"Self-merged vs merged PRs on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{self_merged} self / {total_merged} merged",
         )
     )
 
     if not total_merged:
-        return MetricResult(
-            recipes=sm_recipes,
-            slug="self_merge",
-            value="—",
-            label="no merged PRs in window",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "self_merge",
+            "no merged PRs in window",
+            traces,
             notes="No PRs merged on this repo in the window.",
-            unification=(
-                "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg."
-            ),
+            unification="`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
         )
     ratio = self_merged / total_merged
     # Self-merge is a signal we read inversely: high → weak review
@@ -624,22 +556,12 @@ def _issues_count(
     raw = os_mod._post("/github_*_enriched/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"{title} on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or github index empty",
-            )
+            _os_no_response(f"{title} on {origin}", body_text, "github index empty")
         )
-        return MetricResult(
-            slug=slug,
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            slug,
+            "no data",
+            traces,
             notes="github_*_enriched has no documents for this repo yet.",
         )
     total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
@@ -656,24 +578,14 @@ def _issues_count(
             }
         )
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"{title} on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=f"{total} issues · {len(monthly)} months in series",
+        _os_trace(
+            f"{title} on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{total} issues · {len(monthly)} months in series",
         )
     )
     if not total:
-        return MetricResult(
-            slug=slug,
-            value="0",
-            label=label,
-            secondary=None,
-            queries=traces,
-            notes=notes,
-        )
+        return _no_data(slug, label, traces, notes=notes, value="0")
     return MetricResult(
         slug=slug,
         value=str(total),
@@ -773,54 +685,35 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
     raw = os_mod._post("/github-pull_enriched/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"Reviewed PR count on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or github index empty",
+            _os_no_response(
+                f"Reviewed PR count on {origin}", body_text, "github index empty"
             )
         )
-        return MetricResult(
-            recipes=cr_recipes,
-            slug="cr_reviews",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "cr_reviews",
+            "no data",
+            traces,
             notes="github_*_enriched has no documents for this repo yet.",
-            unification=(
-                "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query."
-            ),
+            unification="PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
         )
     total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
     reviewed = int(
         ((raw.get("aggregations") or {}).get("reviewed") or {}).get("doc_count") or 0
     )
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"PRs with at least one non-bot review on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=f"{reviewed} reviewed of {total} PRs",
+        _os_trace(
+            f"PRs with at least one non-bot review on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{reviewed} reviewed of {total} PRs",
         )
     )
     if not total:
-        return MetricResult(
-            recipes=cr_recipes,
-            slug="cr_reviews",
-            value="—",
-            label="no PRs in window",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "cr_reviews",
+            "no PRs in window",
+            traces,
             notes="No pull requests opened on this repo in the window.",
-            unification=(
-                "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query."
-            ),
+            unification="PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
         )
     ratio = reviewed / total
     # High review-rate = healthy review culture; low = concerning.
@@ -918,22 +811,12 @@ def _pr_count_metric(
     raw = os_mod._post(f"/{index}/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"{label} on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or github index empty",
-            )
+            _os_no_response(f"{label} on {origin}", body_text, "github index empty")
         )
-        return MetricResult(
-            slug=slug,
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            slug,
+            "no data",
+            traces,
             notes=f"{index} has no documents for this repo yet.",
             unification=unification,
         )
@@ -951,13 +834,10 @@ def _pr_count_metric(
             }
         )
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"{label} on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=f"{total} {series_unit}",
+        _os_trace(
+            f"{label} on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{total} {series_unit}",
         )
     )
     recipes = _build_recipes(
@@ -1092,22 +972,14 @@ def _pr_percentile_metric(
     raw = os_mod._post(f"/{index}/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"{label} percentiles on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or github index empty",
+            _os_no_response(
+                f"{label} percentiles on {origin}", body_text, "github index empty"
             )
         )
-        return MetricResult(
-            slug=slug,
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            slug,
+            "no data",
+            traces,
             notes=f"{index} has no documents for this repo yet.",
             unification=unification,
         )
@@ -1119,28 +991,17 @@ def _pr_percentile_metric(
     p90 = float(p90_raw) if p90_raw is not None else None
 
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"P50/P90 {label} on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=(
-                f"{total} PRs · P50 {p50:.1f} {unit} · P90 {p90:.1f} {unit}"
-                if p50 is not None and p90 is not None
-                else f"{total} PRs · no percentile"
-            ),
+        _os_trace(
+            f"P50/P90 {label} on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{total} PRs · P50 {p50:.1f} {unit} · P90 {p90:.1f} {unit}"
+            if p50 is not None and p90 is not None
+            else f"{total} PRs · no percentile",
         )
     )
     if not total or p50 is None:
-        return MetricResult(
-            slug=slug,
-            value="—",
-            label="no PRs in window",
-            secondary=None,
-            queries=traces,
-            notes=notes,
-            unification=unification,
+        return _no_data(
+            slug, "no PRs in window", traces, notes=notes, unification=unification
         )
 
     recipes = _build_recipes(
@@ -1268,67 +1129,46 @@ def _metric_issue_response_time(
     raw = os_mod._post("/github_*_enriched/_search", body)
     if raw is None:
         traces.append(
-            QueryTrace(
-                store="OpenSearch",
-                engine="opensearch",
-                mode="dsl",
-                title=f"P50/P90 issue response time on {origin}",
-                query=body_text,
-                result_summary="no response",
-                error="OpenSearch unreachable or github index empty",
+            _os_no_response(
+                f"P50/P90 issue response time on {origin}",
+                body_text,
+                "github index empty",
             )
         )
-        return MetricResult(
-            slug="issue_response_time",
-            value="—",
-            label="no data",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "GrimoireLab hasn't indexed issue traffic for this repo. "
-                "The query above is what we'd run once github_*_enriched "
-                "starts receiving documents."
-            ),
-            unification=(
-                "P50 of GrimoireLab's `time_to_first_attention_without_bot` "
-                "on issues (`pull_request:false`) via an **OpenSearch** "
-                "percentiles agg."
-            ),
+        return _no_data(
+            "issue_response_time",
+            "no data",
+            traces,
+            notes="GrimoireLab hasn't indexed issue traffic for this repo. "
+            "The query above is what we'd run once github_*_enriched "
+            "starts receiving documents.",
+            unification="P50 of GrimoireLab's `time_to_first_attention_without_bot` "
+            "on issues (`pull_request:false`) via an **OpenSearch** "
+            "percentiles agg.",
         )
 
     aggs = raw.get("aggregations") or {}
     n, p50, p90 = _ttfa_read(aggs)
     traces.append(
-        QueryTrace(
-            store="OpenSearch",
-            engine="opensearch",
-            mode="dsl",
-            title=f"P50/P90 issue response time on {origin} since {cutoff_iso[:10]}",
-            query=body_text,
-            result_summary=(
-                f"{n} answered issues · P50 {p50:.1f} h · P90 {p90:.1f} h"
-                if p50 is not None and p90 is not None
-                else f"{n} answered issues, no percentile available"
-            ),
+        _os_trace(
+            f"P50/P90 issue response time on {origin} since {cutoff_iso[:10]}",
+            body_text,
+            f"{n} answered issues · P50 {p50:.1f} h · P90 {p90:.1f} h"
+            if p50 is not None and p90 is not None
+            else f"{n} answered issues, no percentile available",
         )
     )
     if not n or p50 is None:
-        return MetricResult(
-            slug="issue_response_time",
-            value="—",
-            label="no answered issues in window",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "No issues in the window carried a "
-                "time_to_first_attention_without_bot value — either no "
-                "issues opened, or none answered yet."
-            ),
-            unification=(
-                "P50 of GrimoireLab's `time_to_first_attention_without_bot` "
-                "on issues (`pull_request:false`) via an **OpenSearch** "
-                "percentiles agg."
-            ),
+        return _no_data(
+            "issue_response_time",
+            "no answered issues in window",
+            traces,
+            notes="No issues in the window carried a "
+            "time_to_first_attention_without_bot value — either no "
+            "issues opened, or none answered yet.",
+            unification="P50 of GrimoireLab's `time_to_first_attention_without_bot` "
+            "on issues (`pull_request:false`) via an **OpenSearch** "
+            "percentiles agg.",
         )
     return MetricResult(
         slug="issue_response_time",

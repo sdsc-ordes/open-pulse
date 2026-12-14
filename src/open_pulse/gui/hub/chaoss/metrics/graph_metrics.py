@@ -12,7 +12,13 @@ from .backends import (
     _cypher_str,
     _neo4j_repo_run,
 )
-from .model import MetricResult, QueryTrace
+from .model import MetricResult, QueryTrace, _no_data
+from .traces import (
+    _cypher_error,
+    _cypher_trace,
+    _sparql_error,
+    _sparql_trace,
+)
 from .recipes import _build_recipes
 
 
@@ -44,25 +50,12 @@ def _metric_technical_fork(
         n = int(rows[0].get("observed_forks") or 0) if rows else 0
         values["neo4j"] = n
         traces.append(
-            QueryTrace(
-                store="Neo4j",
-                engine="cypher",
-                title=f"Forks observed in graph for {full}",
-                query=cypher,
-                result_summary=f"{n} forks in graph",
+            _cypher_trace(
+                f"Forks observed in graph for {full}", cypher, f"{n} forks in graph"
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            QueryTrace(
-                store="Neo4j",
-                engine="cypher",
-                title=f"Forks observed in graph for {full}",
-                query=cypher,
-                result_summary="error",
-                error=str(exc),
-            )
-        )
+        traces.append(_cypher_error(f"Forks observed in graph for {full}", cypher, exc))
 
     # ── SPARQL — what GitHub said the fork count was at crawl time ──
     sparql = (
@@ -82,51 +75,35 @@ def _metric_technical_fork(
             n = int(rows[0]["forks"]["value"])
             values["sparql"] = n
             traces.append(
-                QueryTrace(
-                    store="SPARQL",
-                    engine="sparql",
-                    title=f"GitHub-reported fork count for {full}",
-                    query=sparql,
-                    result_summary=f"{n} forks (GitHub)",
+                _sparql_trace(
+                    f"GitHub-reported fork count for {full}",
+                    sparql,
+                    f"{n} forks (GitHub)",
                 )
             )
         else:
             traces.append(
-                QueryTrace(
-                    store="SPARQL",
-                    engine="sparql",
-                    title=f"GitHub-reported fork count for {full}",
-                    query=sparql,
-                    result_summary="no triple matched",
+                _sparql_trace(
+                    f"GitHub-reported fork count for {full}",
+                    sparql,
+                    "no triple matched",
                 )
             )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"GitHub-reported fork count for {full}",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
-            )
+            _sparql_error(f"GitHub-reported fork count for {full}", sparql, exc)
         )
 
     headline = next(
         (values[k] for k in ("sparql", "neo4j") if values[k] is not None), None
     )
     if headline is None:
-        return MetricResult(
-            recipes=tf_recipes,
-            slug="technical_fork",
-            value="—",
-            label="no fork data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "technical_fork",
+            "no fork data",
+            traces,
             notes="No fork count available from either store.",
-            unification=(
-                "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal."
-            ),
+            unification="**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
         )
     bits = []
     if values["sparql"] is not None:
@@ -197,45 +174,28 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
         rows = stores.sparql_select(sparql)
         licenses = [r["license"]["value"] for r in rows]
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"License IRIs / strings declared for {full}",
-                query=sparql,
-                result_summary=(
-                    f"{len(licenses)} declared license"
-                    + ("s" if len(licenses) != 1 else "")
-                ),
+            _sparql_trace(
+                f"License IRIs / strings declared for {full}",
+                sparql,
+                f"{len(licenses)} declared license"
+                + ("s" if len(licenses) != 1 else ""),
             )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"License IRIs / strings declared for {full}",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
-            )
+            _sparql_error(f"License IRIs / strings declared for {full}", sparql, exc)
         )
 
     if not licenses:
-        return MetricResult(
-            recipes=lic_recipes,
-            slug="licenses_declared",
+        return _no_data(
+            "licenses_declared",
+            "no license declared",
+            traces,
+            notes="An undeclared license isn't the same as 'no license' — "
+            "it just means the metadata extractor didn't find one. "
+            "Triggering enrichment may surface it.",
+            unification="Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise.",
             value="✗",
-            label="no license declared",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "An undeclared license isn't the same as 'no license' — "
-                "it just means the metadata extractor didn't find one. "
-                "Triggering enrichment may surface it."
-            ),
-            unification=(
-                "Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise."
-            ),
         )
 
     display = ", ".join(_short_license(lic) for lic in licenses[:3])
@@ -314,35 +274,20 @@ def _metric_project_popularity(
             stars = int(rows[0]["stars"]["value"]) if rows[0].get("stars") else None
             forks = int(rows[0]["forks"]["value"]) if rows[0].get("forks") else None
             traces.append(
-                QueryTrace(
-                    store="SPARQL",
-                    engine="sparql",
-                    title=f"Stars + fork count for {full}",
-                    query=sparql,
-                    result_summary=f"{stars or 0} stars · {forks or 0} forks",
+                _sparql_trace(
+                    f"Stars + fork count for {full}",
+                    sparql,
+                    f"{stars or 0} stars · {forks or 0} forks",
                 )
             )
         else:
             traces.append(
-                QueryTrace(
-                    store="SPARQL",
-                    engine="sparql",
-                    title=f"Stars + fork count for {full}",
-                    query=sparql,
-                    result_summary="repo not in graph",
+                _sparql_trace(
+                    f"Stars + fork count for {full}", sparql, "repo not in graph"
                 )
             )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Stars + fork count for {full}",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
-            )
-        )
+        traces.append(_sparql_error(f"Stars + fork count for {full}", sparql, exc))
 
     # ── Neo4j — DEPENDS_ON dependents ────────────────────────────────
     cypher = (
@@ -372,25 +317,14 @@ def _metric_project_popularity(
         count_rows = _neo4j_repo_run(count_cypher, full)
         dependents = int(count_rows[0].get("n") or 0) if count_rows else 0
         traces.append(
-            QueryTrace(
-                store="Neo4j",
-                engine="cypher",
-                title=f"Top-20 dependents of {full}",
-                query=cypher,
-                result_summary=f"{dependents} total dependents in graph",
+            _cypher_trace(
+                f"Top-20 dependents of {full}",
+                cypher,
+                f"{dependents} total dependents in graph",
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            QueryTrace(
-                store="Neo4j",
-                engine="cypher",
-                title=f"Top-20 dependents of {full}",
-                query=cypher,
-                result_summary="error",
-                error=str(exc),
-            )
-        )
+        traces.append(_cypher_error(f"Top-20 dependents of {full}", cypher, exc))
 
     # Headline: stars when known (universally recognised), else the
     # dependent count, else forks.
@@ -515,43 +449,26 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
         rows = stores.sparql_select(sparql)
         languages = [r["lang"]["value"] for r in rows]
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Programming languages declared for {full}",
-                query=sparql,
-                result_summary=f"{len(languages)} language"
-                + ("s" if len(languages) != 1 else ""),
+            _sparql_trace(
+                f"Programming languages declared for {full}",
+                sparql,
+                f"{len(languages)} language" + ("s" if len(languages) != 1 else ""),
             )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Programming languages declared for {full}",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
-            )
+            _sparql_error(f"Programming languages declared for {full}", sparql, exc)
         )
 
     if not languages:
-        return MetricResult(
-            recipes=pl_recipes,
-            slug="programming_languages",
-            value="—",
-            label="no language declared",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "The metadata extractor didn't surface any language "
-                "for this repo. Re-running enrichment will refresh "
-                "the triples."
-            ),
-            unification=(
-                "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade)."
-            ),
+        return _no_data(
+            "programming_languages",
+            "no language declared",
+            traces,
+            notes="The metadata extractor didn't surface any language "
+            "for this repo. Re-running enrichment will refresh "
+            "the triples.",
+            unification="Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
         )
 
     pl_recipes = _build_recipes(
@@ -643,46 +560,33 @@ def _metric_org_diversity(
         org_names = [r["orgName"]["value"] for r in rows]
         org_count = len(org_names)
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Distinct ownership orgs reachable from {full} contributors",
-                query=sparql,
-                result_summary=f"{org_count} distinct organisation"
-                + ("s" if org_count != 1 else ""),
+            _sparql_trace(
+                f"Distinct ownership orgs reachable from {full} contributors",
+                sparql,
+                f"{org_count} distinct organisation" + ("s" if org_count != 1 else ""),
             )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Distinct ownership orgs reachable from {full} contributors",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
+            _sparql_error(
+                f"Distinct ownership orgs reachable from {full} contributors",
+                sparql,
+                exc,
             )
         )
 
     if org_count == 0:
-        return MetricResult(
-            recipes=od_recipes,
-            slug="org_diversity",
-            value="—",
-            label="no organisations reachable",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "No contributor of this repo owns or contributes to "
-                "any other repo whose owner is an ``org:Organization``. "
-                "For a personal-account repo with no cross-org "
-                "contribution, this is the expected zero."
-            ),
-            unification=(
-                "Distinct organisations reachable from the repo's "
-                "contributors via the **Path-1** ownership chain: "
-                "`Contributor → other repos they touch → pulse:ownedBy → Org`."
-            ),
+        return _no_data(
+            "org_diversity",
+            "no organisations reachable",
+            traces,
+            notes="No contributor of this repo owns or contributes to "
+            "any other repo whose owner is an ``org:Organization``. "
+            "For a personal-account repo with no cross-org "
+            "contribution, this is the expected zero.",
+            unification="Distinct organisations reachable from the repo's "
+            "contributors via the **Path-1** ownership chain: "
+            "`Contributor → other repos they touch → pulse:ownedBy → Org`.",
         )
 
     od_recipes = _build_recipes(
@@ -784,47 +688,34 @@ def _metric_academic_impact(
     try:
         rows = stores.sparql_select(sparql) or []
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Scholarly articles authored by contributors of {full}",
-                query=sparql,
-                result_summary=f"{len(rows)} article" + ("s" if len(rows) != 1 else ""),
+            _sparql_trace(
+                f"Scholarly articles authored by contributors of {full}",
+                sparql,
+                f"{len(rows)} article" + ("s" if len(rows) != 1 else ""),
             )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"Scholarly articles authored by contributors of {full}",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
+            _sparql_error(
+                f"Scholarly articles authored by contributors of {full}", sparql, exc
             )
         )
 
     if not rows:
-        return MetricResult(
-            recipes=ai_recipes,
-            slug="academic_impact",
+        return _no_data(
+            "academic_impact",
+            "no linked academic articles",
+            traces,
+            notes="The current ontology has no direct article ↔ repo "
+            "predicate, so this metric uses a shared-author chain: "
+            "papers whose author also has a pulse:hasContribution "
+            "to this repo. A zero can mean the contributors haven't "
+            "linked publications in Infoscience, the publications "
+            "are crawled but with un-matched author IDs, or simply "
+            "that there are none. It does NOT mean no paper cites "
+            "the software.",
+            unification="Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
             value="0",
-            label="no linked academic articles",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "The current ontology has no direct article ↔ repo "
-                "predicate, so this metric uses a shared-author chain: "
-                "papers whose author also has a pulse:hasContribution "
-                "to this repo. A zero can mean the contributors haven't "
-                "linked publications in Infoscience, the publications "
-                "are crawled but with un-matched author IDs, or simply "
-                "that there are none. It does NOT mean no paper cites "
-                "the software."
-            ),
-            unification=(
-                "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet)."
-            ),
         )
 
     examples: list[dict[str, str]] = []
@@ -928,43 +819,30 @@ def _metric_upstream_dependencies(
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("direct_dependencies") or 0) if rows else 0
         traces.append(
-            QueryTrace(
-                store="Neo4j",
-                engine="cypher",
-                title=f"Direct upstream dependencies of {full}",
-                query=cypher,
-                result_summary=f"{n} direct dependencies",
+            _cypher_trace(
+                f"Direct upstream dependencies of {full}",
+                cypher,
+                f"{n} direct dependencies",
             )
         )
         if n:
             rows2 = _neo4j_repo_run(top_cypher, full)
             tops = [_from_gh_url(r.get("dep")) for r in rows2 if r.get("dep")]
             traces.append(
-                QueryTrace(
-                    store="Neo4j",
-                    engine="cypher",
-                    title=f"Sample upstream dependencies of {full}",
-                    query=top_cypher,
-                    result_summary=f"{len(tops)} shown",
+                _cypher_trace(
+                    f"Sample upstream dependencies of {full}",
+                    top_cypher,
+                    f"{len(tops)} shown",
                 )
             )
     except Exception as exc:  # noqa: BLE001
         traces.append(
-            QueryTrace(
-                store="Neo4j",
-                engine="cypher",
-                title=f"Direct upstream dependencies of {full}",
-                query=cypher,
-                result_summary="error",
-                error=str(exc),
-            )
+            _cypher_error(f"Direct upstream dependencies of {full}", cypher, exc)
         )
-        return MetricResult(
-            slug="upstream_dependencies",
-            value="—",
-            label="no dependency data",
-            secondary=None,
-            queries=traces,
+        return _no_data(
+            "upstream_dependencies",
+            "no dependency data",
+            traces,
             notes="No resolved upstream dependencies in the graph for this repo.",
         )
 
@@ -1026,55 +904,34 @@ def _metric_release_frequency(
             first = (r.get("first") or {}).get("value") or None
             latest = (r.get("latest") or {}).get("value") or None
         traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"GME release scalars for {full}",
-                query=sparql,
-                result_summary=(
-                    f"{count} releases"
-                    if count is not None
-                    else "no release triple yet (repo not re-extracted with develop GME)"
-                ),
+            _sparql_trace(
+                f"GME release scalars for {full}",
+                sparql,
+                f"{count} releases"
+                if count is not None
+                else "no release triple yet (repo not re-extracted with develop GME)",
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            QueryTrace(
-                store="SPARQL",
-                engine="sparql",
-                title=f"GME release scalars for {full}",
-                query=sparql,
-                result_summary="error",
-                error=str(exc),
-            )
-        )
-        return MetricResult(
-            slug="release_frequency",
-            value="—",
-            label="query error",
-            secondary=None,
-            queries=traces,
+        traces.append(_sparql_error(f"GME release scalars for {full}", sparql, exc))
+        return _no_data(
+            "release_frequency",
+            "query error",
+            traces,
             notes="SPARQL error reading release scalars.",
         )
 
     if count is None:
-        return MetricResult(
-            slug="release_frequency",
-            value="—",
-            label="no release data",
-            secondary=None,
-            queries=traces,
-            notes=(
-                "No ``gme-internal:release_count`` triple for this repo yet. "
-                "It populates once the repo is extracted with the develop "
-                "GME (which derives flat release scalars from the GitHub "
-                "releases list)."
-            ),
-            unification=(
-                "``gme-internal:release_count`` / ``first_release_date`` / "
-                "``latest_release_date`` → releases per year over the span."
-            ),
+        return _no_data(
+            "release_frequency",
+            "no release data",
+            traces,
+            notes="No ``gme-internal:release_count`` triple for this repo yet. "
+            "It populates once the repo is extracted with the develop "
+            "GME (which derives flat release scalars from the GitHub "
+            "releases list).",
+            unification="``gme-internal:release_count`` / ``first_release_date`` / "
+            "``latest_release_date`` → releases per year over the span.",
         )
 
     date_range = None

@@ -66,6 +66,7 @@ from . import (
     index_metrics,
     model,
     recipes,
+    traces,
 )
 from .backends import (
     _AUTHOR_BUCKET_CAP,
@@ -843,42 +844,45 @@ _metric_sources_cache: dict[str, list[str]] | None = None
 
 def metric_sources() -> dict[str, list[str]]:
     """``{slug: [sources]}`` — derived by introspecting each metric's
-    ``compute`` (and the helpers it calls) for the ``engine=`` literals it
-    emits, plus a tag for metrics that read the GitHub DuckDB index. Computed
+    ``compute`` (and the helpers it calls, transitively) for the ``engine=``
+    literals it emits, plus a tag for metrics that read the GitHub DuckDB index. Computed
     once and cached; powers the documentation availability table."""
     global _metric_sources_cache
     if _metric_sources_cache is not None:
         return _metric_sources_cache
 
-    def _helper_src(name: str, fn_globals: dict[str, Any]) -> str:
-        # A helper is a function of this package the metric calls by name
-        # (looked up where the metric itself is defined).
-        helper = fn_globals.get(name)
-        if not inspect.isfunction(helper):
-            return ""
-        if not (helper.__module__ or "").startswith(__name__ + "."):
-            return ""
-        try:
-            return inspect.getsource(helper)
-        except Exception:  # noqa: BLE001
-            return ""
+    def _reachable(fn: Any) -> dict[str, str]:
+        # ``{function name: source}`` for ``fn`` and every helper of this
+        # package it calls by name, transitively (each looked up in the
+        # globals of the function that calls it).
+        seen: dict[Any, str] = {}
+        todo = [fn]
+        while todo:
+            f = todo.pop()
+            if f in seen:
+                continue
+            try:
+                seen[f] = inspect.getsource(f)
+            except Exception:  # noqa: BLE001
+                seen[f] = ""
+            for name in re.findall(r"(\b_[a-z_][a-z0-9_]*)\(", seen[f]):
+                helper = getattr(f, "__globals__", {}).get(name)
+                if inspect.isfunction(helper) and (helper.__module__ or "").startswith(
+                    __name__ + "."
+                ):
+                    todo.append(helper)
+        return {f.__name__: src for f, src in seen.items()}
 
     out: dict[str, list[str]] = {}
     for spec in REGISTRY:
-        compute = inspect.unwrap(spec.compute)
-        try:
-            src = inspect.getsource(compute)
-        except Exception:  # noqa: BLE001
-            src = ""
-        helpers = set(re.findall(r"(\b_[a-z_][a-z0-9_]*)\(", src))
-        fn_globals = getattr(compute, "__globals__", {})
-        full = src + "\n" + "\n".join(_helper_src(h, fn_globals) for h in helpers)
+        sources = _reachable(inspect.unwrap(spec.compute))
+        full = "\n".join(sources.values())
         found = {
             _ENGINE_SOURCE[e]
             for e in re.findall(r'engine=["\'](\w+)["\']', full)
             if e in _ENGINE_SOURCE
         }
-        if "_gh_repos_index_row" in helpers or "github_repos" in full:
+        if "_gh_repos_index_row" in sources or "github_repos" in full:
             found.add("GitHub index")
         out[spec.slug] = [c for c in METRIC_SOURCE_COLUMNS if c in found]
 
@@ -902,6 +906,7 @@ _PARTS = (
     github_metrics,
     graph_metrics,
     index_metrics,
+    traces,
 )
 
 

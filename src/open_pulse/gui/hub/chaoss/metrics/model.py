@@ -119,6 +119,29 @@ def mark_unavailable(result: MetricResult, failures: stores.FailureLog) -> Metri
     )
 
 
+def _no_data(
+    slug: str,
+    label: str,
+    queries: list[QueryTrace],
+    *,
+    notes: str,
+    unification: str = "",
+    value: str = "—",
+) -> MetricResult:
+    """The result for "nothing to measure": a bare headline (``—`` unless the
+    metric has a meaningful zero), the traces of what was asked, and no
+    secondary line, series, visual or recipes."""
+    return MetricResult(
+        slug=slug,
+        value=value,
+        label=label,
+        secondary=None,
+        queries=queries,
+        notes=notes,
+        unification=unification,
+    )
+
+
 @dataclass
 class MetricSpec:
     """Static description of a CHAOSS metric this hub implements."""
