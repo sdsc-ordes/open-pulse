@@ -12,14 +12,25 @@ from .backends import (
     _cypher_str,
     _neo4j_repo_run,
 )
-from .model import MetricResult, QueryTrace, _no_data
+from .model import (
+    MetricResult,
+    QueryTrace,
+    _no_data,
+)
+from .recipes import (
+    _HEADLINE_IS_LEN_V1,
+    _HEADLINE_IS_V1,
+    _build_recipes,
+    _cypher_scalar,
+    _first_column,
+    _row_count,
+)
 from .traces import (
     _cypher_error,
     _cypher_trace,
     _sparql_error,
     _sparql_trace,
 )
-from .recipes import _build_recipes
 
 
 # ── Metric 3 · Technical Fork ─────────────────────────────────────────────
@@ -33,7 +44,6 @@ def _metric_technical_fork(
     count materialised as ``pulse:githubRepoForks`` in the RDF graph.
     """
     traces: list[QueryTrace] = []
-    tf_recipes = None
     values: dict[str, int | None] = {"neo4j": None, "sparql": None}
 
     # ── Neo4j — inbound FORK_OF edges actually observed ──────────────
@@ -115,11 +125,7 @@ def _metric_technical_fork(
         label="technical_fork",
         traces=traces,
         extracts=[
-            {
-                "python": "r1['rows'][0][0] if r1.get('rows') else 0",
-                "bash": ".rows[0][0] // 0",
-                "js": "(r1.rows && r1.rows[0]) ? r1.rows[0][0] : 0",
-            },
+            _cypher_scalar(),
             {
                 "python": "int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'] else 0",
                 "bash": ".rows[0][0] | tonumber? // 0",
@@ -155,7 +161,6 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
     which one(s)?
     """
     traces: list[QueryTrace] = []
-    lic_recipes = None
 
     sparql = (
         "# Pulls every schema:license object attached to the repo. The\n"
@@ -206,11 +211,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
         label="licenses_declared",
         traces=traces,
         extracts=[
-            {
-                "python": "[row[0] for row in r1.get('rows', [])]",
-                "bash": "[.rows[][0]]",
-                "js": "(r1.rows || []).map(row => row[0])",
-            },
+            _first_column(),
         ],
         combine={
             "python": "headline = '✓' if v1 else '✗'",
@@ -430,7 +431,6 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
     detected language, so this is a simple set query.
     """
     traces: list[QueryTrace] = []
-    pl_recipes = None
     languages: list[str] = []
 
     sparql = (
@@ -475,17 +475,9 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
         label="programming_languages",
         traces=traces,
         extracts=[
-            {
-                "python": "[row[0] for row in r1.get('rows', [])]",
-                "bash": "[.rows[][0]]",
-                "js": "(r1.rows || []).map(row => row[0])",
-            },
+            _first_column(),
         ],
-        combine={
-            "python": "headline = len(v1)",
-            "bash": 'headline=$(echo "$v1" | jq length)',
-            "js": "const headline = v1.length;",
-        },
+        combine=_HEADLINE_IS_LEN_V1,
     )
     return MetricResult(
         recipes=pl_recipes,
@@ -529,7 +521,6 @@ def _metric_org_diversity(
     from clean ownership edges.
     """
     traces: list[QueryTrace] = []
-    od_recipes = None
     org_names: list[str] = []
     org_count = 0
 
@@ -593,17 +584,9 @@ def _metric_org_diversity(
         label="org_diversity",
         traces=traces,
         extracts=[
-            {
-                "python": "[row[0] for row in r1.get('rows', [])]",
-                "bash": "[.rows[][0]]",
-                "js": "(r1.rows || []).map(row => row[0])",
-            },
+            _first_column(),
         ],
-        combine={
-            "python": "headline = len(v1)",
-            "bash": 'headline=$(echo "$v1" | jq length)',
-            "js": "const headline = v1.length;",
-        },
+        combine=_HEADLINE_IS_LEN_V1,
     )
     return MetricResult(
         recipes=od_recipes,
@@ -664,7 +647,6 @@ def _metric_academic_impact(
     query into the ``/databases`` console.
     """
     traces: list[QueryTrace] = []
-    ai_recipes = None
 
     sparql = (
         "# Shared-author chain: scholarly articles whose author has\n"
@@ -754,17 +736,9 @@ def _metric_academic_impact(
         label="academic_impact",
         traces=traces,
         extracts=[
-            {
-                "python": "len(r1.get('rows', []))",
-                "bash": "[.rows[]] | length",
-                "js": "(r1.rows || []).length",
-            },
+            _row_count(),
         ],
-        combine={
-            "python": "headline = v1",
-            "bash": "headline=$v1",
-            "js": "const headline = v1;",
-        },
+        combine=_HEADLINE_IS_V1,
     )
     return MetricResult(
         recipes=ai_recipes,

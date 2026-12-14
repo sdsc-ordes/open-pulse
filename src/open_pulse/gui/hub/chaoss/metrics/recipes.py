@@ -297,3 +297,97 @@ def _author_recipe_prelude(trace_no: int, body: dict[str, Any]) -> dict[str, str
         "const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n"
     )
     return {"python": python, "bash": bash, "js": js}
+
+
+# ── Recurring recipe fragments ───────────────────────────────────────────
+# ``_build_recipes`` takes, per trace, the expression that pulls a value out
+# of the response (``extracts``) and the final unification (``combine``),
+# each spelled in python / bash (jq) / js. The same handful of shapes recur
+# across metrics; they are written once here. ``n`` is the 1-based trace
+# number (``r1``, ``r2``, …).
+
+
+def _whole_response(n: int = 1) -> dict[str, str]:
+    """Hand the whole response to ``combine``, which destructures it."""
+    return {"python": f"r{n}", "bash": ".", "js": f"r{n}"}
+
+
+def _first_column(n: int = 1) -> dict[str, str]:
+    """First column of every row of a SPARQL / Cypher result, as a list."""
+    return {
+        "python": f"[row[0] for row in r{n}.get('rows', [])]",
+        "bash": "[.rows[][0]]",
+        "js": f"(r{n}.rows || []).map(row => row[0])",
+    }
+
+
+def _row_count(n: int = 1) -> dict[str, str]:
+    """Number of rows of a SPARQL / Cypher result."""
+    return {
+        "python": f"len(r{n}.get('rows', []))",
+        "bash": "[.rows[]] | length",
+        "js": f"(r{n}.rows || []).length",
+    }
+
+
+def _cypher_scalar(n: int = 1) -> dict[str, str]:
+    """The single number a Cypher ``RETURN count(…)`` yields (0 if no row)."""
+    return {
+        "python": f"r{n}['rows'][0][0] if r{n}.get('rows') else 0",
+        "bash": ".rows[0][0] // 0",
+        "js": f"(r{n}.rows && r{n}.rows[0]) ? r{n}.rows[0][0] : 0",
+    }
+
+
+def _sparql_int(n: int = 1) -> dict[str, str]:
+    """The single integer literal a SPARQL ``SELECT`` yields (0 if no row)."""
+    return {
+        "python": f"int(r{n}['rows'][0][0]) if r{n}.get('rows') else 0",
+        "bash": ".rows[0][0] | tonumber? // 0",
+        "js": f"(r{n}.rows && r{n}.rows[0]) ? Number(r{n}.rows[0][0]) : 0",
+    }
+
+
+def _os_field(n: int, *path: str) -> dict[str, str]:
+    """One number out of an OpenSearch response, by its path under ``raw``
+    (``"aggregations", "reviewed", "doc_count"``); 0 when absent."""
+    *parents, leaf = path
+    return {
+        "python": f"r{n}.get('raw', {{}})"
+        + "".join(f".get('{p}', {{}})" for p in parents)
+        + f".get('{leaf}', 0)",
+        "bash": ".raw." + ".".join(path) + " // 0",
+        "js": f"r{n}.raw?." + "?.".join(path) + " ?? 0",
+    }
+
+
+def _os_median(agg: str) -> dict[str, str]:
+    """The P50 of the ``percentiles`` aggregation ``agg`` in trace 1."""
+    return {
+        "python": f"r1.get('raw', {{}}).get('aggregations', {{}}).get('{agg}', {{}}).get('values', {{}}).get('50.0')",
+        "bash": f'.raw.aggregations.{agg}.values."50.0" // 0',
+        "js": f"r1.raw?.aggregations?.{agg}?.values?.['50.0'] ?? 0",
+    }
+
+
+def _duration_headline(unit: str) -> dict[str, str]:
+    """``combine`` for a median duration: ``"<v1> <unit>"`` to one decimal,
+    or ``—`` when there is no value."""
+    return {
+        "python": f"headline = f'{{v1:.1f}} {unit}' if v1 else '—'",
+        "bash": f'if [ "$v1" != "null" ] && [ "$v1" != "0" ]; then headline=$(awk -v v="$v1" \'BEGIN {{ printf("%.1f {unit}", v) }}\'); else headline="—"; fi',
+        "js": f"const headline = v1 ? `${{v1.toFixed(1)}} {unit}` : '—';",
+    }
+
+
+# ``combine`` when the headline is the one extracted value / its length.
+_HEADLINE_IS_V1 = {
+    "python": "headline = v1",
+    "bash": "headline=$v1",
+    "js": "const headline = v1;",
+}
+_HEADLINE_IS_LEN_V1 = {
+    "python": "headline = len(v1)",
+    "bash": 'headline=$(echo "$v1" | jq length)',
+    "js": "const headline = v1.length;",
+}

@@ -11,7 +11,11 @@ from .backends import (
     _parse_test_coverage,
     _read_readme_card,
 )
-from .model import MetricResult, QueryTrace, _no_data
+from .model import (
+    MetricResult,
+    QueryTrace,
+    _no_data,
+)
 from .traces import (
     _sparql_error,
     _sparql_trace,

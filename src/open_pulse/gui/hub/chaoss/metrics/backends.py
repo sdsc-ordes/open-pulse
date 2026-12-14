@@ -9,7 +9,7 @@ import json
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
 from ...knowledge import opensearch as os_mod, stores
 from ...knowledge.stores import _to_gh_url
@@ -83,6 +83,76 @@ def _xsd_datetime(dt: datetime) -> str:
     return f'"{_iso(dt)}"^^xsd:dateTime'
 
 
+# ── OpenSearch request / response shapes ─────────────────────────────────
+
+
+def _since(field: str, cutoff_iso: str) -> dict[str, Any]:
+    """Range clause keeping documents whose ``field`` is at or after the
+    window start."""
+    return {"range": {field: {"gte": cutoff_iso}}}
+
+
+def _monthly_histogram(
+    field: str, aggs: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Calendar-month ``date_histogram`` on ``field`` (empty months kept, so
+    a sparkline shows the gaps), with optional per-month sub-aggregations."""
+    out: dict[str, Any] = {
+        "date_histogram": {
+            "field": field,
+            "calendar_interval": "month",
+            "min_doc_count": 0,
+        }
+    }
+    if aggs is not None:
+        out["aggs"] = aggs
+    return out
+
+
+def _hits_total(raw: dict[str, Any]) -> int:
+    """``hits.total.value`` of a search response (0 when absent)."""
+    return int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
+
+
+def _doc_count(aggs: dict[str, Any], name: str) -> int:
+    """``doc_count`` of the single-bucket (``filter``) aggregation ``name``."""
+    return int((aggs.get(name) or {}).get("doc_count") or 0)
+
+
+def _agg_value(aggs: dict[str, Any], name: str) -> int:
+    """Integer ``value`` of the single-value (``cardinality`` / ``sum``)
+    aggregation ``name``; also reads a sub-aggregation off a bucket."""
+    return int((aggs.get(name) or {}).get("value") or 0)
+
+
+def _bucket_docs(bucket: dict[str, Any]) -> int:
+    """``doc_count`` of one histogram / terms bucket."""
+    return int(bucket.get("doc_count") or 0)
+
+
+def _percentile(aggs: dict[str, Any], name: str, key: str) -> float | None:
+    """One value of the ``percentiles`` aggregation ``name`` (``key`` as
+    OpenSearch spells it, e.g. ``"50.0"``); ``None`` when there is none."""
+    value = ((aggs.get(name) or {}).get("values") or {}).get(key)
+    return float(value) if value is not None else None
+
+
+def _month_label(ts_ms: int) -> str:
+    """``YYYY-MM`` (UTC) for a histogram bucket key in epoch milliseconds."""
+    return datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc).date().isoformat()[:7]
+
+
+def _monthly_series(
+    aggs: dict[str, Any], value_of: Callable[[dict[str, Any]], int]
+) -> list[dict[str, Any]]:
+    """Sparkline points ``{"date": "YYYY-MM", "value": n}`` — one per bucket
+    of the ``by_month`` histogram, ``value_of(bucket)`` giving the number."""
+    return [
+        {"date": _month_label(int(b.get("key") or 0)), "value": value_of(b)}
+        for b in (aggs.get("by_month") or {}).get("buckets", [])
+    ]
+
+
 # ── OpenSearch helpers: git origin forms + exact per-author buckets ──────
 
 _GIT_SEARCH_PATH = "/git_*_enriched/_search"
@@ -141,6 +211,19 @@ def _origin_filter(full: str) -> dict[str, Any]:
     under. See :func:`_git_origin_forms`.
     """
     return {"terms": {"origin": _git_origin_forms(full)}}
+
+
+def _git_window_query(full: str, cutoff_iso: str) -> dict[str, Any]:
+    """Query selecting one repo's commits since the window start — the
+    filter every windowed git metric shares."""
+    return {
+        "bool": {
+            "must": [
+                _origin_filter(full),
+                _since("grimoire_creation_date", cutoff_iso),
+            ]
+        }
+    }
 
 
 # Per-author metrics page through a ``composite`` aggregation instead of
@@ -297,15 +380,13 @@ def _ttfa_aggs() -> dict:
 def _ttfa_read(aggs: dict) -> tuple:
     """Return ``(n, p50, p90)`` from the first field name that has documents."""
     for i in range(len(_TTFA_FIELDS)):
-        n = int(((aggs.get(f"count_{i}") or {}).get("doc_count") or 0))
+        n = _doc_count(aggs, f"count_{i}")
         if not n:
             continue
-        p50_raw = ((aggs.get(f"median_{i}") or {}).get("values") or {}).get("50.0")
-        p90_raw = ((aggs.get(f"p90_{i}") or {}).get("values") or {}).get("90.0")
         return (
             n,
-            float(p50_raw) if p50_raw is not None else None,
-            float(p90_raw) if p90_raw is not None else None,
+            _percentile(aggs, f"median_{i}", "50.0"),
+            _percentile(aggs, f"p90_{i}", "90.0"),
         )
     return 0, None, None
 

@@ -10,18 +10,39 @@ from typing import Any
 from ...knowledge import opensearch as os_mod, stores
 from ...knowledge.stores import _to_gh_url
 from .backends import (
+    _agg_value,
     _author_page_body,
     _author_truncation_note,
+    _bucket_docs,
     _collect_authors,
     _cypher_str,
+    _doc_count,
+    _git_window_query,
+    _hits_total,
     _iso,
+    _monthly_histogram,
+    _monthly_series,
     _neo4j_repo_run,
     _now_minus_days,
     _origin_filter,
     _xsd_datetime,
     window_label,
 )
-from .model import MetricResult, QueryTrace, _no_data
+from .model import (
+    MetricResult,
+    QueryTrace,
+    _no_data,
+)
+from .recipes import (
+    _HEADLINE_IS_V1,
+    _author_recipe_prelude,
+    _build_recipes,
+    _cypher_scalar,
+    _os_field,
+    _row_count,
+    _sparql_int,
+    _whole_response,
+)
 from .traces import (
     _cypher_error,
     _cypher_trace,
@@ -30,7 +51,6 @@ from .traces import (
     _sparql_error,
     _sparql_trace,
 )
-from .recipes import _author_recipe_prelude, _build_recipes
 
 
 # ── Metric 1 · Contributors ───────────────────────────────────────────────
@@ -115,24 +135,13 @@ def _metric_contributors(
     origin = f"https://github.com/{full}"
     body = {
         "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    _origin_filter(full),
-                    {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
-                ]
-            }
-        },
+        "query": _git_window_query(full, cutoff_iso),
         "aggs": {
             "by_author": {"cardinality": {"field": "author_uuid"}},
-            "by_month": {
-                "date_histogram": {
-                    "field": "grimoire_creation_date",
-                    "calendar_interval": "month",
-                    "min_doc_count": 0,
-                },
-                "aggs": {"unique_authors": {"cardinality": {"field": "author_uuid"}}},
-            },
+            "by_month": _monthly_histogram(
+                "grimoire_creation_date",
+                {"unique_authors": {"cardinality": {"field": "author_uuid"}}},
+            ),
         },
     }
     body_text = json.dumps(body, indent=2)
@@ -140,19 +149,11 @@ def _metric_contributors(
     contrib_series: list[dict[str, Any]] = []
     if raw is not None:
         aggs = raw.get("aggregations") or {}
-        n = int((aggs.get("by_author") or {}).get("value") or 0)
+        n = _agg_value(aggs, "by_author")
         values["opensearch"] = n
-        for b in (aggs.get("by_month") or {}).get("buckets", []):
-            ts_ms = int(b.get("key") or 0)
-            authors = int((b.get("unique_authors") or {}).get("value") or 0)
-            contrib_series.append(
-                {
-                    "date": datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
-                    .date()
-                    .isoformat()[:7],
-                    "value": authors,
-                }
-            )
+        contrib_series = _monthly_series(
+            aggs, lambda b: _agg_value(b, "unique_authors")
+        )
         traces.append(
             _os_trace(
                 f"Cardinality of git authors on {origin} since {cutoff_iso[:10]} (with monthly trend)",
@@ -210,23 +211,11 @@ def _metric_contributors(
         traces=traces,
         extracts=[
             # trace 1 — Neo4j ``count(DISTINCT u)``
-            {
-                "python": "r1['rows'][0][0] if r1.get('rows') else 0",
-                "bash": ".rows[0][0] // 0",
-                "js": "(r1.rows && r1.rows[0]) ? r1.rows[0][0] : 0",
-            },
+            _cypher_scalar(),
             # trace 2 — SPARQL ``COUNT(DISTINCT ?person)``
-            {
-                "python": "int(r2['rows'][0][0]) if r2.get('rows') else 0",
-                "bash": ".rows[0][0] | tonumber? // 0",
-                "js": "(r2.rows && r2.rows[0]) ? Number(r2.rows[0][0]) : 0",
-            },
+            _sparql_int(2),
             # trace 3 — OpenSearch ``cardinality(author_uuid)`` (deduplicated)
-            {
-                "python": "r3.get('raw', {}).get('aggregations', {}).get('by_author', {}).get('value', 0)",
-                "bash": ".raw.aggregations.by_author.value // 0",
-                "js": "r3.raw?.aggregations?.by_author?.value ?? 0",
-            },
+            _os_field(3, "aggregations", "by_author", "value"),
         ],
         combine={
             "python": "headline = next((v for v in (v3, v2, v1) if v), 0)",
@@ -271,7 +260,6 @@ def _metric_new_contributors(
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    nc_recipes = None
     values: dict[str, int | None] = {"sparql": None, "opensearch": None}
     examples: list[dict[str, str]] = []
 
@@ -393,16 +381,8 @@ def _metric_new_contributors(
         label="new_contributors",
         traces=traces,
         extracts=[
-            {
-                "python": "len(r1.get('rows', []))",
-                "bash": "[.rows[]] | length",
-                "js": "(r1.rows || []).length",
-            },
-            {
-                "python": "r2",
-                "bash": ".",
-                "js": "r2",
-            },
+            _row_count(),
+            _whole_response(2),
         ],
         combine={
             "python": _pre["python"]
@@ -452,47 +432,20 @@ def _metric_activity_dates(
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    ad_recipes = None
     series: list[dict[str, Any]] = []
     total = 0
 
     origin = f"https://github.com/{full}"
     body = {
         "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    _origin_filter(full),
-                    {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
-                ]
-            }
-        },
-        "aggs": {
-            "by_month": {
-                "date_histogram": {
-                    "field": "grimoire_creation_date",
-                    "calendar_interval": "month",
-                    "min_doc_count": 0,
-                }
-            }
-        },
+        "query": _git_window_query(full, cutoff_iso),
+        "aggs": {"by_month": _monthly_histogram("grimoire_creation_date")},
     }
     body_text = json.dumps(body, indent=2)
     raw = os_mod._post("/git_*_enriched/_search", body)
     if raw is not None:
-        buckets = (raw.get("aggregations") or {}).get("by_month", {}).get("buckets", [])
-        for b in buckets:
-            ts_ms = int(b.get("key") or 0)
-            count = int(b.get("doc_count") or 0)
-            total += count
-            series.append(
-                {
-                    "date": datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
-                    .date()
-                    .isoformat()[:7],
-                    "value": count,
-                }
-            )
+        series = _monthly_series(raw.get("aggregations") or {}, _bucket_docs)
+        total = sum(point["value"] for point in series)
         traces.append(
             _os_trace(
                 f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
@@ -533,11 +486,7 @@ def _metric_activity_dates(
                 "js": "(r1.raw?.aggregations?.by_month?.buckets || []).reduce((s, b) => s + b.doc_count, 0)",
             },
         ],
-        combine={
-            "python": "headline = v1",
-            "bash": "headline=$v1",
-            "js": "const headline = v1;",
-        },
+        combine=_HEADLINE_IS_V1,
     )
     return MetricResult(
         recipes=ad_recipes,
@@ -573,19 +522,11 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    burst_recipes = None
 
     origin = f"https://github.com/{full}"
     body = {
         "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    _origin_filter(full),
-                    {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
-                ]
-            }
-        },
+        "query": _git_window_query(full, cutoff_iso),
         "aggs": {
             "by_day": {
                 "date_histogram": {
@@ -680,11 +621,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
         label="burstiness",
         traces=traces,
         extracts=[
-            {
-                "python": "r1",
-                "bash": ".",
-                "js": "r1",
-            },
+            _whole_response(),
         ],
         combine={
             "python": "import statistics\nbuckets = v1.get('raw', {}).get('aggregations', {}).get('by_day', {}).get('buckets', [])\nif len(buckets) < 3:\n    headline = '—'\nelse:\n    ts = [b['key'] for b in buckets]\n    gaps = [(ts[i+1]-ts[i])/1000/86400 for i in range(len(ts)-1)]\n    mu = statistics.fmean(gaps)\n    sigma = statistics.pstdev(gaps) if len(gaps) > 1 else 0\n    B = (sigma - mu) / (sigma + mu) if (sigma + mu) else 0\n    headline = f'{B:+.2f}'",
@@ -735,22 +672,12 @@ def _metric_absence_factor(
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    abs_recipes = None
 
     origin = f"https://github.com/{full}"
     # Every author in the window (paginated composite agg) and the
     # true commit total as the denominator — a top-N terms agg would
     # leave the long tail out of "half of all commits".
-    body = _author_page_body(
-        {
-            "bool": {
-                "must": [
-                    _origin_filter(full),
-                    {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
-                ]
-            }
-        }
-    )
+    body = _author_page_body(_git_window_query(full, cutoff_iso))
     body_text = json.dumps(body, indent=2)
     stats = _collect_authors(body)
     if stats is None:
@@ -848,11 +775,7 @@ def _metric_absence_factor(
         label="absence_factor",
         traces=traces,
         extracts=[
-            {
-                "python": "r1",
-                "bash": ".",
-                "js": "r1",
-            },
+            _whole_response(),
         ],
         combine={
             "python": _pre["python"]
@@ -898,7 +821,6 @@ def _metric_demographics(
     activity earlier but none in the last 180 days).
     """
     traces: list[QueryTrace] = []
-    dem_recipes = None
 
     origin = f"https://github.com/{full}"
     # Single query that gives us per-author first + last commit dates
@@ -1009,7 +931,7 @@ def _metric_demographics(
     dem_recipes = _build_recipes(
         label="project_demographics",
         traces=traces,
-        extracts=[{"python": "r1", "bash": ".", "js": "r1"}],
+        extracts=[_whole_response()],
         combine={
             "python": _pre["python"] + "headline = len(authors)",
             "bash": _pre["bash"] + "headline=$(echo \"$authors\" | jq 'length')",
@@ -1070,7 +992,6 @@ def _metric_bot_activity(
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    bot_recipes = None
 
     origin = f"https://github.com/{full}"
     # Bot signal = GrimoireLab's typed enrichment (author_bot: true)
@@ -1084,33 +1005,22 @@ def _metric_bot_activity(
     body = {
         "size": 0,
         "track_total_hits": True,
-        "query": {
-            "bool": {
-                "must": [
-                    _origin_filter(full),
-                    {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
-                ]
-            }
-        },
+        "query": _git_window_query(full, cutoff_iso),
         "aggs": {
             "bots": {
                 "filter": {"bool": {"should": bot_should, "minimum_should_match": 1}},
                 "aggs": {"by_bot": {"terms": {"field": "author_name", "size": 10}}},
             },
-            "by_month": {
-                "date_histogram": {
-                    "field": "grimoire_creation_date",
-                    "calendar_interval": "month",
-                    "min_doc_count": 0,
-                },
-                "aggs": {
+            "by_month": _monthly_histogram(
+                "grimoire_creation_date",
+                {
                     "bot_count": {
                         "filter": {
                             "bool": {"should": bot_should, "minimum_should_match": 1}
                         }
                     }
                 },
-            },
+            ),
         },
     }
     body_text = json.dumps(body, indent=2)
@@ -1131,10 +1041,8 @@ def _metric_bot_activity(
             unification="bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
         )
 
-    total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
-    bot_doc_count = int(
-        ((raw.get("aggregations") or {}).get("bots") or {}).get("doc_count") or 0
-    )
+    total = _hits_total(raw)
+    bot_doc_count = _doc_count(raw.get("aggregations") or {}, "bots")
     bot_buckets = (
         ((raw.get("aggregations") or {}).get("bots") or {})
         .get("by_bot", {})
@@ -1159,28 +1067,15 @@ def _metric_bot_activity(
         )
 
     ratio = bot_doc_count / total
-    bot_series: list[dict[str, Any]] = []
-    for b in ((raw.get("aggregations") or {}).get("by_month") or {}).get("buckets", []):
-        ts_ms = int(b.get("key") or 0)
-        cnt = int((b.get("bot_count") or {}).get("doc_count") or 0)
-        bot_series.append(
-            {
-                "date": datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
-                .date()
-                .isoformat()[:7],
-                "value": cnt,
-            }
-        )
+    bot_series = _monthly_series(
+        raw.get("aggregations") or {}, lambda b: _doc_count(b, "bot_count")
+    )
 
     bot_recipes = _build_recipes(
         label="bot_activity",
         traces=traces,
         extracts=[
-            {
-                "python": "r1",
-                "bash": ".",
-                "js": "r1",
-            },
+            _whole_response(),
         ],
         combine={
             "python": "total = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nbots = v1.get('raw', {}).get('aggregations', {}).get('bots', {}).get('doc_count', 0)\nheadline = f'{(bots/total):.0%}' if total else '—'",
@@ -1228,35 +1123,23 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    cl_recipes = None
 
     origin = f"https://github.com/{full}"
     body = {
         "size": 0,
         "track_total_hits": True,
-        "query": {
-            "bool": {
-                "must": [
-                    _origin_filter(full),
-                    {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
-                ]
-            }
-        },
+        "query": _git_window_query(full, cutoff_iso),
         "aggs": {
             "lines_added": {"sum": {"field": "lines_added"}},
             "lines_removed": {"sum": {"field": "lines_removed"}},
             "files": {"sum": {"field": "files"}},
-            "by_month": {
-                "date_histogram": {
-                    "field": "grimoire_creation_date",
-                    "calendar_interval": "month",
-                    "min_doc_count": 0,
-                },
-                "aggs": {
+            "by_month": _monthly_histogram(
+                "grimoire_creation_date",
+                {
                     "added": {"sum": {"field": "lines_added"}},
                     "removed": {"sum": {"field": "lines_removed"}},
                 },
-            },
+            ),
         },
     }
     body_text = json.dumps(body, indent=2)
@@ -1274,28 +1157,18 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
             notes="No git activity indexed for this repo.",
             unification="`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
         )
-    commits = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
+    commits = _hits_total(raw)
     aggs = raw.get("aggregations") or {}
-    added = int((aggs.get("lines_added") or {}).get("value") or 0)
-    removed = int((aggs.get("lines_removed") or {}).get("value") or 0)
-    files = int((aggs.get("files") or {}).get("value") or 0)
+    added = _agg_value(aggs, "lines_added")
+    removed = _agg_value(aggs, "lines_removed")
+    files = _agg_value(aggs, "files")
     delta = added + removed
     # Median lines-per-commit — gives the user a sense of commit size
     # (a few giant commits vs many small ones produce the same total).
     avg_per_commit = (delta // commits) if commits else 0
-    monthly_churn: list[dict[str, Any]] = []
-    for b in (aggs.get("by_month") or {}).get("buckets", []):
-        ts_ms = int(b.get("key") or 0)
-        a = int((b.get("added") or {}).get("value") or 0)
-        r = int((b.get("removed") or {}).get("value") or 0)
-        monthly_churn.append(
-            {
-                "date": datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
-                .date()
-                .isoformat()[:7],
-                "value": a + r,
-            }
-        )
+    monthly_churn = _monthly_series(
+        aggs, lambda b: _agg_value(b, "added") + _agg_value(b, "removed")
+    )
     traces.append(
         _os_trace(
             f"Lines changed on {origin} since {cutoff_iso[:10]}",
@@ -1374,7 +1247,6 @@ def _metric_inactive_contributors(
     cutoff_iso = _iso(cutoff)
     cutoff_ms = int(cutoff.timestamp() * 1000)
     traces: list[QueryTrace] = []
-    ic_recipes = None
 
     origin = f"https://github.com/{full}"
     body = _author_page_body(_origin_filter(full), last=True)
@@ -1430,7 +1302,7 @@ def _metric_inactive_contributors(
     ic_recipes = _build_recipes(
         label="inactive_contributors",
         traces=traces,
-        extracts=[{"python": "r1", "bash": ".", "js": "r1"}],
+        extracts=[_whole_response()],
         combine={
             "python": (
                 _pre["python"]
@@ -1500,20 +1372,10 @@ def _metric_occasional_contributors(
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    oc_recipes = None
     threshold = _OCCASIONAL_THRESHOLD
 
     origin = f"https://github.com/{full}"
-    body = _author_page_body(
-        {
-            "bool": {
-                "must": [
-                    _origin_filter(full),
-                    {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
-                ]
-            }
-        }
-    )
+    body = _author_page_body(_git_window_query(full, cutoff_iso))
     body_text = json.dumps(body, indent=2)
     stats = _collect_authors(body)
     if stats is None:
@@ -1561,7 +1423,7 @@ def _metric_occasional_contributors(
     oc_recipes = _build_recipes(
         label="occasional_contributors",
         traces=traces,
-        extracts=[{"python": "r1", "bash": ".", "js": "r1"}],
+        extracts=[_whole_response()],
         combine={
             "python": (
                 _pre["python"]
@@ -1624,26 +1486,13 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
     # both forms so we don't silently miss a repo on the suffix alone.
     body = {
         "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    _origin_filter(full),
-                    {"range": {"grimoire_creation_date": {"gte": cutoff_iso}}},
-                ]
-            }
-        },
+        "query": _git_window_query(full, cutoff_iso),
         "aggs": {
             "by_committer": {"cardinality": {"field": "Commit_uuid"}},
-            "by_month": {
-                "date_histogram": {
-                    "field": "grimoire_creation_date",
-                    "calendar_interval": "month",
-                    "min_doc_count": 0,
-                },
-                "aggs": {
-                    "unique_committers": {"cardinality": {"field": "Commit_uuid"}}
-                },
-            },
+            "by_month": _monthly_histogram(
+                "grimoire_creation_date",
+                {"unique_committers": {"cardinality": {"field": "Commit_uuid"}}},
+            ),
         },
     }
     body_text = json.dumps(body, indent=2)
@@ -1665,18 +1514,8 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
         )
 
     aggs = raw.get("aggregations") or {}
-    n = int((aggs.get("by_committer") or {}).get("value") or 0)
-    for b in (aggs.get("by_month") or {}).get("buckets", []):
-        ts_ms = int(b.get("key") or 0)
-        c = int((b.get("unique_committers") or {}).get("value") or 0)
-        series.append(
-            {
-                "date": datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
-                .date()
-                .isoformat()[:7],
-                "value": c,
-            }
-        )
+    n = _agg_value(aggs, "by_committer")
+    series = _monthly_series(aggs, lambda b: _agg_value(b, "unique_committers"))
     traces.append(
         _os_trace(
             f"Distinct committers on {origin} since {cutoff_iso[:10]}",

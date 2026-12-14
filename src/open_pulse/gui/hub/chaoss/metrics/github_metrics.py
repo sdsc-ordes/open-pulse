@@ -4,23 +4,40 @@ indices (``github_*_enriched`` / ``github-pull_enriched``)."""
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 from typing import Any
 
 from ...knowledge import opensearch as os_mod
 from .backends import (
+    _bucket_docs,
+    _doc_count,
+    _hits_total,
     _iso,
+    _monthly_histogram,
+    _monthly_series,
     _now_minus_days,
+    _percentile,
+    _since,
     _ttfa_aggs,
     _ttfa_read,
     window_label,
 )
-from .model import MetricResult, QueryTrace, _no_data
+from .model import (
+    MetricResult,
+    QueryTrace,
+    _no_data,
+)
+from .recipes import (
+    _HEADLINE_IS_V1,
+    _build_recipes,
+    _duration_headline,
+    _os_field,
+    _os_median,
+    _whole_response,
+)
 from .traces import (
     _os_no_response,
     _os_trace,
 )
-from .recipes import _build_recipes
 
 
 # ── Metric 9 · Change Request Closure Ratio ─────────────────────────────
@@ -51,7 +68,7 @@ def _metric_closure_ratio(
                 "must": [
                     {"term": {"origin": origin}},
                     {"term": {"pull_request": True}},
-                    {"range": {"created_at": {"gte": cutoff_iso}}},
+                    _since("created_at", cutoff_iso),
                 ]
             }
         },
@@ -66,16 +83,14 @@ def _metric_closure_ratio(
     raw = os_mod._post("/github-pull_enriched/_search", body)
     total = closed = merged = open_ = 0
     if raw is not None:
-        total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
+        total = _hits_total(raw)
         for b in (raw.get("aggregations") or {}).get("by_state", {}).get("buckets", []):
             key = (b.get("key") or "").lower()
             if key == "closed":
                 closed = int(b.get("doc_count") or 0)
             elif key == "open":
                 open_ = int(b.get("doc_count") or 0)
-        merged = int(
-            ((raw.get("aggregations") or {}).get("merged") or {}).get("doc_count") or 0
-        )
+        merged = _doc_count(raw.get("aggregations") or {}, "merged")
         traces.append(
             _os_trace(
                 f"PR state breakdown on {origin} since {cutoff_iso[:10]}",
@@ -110,7 +125,7 @@ def _metric_closure_ratio(
         extracts=[
             # trace 1 — OpenSearch PR aggregation (one trace, multiple values)
             # We pull the whole response and let combine() destructure it.
-            {"python": "r1", "bash": ".", "js": "r1"},
+            _whole_response(),
         ],
         combine={
             "python": (
@@ -169,7 +184,6 @@ def _metric_first_response(
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    fr_recipes = None
 
     origin = f"https://github.com/{full}"
     body = {
@@ -178,7 +192,7 @@ def _metric_first_response(
             "bool": {
                 "must": [
                     {"term": {"origin": origin}},
-                    {"range": {"created_at": {"gte": cutoff_iso}}},
+                    _since("created_at", cutoff_iso),
                 ]
             }
         },
@@ -233,17 +247,9 @@ def _metric_first_response(
         label="first_response",
         traces=traces,
         extracts=[
-            {
-                "python": "r1.get('raw', {}).get('aggregations', {}).get('median_0', {}).get('values', {}).get('50.0')",
-                "bash": '.raw.aggregations.median_0.values."50.0" // 0',
-                "js": "r1.raw?.aggregations?.median_0?.values?.['50.0'] ?? 0",
-            },
+            _os_median("median_0"),
         ],
-        combine={
-            "python": "headline = f'{v1:.1f} h' if v1 else '—'",
-            "bash": 'if [ "$v1" != "null" ] && [ "$v1" != "0" ]; then headline=$(awk -v v="$v1" \'BEGIN { printf("%.1f h", v) }\'); else headline="—"; fi',
-            "js": "const headline = v1 ? `${v1.toFixed(1)} h` : '—';",
-        },
+        combine=_duration_headline("h"),
     )
     return MetricResult(
         recipes=fr_recipes,
@@ -273,7 +279,6 @@ def _metric_issue_resolution(
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    ir_recipes = None
 
     origin = f"https://github.com/{full}"
     body = {
@@ -284,7 +289,7 @@ def _metric_issue_resolution(
                     {"term": {"origin": origin}},
                     {"term": {"pull_request": False}},
                     {"term": {"state": "closed"}},
-                    {"range": {"closed_at": {"gte": cutoff_iso}}},
+                    _since("closed_at", cutoff_iso),
                 ]
             }
         },
@@ -314,12 +319,10 @@ def _metric_issue_resolution(
             unification="P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
         )
 
-    total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
+    total = _hits_total(raw)
     aggs = raw.get("aggregations") or {}
-    p50_raw = ((aggs.get("median_days") or {}).get("values") or {}).get("50.0")
-    p90_raw = ((aggs.get("p90_days") or {}).get("values") or {}).get("90.0")
-    p50 = float(p50_raw) if p50_raw is not None else None
-    p90 = float(p90_raw) if p90_raw is not None else None
+    p50 = _percentile(aggs, "median_days", "50.0")
+    p90 = _percentile(aggs, "p90_days", "90.0")
 
     traces.append(
         _os_trace(
@@ -344,17 +347,9 @@ def _metric_issue_resolution(
         label="issue_resolution",
         traces=traces,
         extracts=[
-            {
-                "python": "r1.get('raw', {}).get('aggregations', {}).get('median_days', {}).get('values', {}).get('50.0')",
-                "bash": '.raw.aggregations.median_days.values."50.0" // 0',
-                "js": "r1.raw?.aggregations?.median_days?.values?.['50.0'] ?? 0",
-            },
+            _os_median("median_days"),
         ],
-        combine={
-            "python": "headline = f'{v1:.1f} d' if v1 else '—'",
-            "bash": 'if [ "$v1" != "null" ] && [ "$v1" != "0" ]; then headline=$(awk -v v="$v1" \'BEGIN { printf("%.1f d", v) }\'); else headline="—"; fi',
-            "js": "const headline = v1 ? `${v1.toFixed(1)} d` : '—';",
-        },
+        combine=_duration_headline("d"),
     )
     return MetricResult(
         recipes=ir_recipes,
@@ -383,7 +378,6 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    sm_recipes = None
 
     origin = f"https://github.com/{full}"
     body = {
@@ -394,7 +388,7 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
                     {"term": {"origin": origin}},
                     {"term": {"pull_request": True}},
                     {"term": {"merged": True}},
-                    {"range": {"merged_at": {"gte": cutoff_iso}}},
+                    _since("merged_at", cutoff_iso),
                 ]
             }
         },
@@ -440,10 +434,8 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
             unification="`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
         )
 
-    total_merged = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
-    self_merged = int(
-        ((raw.get("aggregations") or {}).get("self_merged") or {}).get("doc_count") or 0
-    )
+    total_merged = _hits_total(raw)
+    self_merged = _doc_count(raw.get("aggregations") or {}, "self_merged")
 
     traces.append(
         _os_trace(
@@ -470,11 +462,7 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
         label="self_merge",
         traces=traces,
         extracts=[
-            {
-                "python": "r1",
-                "bash": ".",
-                "js": "r1",
-            },
+            _whole_response(),
         ],
         combine={
             "python": "total = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nself_merged = v1.get('raw', {}).get('aggregations', {}).get('self_merged', {}).get('doc_count', 0)\nheadline = f'{(self_merged/total):.0%}' if total else '—'",
@@ -534,7 +522,7 @@ def _issues_count(
                 "must": [
                     {"term": {"origin": origin}},
                     {"term": {"pull_request": False}},
-                    {"range": {date_field: {"gte": cutoff_iso}}},
+                    _since(date_field, cutoff_iso),
                     *extra_must,
                 ]
             }
@@ -543,13 +531,7 @@ def _issues_count(
             # Monthly histogram drives the sparkline. The same date
             # field used for the range filter is the bucketing field
             # so the bars line up with the headline count.
-            "by_month": {
-                "date_histogram": {
-                    "field": date_field,
-                    "calendar_interval": "month",
-                    "min_doc_count": 0,
-                }
-            }
+            "by_month": _monthly_histogram(date_field)
         },
     }
     body_text = json.dumps(body, indent=2)
@@ -564,19 +546,8 @@ def _issues_count(
             traces,
             notes="github_*_enriched has no documents for this repo yet.",
         )
-    total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
-    monthly: list[dict[str, Any]] = []
-    for b in ((raw.get("aggregations") or {}).get("by_month") or {}).get("buckets", []):
-        ts_ms = int(b.get("key") or 0)
-        cnt = int(b.get("doc_count") or 0)
-        monthly.append(
-            {
-                "date": datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
-                .date()
-                .isoformat()[:7],
-                "value": cnt,
-            }
-        )
+    total = _hits_total(raw)
+    monthly = _monthly_series(raw.get("aggregations") or {}, _bucket_docs)
     traces.append(
         _os_trace(
             f"{title} on {origin} since {cutoff_iso[:10]}",
@@ -664,7 +635,6 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    cr_recipes = None
 
     origin = f"https://github.com/{full}"
     body = {
@@ -675,7 +645,7 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
                 "must": [
                     {"term": {"origin": origin}},
                     {"term": {"pull_request": True}},
-                    {"range": {"created_at": {"gte": cutoff_iso}}},
+                    _since("created_at", cutoff_iso),
                 ]
             }
         },
@@ -696,10 +666,8 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
             notes="github_*_enriched has no documents for this repo yet.",
             unification="PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
         )
-    total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
-    reviewed = int(
-        ((raw.get("aggregations") or {}).get("reviewed") or {}).get("doc_count") or 0
-    )
+    total = _hits_total(raw)
+    reviewed = _doc_count(raw.get("aggregations") or {}, "reviewed")
     traces.append(
         _os_trace(
             f"PRs with at least one non-bot review on {origin} since {cutoff_iso[:10]}",
@@ -723,17 +691,9 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
         label="cr_reviews",
         traces=traces,
         extracts=[
-            {
-                "python": "r1.get('raw', {}).get('aggregations', {}).get('reviewed', {}).get('doc_count', 0)",
-                "bash": ".raw.aggregations.reviewed.doc_count // 0",
-                "js": "r1.raw?.aggregations?.reviewed?.doc_count ?? 0",
-            },
+            _os_field(1, "aggregations", "reviewed", "doc_count"),
         ],
-        combine={
-            "python": "headline = v1",
-            "bash": "headline=$v1",
-            "js": "const headline = v1;",
-        },
+        combine=_HEADLINE_IS_V1,
     )
     return MetricResult(
         recipes=cr_recipes,
@@ -793,19 +753,11 @@ def _pr_count_metric(
                     {"term": {"origin": origin}},
                     {"term": {"pull_request": True}},
                     *extra_must,
-                    {"range": {date_field: {"gte": cutoff_iso}}},
+                    _since(date_field, cutoff_iso),
                 ]
             }
         },
-        "aggs": {
-            "by_month": {
-                "date_histogram": {
-                    "field": date_field,
-                    "calendar_interval": "month",
-                    "min_doc_count": 0,
-                }
-            }
-        },
+        "aggs": {"by_month": _monthly_histogram(date_field)},
     }
     body_text = json.dumps(body, indent=2)
     raw = os_mod._post(f"/{index}/_search", body)
@@ -820,19 +772,8 @@ def _pr_count_metric(
             notes=f"{index} has no documents for this repo yet.",
             unification=unification,
         )
-    total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
-    monthly: list[dict[str, Any]] = []
-    for b in ((raw.get("aggregations") or {}).get("by_month") or {}).get("buckets", []):
-        ts_ms = int(b.get("key") or 0)
-        cnt = int(b.get("doc_count") or 0)
-        monthly.append(
-            {
-                "date": datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc)
-                .date()
-                .isoformat()[:7],
-                "value": cnt,
-            }
-        )
+    total = _hits_total(raw)
+    monthly = _monthly_series(raw.get("aggregations") or {}, _bucket_docs)
     traces.append(
         _os_trace(
             f"{label} on {origin} since {cutoff_iso[:10]}",
@@ -843,18 +784,8 @@ def _pr_count_metric(
     recipes = _build_recipes(
         label=slug,
         traces=traces,
-        extracts=[
-            {
-                "python": "r1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)",
-                "bash": ".raw.hits.total.value // 0",
-                "js": "r1.raw?.hits?.total?.value ?? 0",
-            }
-        ],
-        combine={
-            "python": "headline = v1",
-            "bash": "headline=$v1",
-            "js": "const headline = v1;",
-        },
+        extracts=[_os_field(1, "hits", "total", "value")],
+        combine=_HEADLINE_IS_V1,
     )
     return MetricResult(
         slug=slug,
@@ -983,12 +914,10 @@ def _pr_percentile_metric(
             notes=f"{index} has no documents for this repo yet.",
             unification=unification,
         )
-    total = int(((raw.get("hits") or {}).get("total") or {}).get("value") or 0)
+    total = _hits_total(raw)
     aggs = raw.get("aggregations") or {}
-    p50_raw = ((aggs.get("p50") or {}).get("values") or {}).get("50.0")
-    p90_raw = ((aggs.get("p90") or {}).get("values") or {}).get("90.0")
-    p50 = float(p50_raw) if p50_raw is not None else None
-    p90 = float(p90_raw) if p90_raw is not None else None
+    p50 = _percentile(aggs, "p50", "50.0")
+    p90 = _percentile(aggs, "p90", "90.0")
 
     traces.append(
         _os_trace(
@@ -1007,18 +936,8 @@ def _pr_percentile_metric(
     recipes = _build_recipes(
         label=slug,
         traces=traces,
-        extracts=[
-            {
-                "python": "r1.get('raw', {}).get('aggregations', {}).get('p50', {}).get('values', {}).get('50.0')",
-                "bash": '.raw.aggregations.p50.values."50.0" // 0',
-                "js": "r1.raw?.aggregations?.p50?.values?.['50.0'] ?? 0",
-            }
-        ],
-        combine={
-            "python": f"headline = f'{{v1:.1f}} {unit}' if v1 else '—'",
-            "bash": f'if [ "$v1" != "null" ] && [ "$v1" != "0" ]; then headline=$(awk -v v="$v1" \'BEGIN {{ printf("%.1f {unit}", v) }}\'); else headline="—"; fi',
-            "js": f"const headline = v1 ? `${{v1.toFixed(1)}} {unit}` : '—';",
-        },
+        extracts=[_os_median("p50")],
+        combine=_duration_headline(unit),
     )
     return MetricResult(
         slug=slug,
@@ -1047,7 +966,7 @@ def _metric_cr_duration(
         label="Days from PR open to merge",
         extra_must=[
             {"term": {"merged": True}},
-            {"range": {"merged_at": {"gte": _iso(_now_minus_days(window_days))}}},
+            _since("merged_at", _iso(_now_minus_days(window_days))),
         ],
         field="time_open_days",
         unit="d",
@@ -1077,7 +996,7 @@ def _metric_pr_time_to_close(
         label="Days from PR open to close",
         extra_must=[
             {"term": {"state": "closed"}},
-            {"range": {"closed_at": {"gte": _iso(_now_minus_days(window_days))}}},
+            _since("closed_at", _iso(_now_minus_days(window_days))),
         ],
         field="time_open_days",
         unit="d",
@@ -1119,7 +1038,7 @@ def _metric_issue_response_time(
                 "must": [
                     {"term": {"origin": origin}},
                     {"term": {"pull_request": False}},
-                    {"range": {"created_at": {"gte": cutoff_iso}}},
+                    _since("created_at", cutoff_iso),
                 ]
             }
         },
