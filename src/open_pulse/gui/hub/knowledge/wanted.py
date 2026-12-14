@@ -15,12 +15,12 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from .. import appdb
+
 _TABLE = "hub_wanted"
 
 
-def _connect(data_dir: Path) -> sqlite3.Connection:
-    data_dir.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(data_dir / "app.db")
+def _ensure_schema(conn: sqlite3.Connection) -> None:
     conn.execute(
         f"""
         CREATE TABLE IF NOT EXISTS {_TABLE} (
@@ -36,8 +36,13 @@ def _connect(data_dir: Path) -> sqlite3.Connection:
         )
         """
     )
-    conn.commit()
-    return conn
+
+
+appdb.register_schema("wanted", _ensure_schema)
+
+
+def _connect(data_dir: Path) -> sqlite3.Connection:
+    return appdb.connect(data_dir)
 
 
 @dataclass(frozen=True)

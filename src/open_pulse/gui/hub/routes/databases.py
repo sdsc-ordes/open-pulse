@@ -20,7 +20,7 @@ import duckdb
 import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
-from .. import tokens
+from .. import appdb, tokens
 from ..auth import get_settings, require_auth, require_writable
 from ..db_examples import by_engine as db_examples_by_engine
 from .ai_tools import sandboxed_duckdb, sparql_scope_params, valid_opensearch_index
@@ -92,9 +92,7 @@ def _ensure_dirs() -> tuple[Path, Path]:
     return settings.data_dir / "app.db", settings.data_dir / "scratch.duckdb"
 
 
-def _sqlite() -> sqlite3.Connection:
-    sqlite_path, _ = _ensure_dirs()
-    conn = sqlite3.connect(sqlite_path)
+def _ensure_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         CREATE TABLE IF NOT EXISTS saved_queries (
@@ -120,7 +118,13 @@ def _sqlite() -> sqlite3.Connection:
     if "token_id" not in cols:
         conn.execute("ALTER TABLE query_history ADD COLUMN token_id INTEGER")
         conn.commit()
-    return conn
+
+
+appdb.register_schema("databases", _ensure_schema)
+
+
+def _sqlite() -> sqlite3.Connection:
+    return appdb.connect(get_settings().data_dir)
 
 
 @router.post("/duckdb/query", dependencies=[Depends(require_auth)])

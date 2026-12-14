@@ -18,6 +18,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Depends, Query
 
+from .. import appdb
 from ..auth import get_settings, require_auth
 from ..docker_client import list_services
 
@@ -491,10 +492,7 @@ _HISTORY_ADDED_COLUMNS: tuple[str, ...] = (
 )
 
 
-def _history_db() -> sqlite3.Connection:
-    settings = get_settings()
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(settings.data_dir / "app.db")
+def _ensure_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         CREATE TABLE IF NOT EXISTS metrics_history (
@@ -519,7 +517,13 @@ def _history_db() -> sqlite3.Connection:
         if col_name not in existing:
             conn.execute(f"ALTER TABLE metrics_history ADD COLUMN {col_def}")
     conn.commit()
-    return conn
+
+
+appdb.register_schema("stats", _ensure_schema)
+
+
+def _history_db() -> sqlite3.Connection:
+    return appdb.connect(get_settings().data_dir)
 
 
 def _persist_sample(sample: dict[str, Any]) -> None:
