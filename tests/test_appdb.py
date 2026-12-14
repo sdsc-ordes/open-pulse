@@ -483,3 +483,99 @@ def test_metrics_history_roundtrip(hub) -> None:
     assert out["samples"][0]["services_total"] == 3
     assert out["samples"][0]["sparql_repos"] == 7
     assert out["samples"][0]["ts"].endswith("Z")
+
+
+# ── metrics history: range + retention cutoffs ─────────────────────────────
+def _iso(dt: Any) -> str:
+    """The format ``metrics_history.ts`` is stored in (``%Y-%m-%dT%H:%M:%fZ``)."""
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
+
+
+def _seed_history(hub, stamps: dict[str, Any]) -> None:
+    conn = hub.stats._history_db()
+    try:
+        # ``services_total`` doubles as a label for the row.
+        for i, ts in enumerate(stamps.values()):
+            conn.execute(
+                "INSERT INTO metrics_history(ts, services_total) VALUES (?, ?)",
+                (_iso(ts), i),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_history_range_cutoff_uses_the_stored_timestamp_format(hub) -> None:
+    """Rows are stored as ``…T…Z``; the cutoff used to be ``datetime('now', ?)``
+    (space separator), so the text comparison let through every row since
+    00:00 UTC of the cutoff's date — ``range=1h`` could return a whole day."""
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    midnight = (now - timedelta(hours=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    stamps = {
+        "start of the 1h cutoff's day": midnight,
+        "10h ago": now - timedelta(hours=10),
+        "3h ago": now - timedelta(hours=3),
+        "61m ago": now - timedelta(minutes=61),
+        "59m ago": now - timedelta(minutes=59),
+        "1m ago": now - timedelta(minutes=1),
+    }
+    _seed_history(hub, stamps)
+    # The stored default has the same shape as the seeded rows.
+    hub.stats._persist_sample({})
+    conn = hub.stats._history_db()
+    try:
+        default_ts = conn.execute(
+            "SELECT ts FROM metrics_history ORDER BY id DESC LIMIT 1"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert len(default_ts) == len(_iso(now)) and default_ts[10] == "T"
+    assert default_ts.endswith("Z")
+
+    def ts_in(range_: str) -> list[str]:
+        out = hub.stats.history(range_=range_, bucket_seconds=0, start=None, end=None)
+        return [s["ts"] for s in out["samples"]]
+
+    recent = [_iso(stamps["59m ago"]), _iso(stamps["1m ago"]), default_ts]
+    assert ts_in("1h") == recent
+
+    # The midnight row's age depends on the time of day the test runs, so it
+    # is only asserted for 1h (where it is always out of range).
+    def others(range_: str) -> list[str]:
+        return [t for t in ts_in(range_) if t != _iso(midnight)]
+
+    six = [_iso(stamps["3h ago"]), _iso(stamps["61m ago"]), *recent]
+    assert others("6h") == six
+    assert others("24h") == [_iso(stamps["10h ago"]), *six]
+    assert others("30d") == [_iso(stamps["10h ago"]), *six]
+    assert _iso(midnight) in ts_in("30d")
+
+
+def test_history_retention_cutoff_uses_the_stored_timestamp_format(hub) -> None:
+    """Same mismatch in the prune: rows from the cutoff's UTC date survived,
+    so retention kept up to an extra day."""
+    from datetime import datetime, timedelta, timezone
+
+    days = hub.stats._HISTORY_RETENTION_DAYS
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=days)
+    stamps = {
+        "start of the cutoff's day": (cutoff - timedelta(minutes=1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ),
+        "1m past retention": cutoff - timedelta(minutes=1),
+        "1m inside retention": cutoff + timedelta(minutes=1),
+    }
+    _seed_history(hub, stamps)
+    hub.stats._persist_sample({})
+    conn = hub.stats._history_db()
+    try:
+        kept = [r[0] for r in conn.execute("SELECT ts FROM metrics_history")]
+    finally:
+        conn.close()
+    assert len(kept) == 2
+    assert kept[0] == _iso(stamps["1m inside retention"])

@@ -31,6 +31,13 @@ _TTL = 6.0  # seconds
 _HISTORY_INTERVAL = 60.0  # seconds between samples
 _HISTORY_RETENTION_DAYS = 30  # prune older rows on each insert
 
+# ``metrics_history.ts`` is stored as ``2026-05-04T01:00:06.254Z`` (the column
+# default). Cutoffs are compared as text, so they must be rendered in exactly
+# that shape — ``datetime('now', ?)`` uses a space separator, which sorts
+# before ``T`` and silently widens every window to the start of the cutoff's
+# UTC day. Takes one bound parameter: a modifier such as ``-6 hours``.
+_TS_SQL_OFFSET = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)"
+
 
 def _uptime_seconds(started_at_iso: str | None) -> int | None:
     if not started_at_iso:
@@ -567,7 +574,7 @@ def _persist_sample(sample: dict[str, Any]) -> None:
             ),
         )
         conn.execute(
-            "DELETE FROM metrics_history WHERE ts < datetime('now', ?)",
+            f"DELETE FROM metrics_history WHERE ts < {_TS_SQL_OFFSET}",
             (f"-{_HISTORY_RETENTION_DAYS} days",),
         )
         conn.commit()
@@ -667,7 +674,7 @@ def history(
         else:
             cutoff = _RANGE_MAP[range_]
             rows = conn.execute(
-                _HISTORY_SELECT + " WHERE ts > datetime('now', ?) ORDER BY ts ASC",
+                _HISTORY_SELECT + f" WHERE ts > {_TS_SQL_OFFSET} ORDER BY ts ASC",
                 (cutoff,),
             ).fetchall()
     finally:
