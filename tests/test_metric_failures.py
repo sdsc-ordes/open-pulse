@@ -361,9 +361,16 @@ def test_unavailable_metric_is_not_numeric_for_rollups(backends: Backends) -> No
     must contribute ``None`` there, never 0."""
     from open_pulse.gui.hub.chaoss import routes
 
-    assert routes._metric_numeric(_compute("academic_impact")) == 0.0
+    from open_pulse.gui.hub.chaoss import metrics
+
+    spec = metrics.spec_for("academic_impact")
+    assert spec is not None
+    assert routes._metric_numeric(spec, _compute("academic_impact")) == 0.0
     backends.sparql = "down"
-    assert routes._metric_numeric(_compute("academic_impact")) is None
+    bad = _compute("academic_impact")
+    assert routes._metric_numeric(spec, bad) is None
+    agg = routes._aggregate(spec, [bad])
+    assert agg["repos_counted"] == 0 and agg["repos_unavailable"] == 1
 
 
 def test_json_api_payload_exposes_unavailable(backends: Backends) -> None:
@@ -627,7 +634,7 @@ def test_degraded_project_entry_is_short_lived_and_never_persisted(
     # Make this one-metric request count as "the full dashboard set" so the
     # persistence branch is exercised.
     monkeypatch.setattr(metrics, "REGISTRY", specs)
-    key = ("p", 365, ("academic_impact",))
+    key = (routes._PROJECT_CACHE_GENERATION, "p", 365, ("academic_impact",))
 
     backends.sparql = "down"
     routes._compute_project_cached("p", 365, [REPO], specs)
@@ -732,8 +739,19 @@ def test_expired_and_degraded_pickles_are_skipped_at_load(
             **kw,
         )
 
-    def write(name: str, ts: float, res: Any, mtime: float | None = None) -> tuple:
+    gen = routes._PROJECT_CACHE_GENERATION
+
+    def write(
+        name: str,
+        ts: float,
+        res: Any,
+        mtime: float | None = None,
+        *,
+        legacy: bool = False,
+    ) -> tuple:
         key = (name, 365, ("academic_impact",))
+        if not legacy:
+            key = (gen, *key)
         path = routes._cache_file(key)
         with open(path, "wb") as fh:
             pickle.dump({"key": key, "ts": ts, "computed": [(REPO, {"a": res})]}, fh)
@@ -748,14 +766,22 @@ def test_expired_and_degraded_pickles_are_skipped_at_load(
     old_ts = write("old-ts", now - ttl - 10, result())
     # Written by a pre-fix hub: a failure pinned to disk.
     degraded = write("degraded", now - 60, result(unavailable=True, error="x"))
+    # Snapshot from before the cache generation existed: computed by code
+    # with different metric queries, so it must not be served.
+    outdated = write("outdated", now - 60, result(), legacy=True)
     (cache_dir / "corrupt.pkl").write_bytes(b"not a pickle")
 
     routes._load_persisted_cache()
 
+    # Files that can never be served again are removed; the rest stay.
+    assert not routes._cache_file(old_file).exists()
+    assert not routes._cache_file(outdated).exists()
+    assert routes._cache_file(fresh).exists()
+
     assert len(routes._PROJECT_CACHE) == 1
     entry = routes._PROJECT_CACHE.get(fresh)
     assert entry is not None and entry.ts == pytest.approx(now - 60)
-    for key in (old_file, old_ts, degraded):
+    for key in (old_file, old_ts, degraded, outdated):
         assert routes._PROJECT_CACHE.get(key) is None
     # The loaded entry keeps its *remaining* lifetime, not a fresh 8 days.
     assert routes._PROJECT_CACHE._data[fresh][0] == pytest.approx(now - 60 + ttl, abs=5)

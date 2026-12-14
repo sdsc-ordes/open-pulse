@@ -847,6 +847,12 @@ _PROJECT_CACHE_DIR = Path(
 _PROJECT_CACHE_LOCK = threading.Lock()
 
 
+# Bumped whenever a change alters what the metrics compute, so a snapshot
+# taken by an older hub is recomputed instead of served for the rest of its
+# TTL. Part of the cache key, and therefore of the persisted file name.
+_PROJECT_CACHE_GENERATION = 2
+
+
 def _project_degraded(computed: list[tuple[str, dict]]) -> bool:
     """True when any metric of any repo came back ``unavailable``."""
     return any(
@@ -880,7 +886,9 @@ def _load_persisted_cache() -> None:
 
     Expired entries are skipped — by file mtime first, so a stale snapshot is
     never even unpickled, let alone held in RAM — as are degraded ones (older
-    hub versions persisted whatever they computed).
+    hub versions persisted whatever they computed) and snapshots from another
+    cache generation. Expired and other-generation files can never be served
+    again, so they are removed.
     """
     if _PROJECT_CACHE_TTL <= 0 or not _PROJECT_CACHE_DIR.exists():
         return
@@ -890,16 +898,22 @@ def _load_persisted_cache() -> None:
         try:
             if path.stat().st_mtime + _PROJECT_CACHE_TTL <= now:
                 skipped += 1
+                path.unlink(missing_ok=True)
                 continue
             with open(path, "rb") as fh:
                 blob = pickle.load(fh)
+            key = tuple(blob["key"])
+            if not key or key[0] != _PROJECT_CACHE_GENERATION:
+                skipped += 1
+                path.unlink(missing_ok=True)
+                continue
             ts = float(blob["ts"])
             remaining = ts + _PROJECT_CACHE_TTL - now
             if remaining <= 0 or _project_degraded(blob["computed"]):
                 skipped += 1
                 continue
             _PROJECT_CACHE.set(
-                tuple(blob["key"]),
+                key,
                 _ProjectEntry(ts, blob["computed"], False),
                 ttl=remaining,
             )
@@ -909,7 +923,7 @@ def _load_persisted_cache() -> None:
     if loaded or skipped:
         log.info(
             "chaoss project cache: loaded %d persisted entr(ies), skipped %d "
-            "expired/degraded",
+            "expired/degraded/outdated",
             loaded,
             skipped,
         )
@@ -931,7 +945,12 @@ def _compute_project_cached(
     """
     if _PROJECT_CACHE_TTL <= 0:
         return _compute_project(window, repos, specs), None
-    key = (project, window, tuple(s.slug for s in specs))
+    key = (
+        _PROJECT_CACHE_GENERATION,
+        project,
+        window,
+        tuple(s.slug for s in specs),
+    )
     started = time.time()
 
     def _fill() -> _ProjectEntry:
