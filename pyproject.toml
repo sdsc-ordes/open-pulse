@@ -36,6 +36,8 @@ hub = [
   "python-multipart>=0.0.20",
   "docker>=7.1",
   "duckdb>=1.1",
+  # Model Context Protocol server for the hub's /mcp endpoint.
+  "mcp>=2.3,<3",
 ]
 
 [project.scripts]
