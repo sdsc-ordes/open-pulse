@@ -115,6 +115,8 @@ open-pulse/
 
   docs/                       # Legacy static docs landing
   docs-site/                  # Docusaurus documentation site
+  INSTALL.md                  # Agent-oriented install guide; stamped with the tag and
+                              # attached to each release with open-pulse-stack.tar.gz
   .devcontainer/              # VS Code/Cursor devcontainer config (Python + uv)
   .github/workflows/          # ci.yml · docker-validate.yml · release.yml · docs-*
 ```
@@ -213,6 +215,13 @@ docker compose -f infra/open-pulse-stack/docker-compose.yml \
 2. `$OPEN_PULSE_HOST_PATH` (the cli container's bind-mount root)
 3. `cwd` and ancestors
 4. `__file__` ancestors (editable / host install)
+
+**Compose identity** (`_compose_base_cmd`): `--project-directory` is
+`infra/open-pulse-stack/` (same as raw `docker compose -f …`, so the compose
+files' relative binds resolve identically). The project name is
+`$OPEN_PULSE_COMPOSE_PROJECT` if set, else whichever of `open-pulse-stack` /
+`open-pulse` already owns containers, else `open-pulse`. A relative or unset
+`OPEN_PULSE_DATA_DIR` / `GRIMOIRE_DATA_DIR` is anchored to the repo root.
 
 ### `quest` — Analysis pipeline execution
 
