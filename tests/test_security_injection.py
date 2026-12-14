@@ -346,8 +346,9 @@ def test_page_title_cache_is_bounded_and_failures_expire(
 
 def test_cached_panel_is_keyed_by_token_scope(monkeypatch: pytest.MonkeyPatch) -> None:
     from open_pulse.gui.hub.knowledge import qdrant, stores
+    from open_pulse.gui.hub.knowledge.ttl_cache import TTLCache
 
-    monkeypatch.setattr(qdrant, "_PANEL_CACHE", {})
+    monkeypatch.setattr(qdrant, "_PANEL_CACHE", TTLCache(ttl=300.0))
     url = "https://github.com/a/b"
     token = stores._scope_graphs.set(())
     try:

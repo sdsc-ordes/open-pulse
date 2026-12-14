@@ -1129,6 +1129,8 @@ def run_stop(
             pid_file.unlink(missing_ok=True)
             pid_file_removed = True
         except OSError:
+            # Best effort: the response reports pid_file_removed=False and
+            # the next stop request retries the unlink.
             pass
     return {
         "run_id": run_id,

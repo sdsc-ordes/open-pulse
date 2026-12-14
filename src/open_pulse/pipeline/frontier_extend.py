@@ -181,7 +181,12 @@ def run_frontier_extend(context: dict[str, object]) -> None:
     body.setdefault("crawl_dependents", True)
 
     poll_interval = float(step_cfg.get("poll_interval_seconds", 5.0))
-    timeout = float(step_cfg.get("timeout_seconds", 3600.0))
+    timeout_raw = step_cfg.get("timeout_seconds", 3600.0)
+    # ``None`` or ``<= 0`` waits indefinitely — same contract as the
+    # crawler step (see ``FrontierExtendStepConfig.timeout_seconds``).
+    timeout: float | None = (
+        None if timeout_raw is None or float(timeout_raw) <= 0 else float(timeout_raw)
+    )
     use_graphql = bool(step_cfg.get("use_graphql", True))
 
     job_id = services.crawler.submit_crawl(body, use_graphql=use_graphql)

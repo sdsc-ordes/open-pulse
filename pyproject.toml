@@ -58,13 +58,17 @@ testpaths = ["tests"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/open_pulse"]
 
-# src/ also hosts the ecosystem repositories as git submodules (see
-# src/README.md); only the open_pulse package ships.
+# The sdist is an allow-list. src/ also hosts the ecosystem repositories as
+# git submodules (see src/README.md), and a release run leaves image archives
+# in the workspace; neither may end up in the archive (PyPI caps a file at
+# 100 MB).
 [tool.hatch.build.targets.sdist]
-exclude = [
-  "/src/open-pulse-crawler",
-  "/src/open-pulse-sources",
-  "/src/git-metadata-extractor",
-  "/src/open-pulse-ontology",
-  "/src/open-pulse-webkit",
+include = [
+  "/src/open_pulse",
+  "/tests",
+  "/config",
+  "/README.md",
+  "/CHANGELOG.md",
+  "/LICENSE",
+  "/pyproject.toml",
 ]

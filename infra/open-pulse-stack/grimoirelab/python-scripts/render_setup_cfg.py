@@ -123,6 +123,8 @@ def _write_private(path: Path, text: str, owner: tuple[int, int] | None) -> int:
         try:
             os.unlink(tmp_name)
         except OSError:
+            # Temp-file cleanup is best effort; the original error is
+            # re-raised below and is the one that matters.
             pass
         raise
     return mode
@@ -161,6 +163,8 @@ def _seed_projects(projects_src: Path, projects_dst: Path, *, force: bool) -> bo
         try:
             os.unlink(tmp_name)
         except OSError:
+            # Temp-file cleanup is best effort; the original error is
+            # re-raised below and is the one that matters.
             pass
         raise
     _log(f"seeded projects.json → {projects_dst}")

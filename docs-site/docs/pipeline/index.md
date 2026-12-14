@@ -48,9 +48,32 @@ Steps run sequentially in this order. Each is enabled/disabled via
   (`pipeline/config.py`); unknown keys are rejected.
 - **Retry.** Every step is wrapped with `quest.retry`
   (`max_attempts`, default 3; `backoff_seconds`, default 5).
-- **Checkpoint / resume.** Progress persists to
-  `.quest-checkpoints/<quest-name>.json`; `quest start --resume` skips
-  completed steps.
+- **Checkpoint / resume.** Progress persists (atomically) to
+  `.quest-checkpoints/<quest-name>.json`, together with a hash of each
+  completed step's effective config. `quest start --resume` skips a
+  step only when it completed *and* its YAML block is unchanged; an
+  edited step re-runs, and so does every step after it. Changes under
+  `quest.services` do not invalidate a step. A run that finishes marks
+  the checkpoint `complete`, so a later `--resume` reports
+  "Nothing to resume" instead of silently doing nothing; a run without
+  `--resume` always starts over. Checkpoints written before the hashes
+  existed are still read, and their steps are trusted as complete.
+- **Partial failures.** `metadata_extractor` and `sparql_upload` keep
+  going past individual item errors, but only up to
+  `max_failure_ratio` (default `0.05`; `0` = any failure fails the
+  step). The ratio is failed items over *all* items in the step's
+  scope, including those an earlier run already finished. Over the
+  limit, the step fails: it is retried, it is not checkpointed, and
+  `quest start` exits with code 1 and a summary naming the step.
+- **Failed-items file.** Each run of those two steps writes
+  `<dir>.<step>.failed.json` next to the step's data directory (for
+  example `.quest-artifacts/metadata-json.sparql_upload.failed.json`),
+  listing every item left failed, the stage (`extract` or `upload`)
+  and the error. The next run retries from it: the extractor
+  re-extracts entities with no output file and, with
+  `stream_to_sparql`, re-pushes entities that were extracted but not
+  uploaded; on a retry attempt or `--resume`, `sparql_upload` re-sends
+  only the listed files plus any file changed since.
 - **Services.** A run-scoped `ServiceContainer` is built from
   `quest.services` at start, injected into each step as
   `context["services"]`, and closed on exit (success or failure).

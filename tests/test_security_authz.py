@@ -248,7 +248,8 @@ def test_hub_wanted_mutation_allowed_for_admin(
     monkeypatch.setattr(
         hub_routes.wanted, "delete_wanted", lambda _dir, wid: fired.append(wid)
     )
-    assert hub.client.delete("/api/hub/wanted/7", headers=ADMIN).status_code == 200
+    r = hub.client.delete("/api/hub/wanted/7", headers=ADMIN)
+    assert r.status_code == 200
     assert fired == [7]
 
 
@@ -414,9 +415,8 @@ def test_agent_files_reader_cannot_upload_or_delete(hub, agent_dir: Path) -> Non
         "/api/ai/files", files={"file": ("a.txt", b"hello")}, headers=READER
     )
     assert r.status_code == 403
-    assert (
-        hub.client.delete("/api/ai/files/keep.txt", headers=READER).status_code == 403
-    )
+    r = hub.client.delete("/api/ai/files/keep.txt", headers=READER)
+    assert r.status_code == 403
     assert (agent_dir / "keep.txt").exists()
     # Listing stays available to readers.
     assert hub.client.get("/api/ai/files", headers=READER).status_code == 200
@@ -449,7 +449,8 @@ def test_agent_files_upload_is_confined_and_capped(
     r = hub.client.post("/api/ai/files", files={"file": ("b.txt", b"1")}, headers=ADMIN)
     assert r.status_code == 413
 
-    assert hub.client.delete("/api/ai/files/evil.txt", headers=ADMIN).status_code == 200
+    r = hub.client.delete("/api/ai/files/evil.txt", headers=ADMIN)
+    assert r.status_code == 200
     assert list(agent_dir.iterdir()) == []
 
 
@@ -460,7 +461,8 @@ def test_agent_file_delete_does_not_follow_symlinks(
     outside = tmp_path / "outside.txt"
     outside.write_text("precious")
     (agent_dir / "link").symlink_to(outside)
-    assert hub.client.delete("/api/ai/files/link", headers=ADMIN).status_code == 200
+    r = hub.client.delete("/api/ai/files/link", headers=ADMIN)
+    assert r.status_code == 200
     assert outside.exists()
     assert not (agent_dir / "link").is_symlink()
 

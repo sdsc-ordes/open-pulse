@@ -279,4 +279,5 @@ def test_cli_apply_sends_reader_credentials(monkeypatch: pytest.MonkeyPatch) -> 
         return_value=[],
     ) as mock_query:
         result = runner.invoke(app, ["services", "grimoire", "apply", "--dry-run"])
+    assert result.exit_code == 0, result.output
     assert mock_query.call_args.kwargs["auth"] == ("admin", "secret")

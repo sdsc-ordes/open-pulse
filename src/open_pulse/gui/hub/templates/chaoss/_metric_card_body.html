@@ -19,6 +19,23 @@
      carry an optional tone (good / warn / info / danger) that maps
      to a CSS variable in app.css so light & dark themes stay
      consistent. #}
+  {% if result.unavailable %}
+  {# A backing store failed while this metric was computed. The stores hand
+     back an empty result in that case, so without this branch the card
+     would show a confident "0". Not cached server-side — a reload retries.
+     The query traces below still render, with the failing step marked. #}
+  <div role="status" style="display: flex; flex-direction: column; gap: 6px;">
+    <div style="display: flex; align-items: baseline; gap: 10px;">
+      <span style="font-size: 30px; font-weight: 600; line-height: 1; color: var(--fg-muted);">—</span>
+      <span style="font-size: 13px; color: var(--chaoss-tone-warn, var(--fg));">⚠ data source unavailable</span>
+    </div>
+    <code style="font-size: 11px; word-break: break-word;">{{ result.error }}</code>
+    <p class="card-meta" style="font-size: 11px; margin: 0;">
+      This is not a measured zero — the metric could not be computed.
+      Reload to retry, or check the store's health in <a href="/status">/status</a>.
+    </p>
+  </div>
+  {% else %}
   <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
     {# Inline donut for ratio metrics. Sits next to the headline so
        the visitor reads value + visual together at a glance. #}
@@ -49,6 +66,7 @@
   {% if result.secondary %}
     <div class="card-meta" style="font-size: 11px;">{{ result.secondary }}</div>
   {% endif %}
+  {% endif %}{# /unavailable #}
 
   {# Stacked horizontal bar — used for the demographics breakdown. #}
   {% if result.visual and result.visual.kind == 'stacked_bar' %}
