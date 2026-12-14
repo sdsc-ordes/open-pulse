@@ -1088,6 +1088,9 @@ def _run_chaoss(
         "series_unit": res.series_unit,
         "series": series,
         "notes": res.notes,
+        # True → a backing store failed; ``value`` is "—", not a measurement.
+        "unavailable": bool(res.unavailable),
+        "error": res.error,
     }
 
 

@@ -344,6 +344,7 @@ def test_run_sparql_upload_skips_publish_when_any_file_failed(
             "input_dir": str(metadata_dir),
             "auto_named_graph": True,
             "runtime": "hybrid",
+            "max_failure_ratio": 0.5,
         },
     }
 
@@ -376,6 +377,7 @@ def test_run_sparql_upload_skips_publish_on_failure_even_when_explicit(
             "input_dir": str(metadata_dir),
             "named_graph": "https://example.org/g",
             "publish_to_default": True,
+            "max_failure_ratio": 0.5,
         },
     }
 
@@ -485,10 +487,10 @@ def test_run_sparql_upload_continues_past_individual_failures(
     services = _make_container(sparql_store)
     ctx = {
         "services": services,
-        "step_config": {"input_dir": str(metadata_dir)},
+        "step_config": {"input_dir": str(metadata_dir), "max_failure_ratio": 0.5},
     }
 
-    # 1 of 2 succeeds — should not raise.
+    # 1 of 2 succeeds — within the configured tolerance, should not raise.
     run_sparql_upload(ctx)
 
 
@@ -507,7 +509,7 @@ def test_run_sparql_upload_raises_when_all_fail(tmp_path: Path) -> None:
         "step_config": {"input_dir": str(metadata_dir)},
     }
 
-    with pytest.raises(RuntimeError, match="all 2 files failed"):
+    with pytest.raises(RuntimeError, match="2 of 2 items failed"):
         run_sparql_upload(ctx)
 
 

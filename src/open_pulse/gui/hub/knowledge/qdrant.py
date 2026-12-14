@@ -33,6 +33,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,7 @@ import duckdb
 import httpx
 
 from ..auth import get_settings
+from . import stores
 from .entity import (
     BackLinkGroup,
     BackLinkItem,
@@ -49,6 +51,7 @@ from .entity import (
     RelatedItem,
 )
 from .normalize import HubRef
+from .ttl_cache import TTLCache
 
 log = logging.getLogger(__name__)
 
@@ -777,7 +780,8 @@ def autocomplete(q: str, *, limit: int = 10) -> list[dict[str, str]]:
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {
-            pool.submit(_probe, item): item for item in _AUTOCOMPLETE_COLLECTIONS
+            pool.submit(stores.carry_failures(_probe), item): item
+            for item in _AUTOCOMPLETE_COLLECTIONS
         }
         for fut in as_completed(futures):
             remaining = deadline - time.monotonic()
@@ -1248,7 +1252,9 @@ def lookup_backlinks(
     timed_out: list[str] = []
 
     with ThreadPoolExecutor(max_workers=_BACKLINK_WORKERS) as pool:
-        futures = {pool.submit(_probe, c): c for c in collections}
+        # Workers don't inherit contextvars — carry the failure collectors.
+        probe = stores.carry_failures(_probe)
+        futures = {pool.submit(probe, c): c for c in collections}
         for fut in as_completed(futures):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -1854,9 +1860,9 @@ def lookup_people(ref: HubRef, *, per_group_limit: int = 30) -> list[RelatedGrou
 
 # ── TTL cache for the lazy panels ────────────────────────────────────────
 
-_PANEL_CACHE: dict[tuple[str, str, tuple[str, ...]], tuple[float, Any]] = {}
 _PANEL_CACHE_TTL = 300.0
 _PANEL_CACHE_MAX = 256
+_PANEL_CACHE = TTLCache(ttl=_PANEL_CACHE_TTL, maxsize=_PANEL_CACHE_MAX)
 
 
 # ── Connected GitHub graph for non-github entities ───────────────────────
@@ -2009,7 +2015,7 @@ def _items_for_github_slugs(slugs: list[str], *, limit: int) -> list[RelatedItem
 
 
 def cached_panel(
-    name: str, canonical_url: str, fn: callable, *, force: bool = False
+    name: str, canonical_url: str, fn: Callable[[], Any], *, force: bool = False
 ) -> Any:
     """Memoise a lazy-panel computation by (name, canonical_url, token scope).
 
@@ -2018,23 +2024,33 @@ def cached_panel(
     ``_PANEL_CACHE_TTL`` seconds so backlinks can pick up newly-added
     references on the next refresh. ``force=True`` skips the read and
     recomputes, refreshing the cached value (used by on-demand refresh).
-    """
-    import time
 
+    A result computed while a backing store failed (SPARQL / Neo4j /
+    OpenSearch swallowed an error — see ``stores.track_failures``) is returned
+    but **not** cached: the "empty" it produced means "couldn't ask", and the
+    next request should ask again rather than serve that for five minutes.
+    Concurrent requests for the same key run ``fn`` once and share the result.
+    """
     # The token's graph ceiling is part of the key: a panel computed for an
     # unrestricted (admin) request must never be served to a scoped token,
     # nor one scope's result to another.
-    from .stores import get_scope_graphs
+    key = (name, canonical_url, tuple(sorted(stores.get_scope_graphs())))
+    failed = False
 
-    key = (name, canonical_url, tuple(sorted(get_scope_graphs())))
-    now = time.monotonic()
-    hit = _PANEL_CACHE.get(key)
-    if not force and hit is not None and (now - hit[0]) < _PANEL_CACHE_TTL:
-        return hit[1]
-    value = fn()
-    # Drop arbitrary entries when bounded.
-    if len(_PANEL_CACHE) >= _PANEL_CACHE_MAX:
-        for k in list(_PANEL_CACHE)[: _PANEL_CACHE_MAX // 2]:
-            _PANEL_CACHE.pop(k, None)
-    _PANEL_CACHE[key] = (now, value)
-    return value
+    def _tracked() -> Any:
+        nonlocal failed
+        with stores.track_failures() as failures:
+            value = fn()
+        if failures:
+            failed = True
+            log.warning(
+                "panel %s for %s computed with a failing store (%s) — not cached",
+                name,
+                canonical_url,
+                failures.summary(),
+            )
+        return value
+
+    return _PANEL_CACHE.get_or_compute(
+        key, _tracked, cache_if=lambda _value: not failed, force=force
+    )

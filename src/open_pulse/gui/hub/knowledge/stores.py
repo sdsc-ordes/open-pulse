@@ -8,16 +8,187 @@ readable.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
+import functools
 import logging
 import re
-from typing import Any
+import threading
+from collections.abc import Callable, Iterator
+from typing import Any, TypeVar
 
 import httpx
 
 from ..auth import get_settings
 
 log = logging.getLogger(__name__)
+
+# ── Backend-failure tracking ─────────────────────────────────────────────
+#
+# ``sparql_select`` / ``neo4j_run`` / the OpenSearch ``_post`` deliberately
+# never raise: a store that is down must not take the page with it, and dozens
+# of call sites rely on getting a plain list back. The price was that a 6 s
+# timeout looked exactly like "no data" — and got rendered (and cached) as a
+# real zero. So the helpers keep their return type but *also* report every
+# swallowed error to the collector(s) active in the calling context; callers
+# that care (metric compute, caches) open one with :func:`track_failures` and
+# check it afterwards.
+
+
+class BackendFailure:
+    """One swallowed backend error: which store, and a short public reason
+    (``"timeout"``, ``"unreachable"``, ``"HTTP 503"``, …). The reason is safe
+    to show to users — never the raw exception text, which can carry URLs."""
+
+    __slots__ = ("backend", "reason")
+
+    def __init__(self, backend: str, reason: str) -> None:
+        self.backend = backend
+        self.reason = reason
+
+    def __str__(self) -> str:
+        return f"{self.backend} {self.reason}"
+
+    def __repr__(self) -> str:
+        return f"BackendFailure({self.backend!r}, {self.reason!r})"
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, BackendFailure) and (self.backend, self.reason) == (
+            other.backend,
+            other.reason,
+        )
+
+    def __hash__(self) -> int:
+        return hash((self.backend, self.reason))
+
+
+class FailureLog:
+    """Thread-safe collector of :class:`BackendFailure` for one tracked scope.
+
+    The *object* is shared by reference: every thread that has it in its
+    context (the opening thread, ``asyncio.to_thread`` children, pool workers
+    wrapped with :func:`carry_failures`) appends to the same list. Falsy while
+    nothing failed, so ``if failures:`` reads naturally.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._items: list[BackendFailure] = []
+
+    def add(self, failure: BackendFailure) -> None:
+        with self._lock:
+            self._items.append(failure)
+
+    def snapshot(self) -> list[BackendFailure]:
+        with self._lock:
+            return list(self._items)
+
+    def __bool__(self) -> bool:
+        with self._lock:
+            return bool(self._items)
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._items)
+
+    def __iter__(self) -> Iterator[BackendFailure]:
+        return iter(self.snapshot())
+
+    @property
+    def backends(self) -> list[str]:
+        """Distinct failing backends, in first-seen order."""
+        return list(dict.fromkeys(f.backend for f in self.snapshot()))
+
+    def summary(self) -> str:
+        """Short de-duplicated description, e.g. ``"sparql timeout; neo4j
+        unreachable"``. Empty string when nothing failed."""
+        return "; ".join(dict.fromkeys(str(f) for f in self.snapshot()))
+
+
+# Every collector open in the current context, outermost first. A failure is
+# appended to *all* of them, so an outer scope (a cache deciding whether to
+# store a panel) still sees what an inner one (one metric's compute) recorded.
+_failure_logs: contextvars.ContextVar[tuple[FailureLog, ...]] = contextvars.ContextVar(
+    "op_failure_logs", default=()
+)
+
+
+@contextlib.contextmanager
+def track_failures() -> Iterator[FailureLog]:
+    """Collect the backend failures swallowed while the block runs::
+
+        with stores.track_failures() as failures:
+            rows = stores.sparql_select(q)
+        if failures:  # rows == [] means "store down", not "no data"
+            ...
+
+    Scopes nest (each sees its own failures plus those of scopes opened inside
+    it). The collector follows the context into ``asyncio.to_thread`` on its
+    own; ``ThreadPoolExecutor`` workers do **not** inherit contextvars, so wrap
+    what you submit with :func:`carry_failures`.
+    """
+    log_ = FailureLog()
+    token = _failure_logs.set((*_failure_logs.get(), log_))
+    try:
+        yield log_
+    finally:
+        _failure_logs.reset(token)
+
+
+def record_failure(backend: str, reason: str) -> None:
+    """Report a swallowed backend error to every active :func:`track_failures`
+    scope. A no-op when nobody is tracking."""
+    logs = _failure_logs.get()
+    if not logs:
+        return
+    failure = BackendFailure(backend, reason)
+    for log_ in logs:
+        log_.add(failure)
+
+
+_T = TypeVar("_T")
+
+
+def carry_failures(fn: Callable[..., _T]) -> Callable[..., _T]:
+    """Bind the caller's active failure collectors to ``fn`` so it still
+    reports to them when run on another thread::
+
+        pool.submit(stores.carry_failures(work), arg)
+        pool.map(stores.carry_failures(work), items)
+
+    Only the failure collectors are carried — deliberately *not* the whole
+    context, so this never changes which named graphs a worker queries.
+    Call it in the submitting thread (that is when the collectors are read).
+    """
+    logs = _failure_logs.get()
+
+    @functools.wraps(fn)
+    def _carried(*args: Any, **kwargs: Any) -> _T:
+        token = _failure_logs.set(logs)
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _failure_logs.reset(token)
+
+    return _carried
+
+
+def failure_reason(exc: BaseException) -> str:
+    """Short, user-safe reason for a swallowed exception."""
+    if isinstance(exc, (httpx.TimeoutException, TimeoutError)):
+        return "timeout"
+    if isinstance(exc, (httpx.TransportError, ConnectionError)):
+        return "unreachable"
+    name = type(exc).__name__
+    lowered = name.lower()
+    if "timeout" in lowered or "timedout" in lowered:
+        return "timeout"
+    if "unavailable" in lowered or "connection" in lowered:
+        return "unreachable"
+    if "auth" in lowered:
+        return "authentication failed"
+    return f"error ({name})"
+
 
 # Per-request RDF named graph the hub should scope its SPARQL probes to.
 # Empty → query the store's default graph (today's behaviour). Set per
@@ -190,7 +361,9 @@ def sparql_select(query: str) -> list[dict[str, Any]]:
     Returns the ``bindings`` list (each row is a ``{var: {"value": ...}}``
     map), or an empty list when the store is unreachable / returns
     a non-200. Errors are logged, never raised — a missing store
-    must not block the hub from rendering the rest of the page.
+    must not block the hub from rendering the rest of the page. They are
+    also reported to the active :func:`track_failures` scope, which is how a
+    caller tells "store down" from "no rows".
     """
     settings = get_settings()
     url = settings.sparql_url.rstrip("/")
@@ -221,13 +394,17 @@ def sparql_select(query: str) -> list[dict[str, Any]]:
         )
     except httpx.HTTPError as exc:
         log.warning("sparql request failed: %s", exc)
+        record_failure("sparql", failure_reason(exc))
         return []
     if r.status_code != 200:
         log.warning("sparql HTTP %s: %s", r.status_code, r.text[:200])
+        record_failure("sparql", f"HTTP {r.status_code}")
         return []
     try:
         body = r.json()
     except ValueError:
+        log.warning("sparql returned a non-JSON body")
+        record_failure("sparql", "invalid response")
         return []
     return list((body.get("results") or {}).get("bindings") or [])
 
@@ -261,7 +438,9 @@ def neo4j_run(
 
     Importing the neo4j driver is deferred so the hub can boot without
     the extra dep (mostly relevant in unit tests where the driver
-    isn't installed). Failures degrade to an empty result.
+    isn't installed). Failures degrade to an empty result and are reported
+    to the active :func:`track_failures` scope; an unconfigured store
+    (no ``neo4j_url``) is not a failure.
 
     Values must be passed through ``params`` (``$name`` placeholders), never
     spliced into ``cypher``. The query runs in a read-only transaction with
@@ -278,7 +457,10 @@ def neo4j_run(
             unit_of_work,
         )
     except ImportError:
-        log.info("neo4j driver not installed; skipping Cypher lookup")
+        # A store is configured but we cannot talk to it: that is a failure,
+        # not an empty graph.
+        log.warning("neo4j driver not installed; skipping Cypher lookup")
+        record_failure("neo4j", "driver not installed")
         return []
 
     try:
@@ -296,6 +478,7 @@ def neo4j_run(
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("neo4j driver init failed: %s", exc)
+        record_failure("neo4j", failure_reason(exc))
         return []
 
     # Managed *read* transaction: every hub lookup through this helper is
@@ -311,6 +494,7 @@ def neo4j_run(
             return session.execute_read(_read_tx)
     except Exception as exc:  # noqa: BLE001
         log.warning("neo4j query failed: %s", exc)
+        record_failure("neo4j", failure_reason(exc))
         return []
     finally:
         try:
