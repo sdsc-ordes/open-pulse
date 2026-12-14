@@ -1,54 +1,55 @@
 # Open Pulse website
 
-Everything published at <https://sdsc-ordes.github.io/open-pulse/> (and
-mirrored to <https://openpulse.science>) lives in this folder:
+The Open Pulse website, published at <https://sdsc-ordes.github.io/open-pulse/>
+(and mirrored to <https://openpulse.science>), lives in this folder:
 
 ```text
 docs/
-  landing/              static landing page + browser tools   → site root
+  landing/        the homepage (static, no build step)       → /
     index.html  assets/  statics/  data/
     env-wizard/  node-builder/  env-builder.html
-  docusaurus/           Docusaurus documentation project      → /docs/
-    content/            docs overview (new guides go here)    → /docs/
-    epfl-docs/          EPFL deployment docs                  → /docs/epfl-docs/
-    src/  static/       theme CSS, components, images
-    docusaurus.config.js  sidebars.js  sidebars-epfl.js
-  reference/  superpowers/   internal design notes (not published)
+  open-pulse/     Open Pulse docs, Markdown (new guides here) → /docs/
+  epfl/           EPFL deployment docs, Markdown              (not published, kept for reference)
+  site/           Docusaurus setup only: no content of its own
+    docusaurus.config.js  sidebars.js
+    src/  static/   theme CSS, components, images
+  internal/       internal design notes (not published)
 ```
 
 Both parts follow the SDSC UI kit (current guidelines:
 <https://docs.datascience.ch/design-guidelines/>, agent skill in the
 SDSC documentation repo): Primary blue `#26235c`, Secondary blue
 `#5561a6` and the blue scale, Space Grotesk + Switzer, 4px radius, no
-green accent. The docs theme is in `docusaurus/src/css/custom.css`; the
+green accent. The docs theme is in `site/src/css/custom.css`; the
 landing styles are in `landing/assets/css/landing.css`.
+
+## Local preview
+
+One command, from the repo root, serves everything like the deployed site:
+
+```bash
+(cd docs/site && pnpm install)   # once
+node scripts/dev-site.mjs         # http://localhost:8080/  (docs at /docs/)
+```
+
+Docs edits hot-reload; landing edits show on refresh. Production build
+(fails on broken links): `cd docs/site && pnpm build`.
 
 ## Documentation (Docusaurus)
 
-```bash
-cd docs/docusaurus
-pnpm install
-pnpm start        # http://localhost:3000/docs/ with hot reload
-pnpm build        # production build into build/, fails on broken links
-```
+Add a page by dropping a Markdown file into `open-pulse/`; its sidebar is
+generated from the folder structure.
+
+The EPFL deployment docs in `epfl/` live in the repo as plain Markdown
+(readable on GitHub) but are not built or linked from the website.
 
 `DOCS_BASE_URL` sets where the docs are served: `/docs/` by default
-(local, openpulse.science, the self-hosted edge proxy) and
+(local, openpulse.science) and
 `/open-pulse/docs/` on GitHub Pages.
-
-Add a page by dropping a Markdown file into `content/`; its sidebar is
-generated from the folder structure. The EPFL deployment docs have their
-own sidebar in `sidebars-epfl.js`. They used to be served at the docs root
-(for example `/docs/getting-started/`); those URLs redirect to
-`/docs/epfl-docs/…`.
 
 ## Landing page
 
-No build step. Preview it with any static server:
-
-```bash
-python3 -m http.server 8765 --directory docs/landing
-```
+No build step; `scripts/dev-site.mjs` serves it at `/`.
 
 - `landing/index.html` — content (hero, get started, repositories, news,
   people, partners).
@@ -63,7 +64,7 @@ python3 -m http.server 8765 --directory docs/landing
   setting until the visitor picks one).
 
 The landing links to the docs with `./docs/`, so the two only line up once
-assembled (see below).
+assembled (see below), or through `scripts/dev-site.mjs`.
 
 ## How the site is assembled
 
@@ -72,8 +73,8 @@ openpulse.science) build the docs and combine:
 
 ```text
 _site/          ← docs/landing/
-_site/docs/     ← docs/docusaurus/build/
+_site/docs/     ← docs/site/build/
 ```
 
-`scripts/build-edge-docs.sh` builds only the docs for the self-hosted edge
-proxy, where the hub owns `/` and Caddy serves the docs at `/docs/`.
+Self-hosted nodes don't serve their own copy: the edge proxy redirects
+`/docs` to <https://openpulse.science/docs/>.

@@ -26,7 +26,7 @@ consumed as container images; there is nothing else to clone.
   The project supports 3.11, 3.12 and 3.13.
 - **Docker** + Docker Compose for running the stack (and for the
   `docker-validate` CI job).
-- **Node.js 18+** with `pnpm` if you intend to touch `docs/docusaurus/`.
+- **Node.js 18+** with `pnpm` if you intend to touch `docs/site/`.
 - **`just`** (optional but recommended) — runs the same composite gates
   CI runs.
 
@@ -67,7 +67,7 @@ Without `just`, the equivalent calls are:
 
 ```bash
 npx markdownlint-cli2 --config .markdownlint.jsonc --fix \
-    "**/*.md" "#docs/docusaurus/node_modules/**" "#.venv/**" "#.venv-matrix/**"
+    "**/*.md" "#docs/site/node_modules/**" "#.venv/**" "#.venv-matrix/**"
 uv run --with pre-commit pre-commit run --all-files
 uv sync --group dev --group test
 uv run --with pytest-cov pytest -q --cov=src \
@@ -76,22 +76,9 @@ uv run --with pytest-cov pytest -q --cov=src \
 
 ## Working on the docs site
 
-The Docusaurus site under `docs/docusaurus/` is independent of the Python
-project. Install deps once and you can iterate with hot reload:
-
-```bash
-cd docs/docusaurus
-pnpm install
-pnpm start                          # http://localhost:3000/docs/
-pnpm build                          # production build + broken-link check
-```
-
-The docs are served under `/docs/` by default. GitHub Pages serves them
-under `/open-pulse/docs/`, so CI sets `DOCS_BASE_URL=/open-pulse/docs/`.
-
-The landing page in `docs/landing/` is plain HTML, CSS and JavaScript with
-no build step. Preview it with any static server, for example
-`python3 -m http.server 8765 --directory docs/landing`.
+The website (landing + docs) is independent of the Python project. See
+[`docs/README.md`](https://github.com/sdsc-ordes/open-pulse/blob/main/docs/README.md)
+for the folder layout and local preview.
 
 ## Branching, commits, PRs
 
@@ -124,7 +111,9 @@ A high-level orientation; the authoritative map is
 | `infra/open-pulse-stack/`           | `docker-compose.yml` + overlays (`cli`, `grimoirelab`) and GrimoireLab assets.                   |
 | `infra/services/`                   | Single-service deployment references (Neo4j, Oxigraph, sparql-proxy, …).                         |
 | `tools/images/Dockerfile-open-pulse`| The unified image used as cli / orchestrator / hub.                                              |
-| `docs/docusaurus/`                  | This Docusaurus documentation site (these pages are in `epfl-docs/`).                            |
+| `docs/epfl/`                        | These EPFL deployment docs (Markdown, not published).                                            |
+| `docs/open-pulse/`                  | Open Pulse docs (Markdown).                                                                      |
+| `docs/site/`                        | Docusaurus setup (config, sidebars, theme) that builds `docs/open-pulse/`.                       |
 | `docs/landing/`                     | Static landing + the `node-builder` and `env-wizard` browser apps.                               |
 | `scripts/op`                        | Host-side wrapper that `docker exec`s into `open-pulse-cli`.                                     |
 | `tests/`                            | Pytest suites (mock-based; no live-container integration tests yet).                             |
@@ -134,7 +123,7 @@ A high-level orientation; the authoritative map is
 Open Pulse is meant to be used by researchers, not only operators. If
 you have built something on top of the data — a notebook, a paper, a
 visualisation — open a PR adding it under
-[`docs/docusaurus/epfl-docs/use-cases/`](../use-cases/index.md) or open a
+[`docs/epfl/use-cases/`](../use-cases/index.md) or open a
 [Discussion](https://github.com/sdsc-ordes/open-pulse/discussions). The
 maintainers will help shape it into a documented use case.
 

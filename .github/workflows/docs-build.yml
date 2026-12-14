@@ -7,6 +7,8 @@ on:
       - docs
     paths:
       - "docs/**"
+      - "!docs/epfl/**"      # kept in the repo, not built
+      - "!docs/internal/**"
       - ".github/workflows/docs-build.yml"
   push:
     branches:
@@ -14,6 +16,8 @@ on:
       - docs
     paths:
       - "docs/**"
+      - "!docs/epfl/**"      # kept in the repo, not built
+      - "!docs/internal/**"
       - ".github/workflows/docs-build.yml"
 
 permissions:
@@ -34,7 +38,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: docs/docusaurus
+        working-directory: docs/site
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -49,7 +53,7 @@ jobs:
         with:
           node-version: "24"
           cache: pnpm
-          cache-dependency-path: docs/docusaurus/pnpm-lock.yaml
+          cache-dependency-path: docs/site/pnpm-lock.yaml
 
       - name: Install docs dependencies
         run: pnpm install --frozen-lockfile
@@ -64,5 +68,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: docs-preview-${{ github.event.pull_request.number }}
-          path: docs/docusaurus/build
+          path: docs/site/build
           if-no-files-found: error

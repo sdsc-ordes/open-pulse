@@ -237,8 +237,9 @@ Two extra knobs for production deploys:
 
 ## Docs
 
-- Docusaurus project: `docs/docusaurus/` (overview in `content/`, EPFL deployment docs in `epfl-docs/`)
-- Docs index: `docs/docusaurus/content/index.mdx`
+- Open Pulse docs (Markdown): `docs/open-pulse/`
+- EPFL deployment docs (Markdown, not published): `docs/epfl/`
+- Docusaurus setup (config, theme): `docs/site/`
 - Static landing page: `docs/landing/`
 - Container build / hub usage: `tools/images/README.md`
 - Compose model: `infra/open-pulse-stack/README.md`

@@ -2,25 +2,20 @@
 
 const { themes: prismThemes } = require("prism-react-renderer");
 
-// Docusaurus project for the Open Pulse documentation, styled with the SDSC
-// UI kit (src/css/custom.css). Two sets of docs:
-//
-//   content/     main documentation (overview; new guides go here) → <base>
-//   epfl-docs/   EPFL deployment docs                               → <base>epfl-docs/
-//
-// The static landing page lives next to this project in docs/landing/ and is
-// assembled with this build at deploy time:
-//
-//   <site>/          ← docs/landing/            (static HTML landing + browser tools)
-//   <site>/docs/     ← docs/docusaurus/build/   (this Docusaurus site)
+// Docusaurus setup for the Open Pulse docs (docs/open-pulse/), styled with the
+// SDSC UI kit (src/css/custom.css). Folder layout and how the landing and this
+// build are assembled: docs/README.md.
 //
 // DOCS_BASE_URL sets where the docs are served:
-//   /docs/              local `pnpm start`, openpulse.science, the edge proxy
+//   /docs/              local dev (node scripts/dev-site.mjs), openpulse.science
 //   /open-pulse/docs/   GitHub Pages (sdsc-ordes.github.io/open-pulse/)
 const baseUrl = process.env.DOCS_BASE_URL || "/docs/";
-// The landing lives one level above the docs. On the self-hosted edge proxy
-// that URL is the hub instead, which is still the right "back" target.
+// The landing lives one level above the docs.
 const landingHref = baseUrl.replace(/docs\/$/, "");
+// Docusaurus prefixes baseUrl to every protocol-less link, so links that leave
+// the docs (to the landing) are written as raw HTML items instead.
+const landingLink = (path, label, cls) => `<a href="${landingHref}${path}" class="${cls}">${label}</a>`;
+const navLink = "navbar__item navbar__link";
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -77,7 +72,7 @@ const config = {
       /** @type {import('@docusaurus/preset-classic').Options} */
       ({
         docs: {
-          path: "content",
+          path: "../open-pulse",
           sidebarPath: require.resolve("./sidebars.js"),
           routeBasePath: "/"
         },
@@ -87,33 +82,6 @@ const config = {
           customCss: require.resolve("./src/css/custom.css")
         }
       })
-    ]
-  ],
-
-  plugins: [
-    [
-      "@docusaurus/plugin-content-docs",
-      {
-        id: "epfl",
-        path: "epfl-docs",
-        routeBasePath: "epfl-docs",
-        sidebarPath: require.resolve("./sidebars-epfl.js")
-      }
-    ],
-    [
-      // The EPFL docs used to live at the docs root (e.g. <base>getting-started/).
-      // Keep those URLs working by redirecting them to <base>epfl-docs/….
-      "@docusaurus/plugin-client-redirects",
-      {
-        createRedirects(existingPath) {
-          const marker = "/epfl-docs/";
-          const i = existingPath.indexOf(marker);
-          if (i === -1) return undefined;
-          const rest = existingPath.slice(i + marker.length);
-          if (!rest) return undefined; // the old root is now the docs overview
-          return [existingPath.slice(0, i) + "/" + rest];
-        }
-      }
     ]
   ],
 
@@ -136,11 +104,10 @@ const config = {
         },
         items: [
           { type: "docSidebar", sidebarId: "docsSidebar", label: "Overview", position: "left" },
-          { type: "docSidebar", sidebarId: "epflSidebar", docsPluginId: "epfl", label: "EPFL deployment", position: "left" },
-          { href: landingHref, label: "Open Pulse home", position: "right", target: "_self" },
+          { type: "html", position: "right", value: landingLink("", "Open Pulse home", navLink) },
           { href: "https://github.com/sdsc-ordes/open-pulse", label: "GitHub", position: "right" },
           // SDSC header signature: one filled primary CTA on the right.
-          { to: "/epfl-docs/getting-started", label: "Get started", position: "right", className: "navbar__cta" }
+          { type: "html", position: "right", value: landingLink("#get-started", "Get started", `${navLink} navbar__cta`) }
         ]
       },
       footer: {
@@ -150,15 +117,14 @@ const config = {
             title: "Documentation",
             items: [
               { label: "Overview", to: "/" },
-              { label: "Getting started", to: "/epfl-docs/getting-started" },
-              { label: "Architecture", to: "/epfl-docs/architecture" },
-              { label: "Register a node", to: "/epfl-docs/operations/register-a-node" }
+              { html: landingLink("#get-started", "Get started", "footer__link-item") },
+              { html: landingLink("node-builder/", "Add your node", "footer__link-item") }
             ]
           },
           {
             title: "Community",
             items: [
-              { label: "Contributing", to: "/epfl-docs/contributing" },
+              { label: "Contributing", href: "https://github.com/sdsc-ordes/open-pulse/blob/main/CONTRIBUTING.md" },
               { label: "sdsc-ordes on GitHub", href: "https://github.com/sdsc-ordes" },
               { label: "EPFL-Open-Science on GitHub", href: "https://github.com/EPFL-Open-Science" }
             ]

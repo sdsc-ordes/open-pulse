@@ -115,9 +115,11 @@ open-pulse/
 
   docs/                       # Everything published to GitHub Pages / openpulse.science
     landing/                  # Static landing + env-wizard / node-builder tools (no build)
-    docusaurus/               # Docusaurus docs site (SDSC theme in src/css/custom.css)
-      content/                # Docs overview (new guides go here)
-      epfl-docs/              # EPFL deployment docs (Markdown)
+    open-pulse/               # Open Pulse docs (Markdown, new guides go here) → /docs/
+    epfl/                     # EPFL deployment docs (Markdown; kept, not published)
+    site/                     # Docusaurus setup only: config, sidebars, theme
+                              # (SDSC theme in src/css/custom.css); builds open-pulse/
+    internal/                 # Internal design notes (not published)
   .devcontainer/              # VS Code/Cursor devcontainer config (Python + uv)
   .github/workflows/          # ci.yml · docker-validate.yml · release.yml · docs-*
 ```
@@ -329,7 +331,7 @@ read-only at `/data` inside the hub so DuckDB can read other services' files.
 - Python ≥ 3.11
 - uv
 - Docker + Docker Compose
-- pnpm + Node 20 (docs/docusaurus/ only)
+- pnpm + Node 20 (docs/site/ only; `node scripts/dev-site.mjs` previews landing + docs)
 
 ### Optional dependency groups
 

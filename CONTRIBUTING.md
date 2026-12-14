@@ -48,7 +48,7 @@ Thanks for helping improve this project.
   - devcontainer image archive
   - release checksums
   - open-pulse wheel artifact
-- Follow `docs/docusaurus/epfl-docs/operations/release-checklist.md` before publishing any draft release.
+- Follow `docs/epfl/operations/release-checklist.md` before publishing any draft release.
 
 ## Local Development Expectations
 

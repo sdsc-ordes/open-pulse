@@ -78,10 +78,10 @@ Thumbs.db
 # JavaScript/docs tooling artifacts
 node_modules/
 # Docusaurus (docs/) build output and caches
-docs/docusaurus/build/
-docs/docusaurus/.docusaurus/
-docs/docusaurus/.cache/
-docs/docusaurus/.pnpm-store/
+docs/site/build/
+docs/site/.docusaurus/
+docs/site/.cache/
+docs/site/.pnpm-store/
 # Pages artifact assembled by the docs workflows (landing + docs build)
 _site/
 
