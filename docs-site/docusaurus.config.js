@@ -80,7 +80,9 @@ const config = {
           { to: "/getting-started", label: "Getting Started", position: "left" },
           { to: "/operations/branch-model", label: "Branch Model", position: "left" },
           {
-            href: landingHref,
+            // pathname:// keeps Docusaurus from treating the landing (which
+            // lives outside the docs baseUrl) as an internal docs route.
+            href: `pathname://${landingHref}`,
             label: "← Open Pulse",
             position: "right"
           },

@@ -3375,9 +3375,7 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
                 ]
             }
         },
-        "aggs": {
-            "reviewed": {"filter": {"range": {"num_review_comments": {"gt": 0}}}}
-        },
+        "aggs": {"reviewed": {"filter": {"range": {"num_review_comments": {"gt": 0}}}}},
     }
     body_text = json.dumps(body, indent=2)
     raw = os_mod._post("/github-pull_enriched/_search", body)
@@ -4582,8 +4580,10 @@ def _metric_test_coverage(
         frac: float | None = int(pct.rstrip("%")) / 100.0
     except ValueError:
         frac = None
-    tone = "good" if frac is not None and frac >= 0.8 else (
-        "warn" if frac is not None and frac >= 0.5 else "danger"
+    tone = (
+        "good"
+        if frac is not None and frac >= 0.8
+        else ("warn" if frac is not None and frac >= 0.5 else "danger")
     )
     src_label = "GME graph" if source == "graph" else "README parse (pre-re-extract)"
     return MetricResult(
@@ -4653,7 +4653,8 @@ def _metric_release_frequency(
                 title=f"GME release scalars for {full}",
                 query=sparql,
                 result_summary=(
-                    f"{count} releases" if count is not None
+                    f"{count} releases"
+                    if count is not None
                     else "no release triple yet (repo not re-extracted with develop GME)"
                 ),
             )
@@ -4877,9 +4878,7 @@ def _metric_license_coverage(
 # ── Metric · Committers ───────────────────────────────────────────────────
 
 
-def _metric_committers(
-    full: str, canonical_url: str, window_days: int
-) -> MetricResult:
+def _metric_committers(full: str, canonical_url: str, window_days: int) -> MetricResult:
     """How many distinct people *committed* code in the window?
 
     CHAOSS "Committers" — distinct committer identities (``Commit_uuid``) on commits
@@ -4912,7 +4911,9 @@ def _metric_committers(
                     "calendar_interval": "month",
                     "min_doc_count": 0,
                 },
-                "aggs": {"unique_committers": {"cardinality": {"field": "Commit_uuid"}}},
+                "aggs": {
+                    "unique_committers": {"cardinality": {"field": "Commit_uuid"}}
+                },
             },
         },
     }
@@ -5660,7 +5661,12 @@ def spec_for(slug: str) -> MetricSpec | None:
 # Neo4j, sparql → SPARQL, opensearch → GrimoireLab; metrics that read the
 # crawler's github_repos DuckDB index are tagged "GitHub index".
 _ENGINE_SOURCE = {"cypher": "Neo4j", "sparql": "SPARQL", "opensearch": "GrimoireLab"}
-METRIC_SOURCE_COLUMNS: tuple[str, ...] = ("Neo4j", "SPARQL", "GrimoireLab", "GitHub index")
+METRIC_SOURCE_COLUMNS: tuple[str, ...] = (
+    "Neo4j",
+    "SPARQL",
+    "GrimoireLab",
+    "GitHub index",
+)
 METRIC_SOURCE_BLURB: dict[str, str] = {
     "Neo4j": "Property-graph queries (Cypher) over the crawler's repo / user / org graph.",
     "SPARQL": "RDF queries against the Oxigraph triple store (schema.org + the OpenPulse ontology).",

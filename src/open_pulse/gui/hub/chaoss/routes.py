@@ -745,12 +745,18 @@ def _metric_numeric(r: metrics_mod.MetricResult) -> float | None:
     v = r.visual or {}
     kind = v.get("kind")
     if kind == "stacked_bar":
-        nums = [s.get("value") for s in (v.get("segments") or [])
-                if isinstance(s.get("value"), (int, float))]
+        nums = [
+            s.get("value")
+            for s in (v.get("segments") or [])
+            if isinstance(s.get("value"), (int, float))
+        ]
         return float(sum(nums)) if nums else None
     if kind == "rank_bars":
-        nums = [i.get("value") for i in (v.get("items") or [])
-                if isinstance(i.get("value"), (int, float))]
+        nums = [
+            i.get("value")
+            for i in (v.get("items") or [])
+            if isinstance(i.get("value"), (int, float))
+        ]
         return float(sum(nums)) if nums else None
     if kind == "donut" and isinstance(v.get("fraction"), (int, float)):
         return float(v["fraction"])
@@ -813,8 +819,11 @@ def _aggregate(slug: str, per_repo: list[tuple[str, float | None]]) -> dict[str,
     return agg
 
 
-def _compute_project(window: int, repos: list[str], specs: list) -> list[tuple[str, dict]]:
+def _compute_project(
+    window: int, repos: list[str], specs: list
+) -> list[tuple[str, dict]]:
     """Compute ``specs`` for every repo in parallel. Returns ``[(full, {slug: result})]``."""
+
     def _one(full: str) -> tuple[str, dict]:
         return full, _compute_repo_specs(full, window, specs)
 
@@ -919,9 +928,7 @@ def chaoss_api_projects() -> dict[str, Any]:
     return {"projects": projects_mod.list_projects()}
 
 
-@router.get(
-    "/api/v1/metrics/chaoss/repos", dependencies=[Depends(maybe_require_auth)]
-)
+@router.get("/api/v1/metrics/chaoss/repos", dependencies=[Depends(maybe_require_auth)])
 def chaoss_api_repos() -> dict[str, list[str]]:
     """Repos the landing picker should suggest — those in the GrimoireLab git
     index or any project (so the dashboard always has data)."""
@@ -983,9 +990,13 @@ def chaoss_api_project_metrics(
     )
     metrics_out: list[dict[str, Any]] = []
     for spec in specs:
-        per_repo = [(full, _metric_numeric(by[spec.slug]) if by.get(spec.slug) else None)
-                    for full, by in computed]
-        metrics_out.append({**_spec_to_dict(spec), "aggregate": _aggregate(spec.slug, per_repo)})
+        per_repo = [
+            (full, _metric_numeric(by[spec.slug]) if by.get(spec.slug) else None)
+            for full, by in computed
+        ]
+        metrics_out.append(
+            {**_spec_to_dict(spec), "aggregate": _aggregate(spec.slug, per_repo)}
+        )
     return {
         "project": project,
         "repo_count": len(repos),
@@ -1075,7 +1086,9 @@ def chaoss_api_project_repositories(
                 {
                     "slug": spec.slug,
                     "value": by[spec.slug].value if by.get(spec.slug) else "—",
-                    "numeric": _metric_numeric(by[spec.slug]) if by.get(spec.slug) else None,
+                    "numeric": _metric_numeric(by[spec.slug])
+                    if by.get(spec.slug)
+                    else None,
                 }
                 for spec in specs
             ],
