@@ -1,0 +1,132 @@
+name: org-site-publish
+
+# Mirrors the landing page (docs/) plus the built Docusaurus site to the
+# organization Pages repo, which serves https://openpulse.science:
+#   the-open-pulse-organization/the-open-pulse-organization.github.io
+#
+# Same content as docs-pages-deploy.yml, but the docs are built for the
+# domain root (baseUrl /docs/) instead of /open-pulse/docs/.
+#
+# Auth (set ONE secret in this repo):
+#   ORG_SITE_TOKEN       fine-grained PAT with Contents: read/write on the
+#                        target repo, or
+#   ORG_SITE_DEPLOY_KEY  private half of an SSH deploy key with write access
+#                        on the target repo (needs deploy keys enabled in
+#                        that organization).
+# The target's CNAME and README.md are owned by that repo and never touched.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - "docs-site/**"
+      - "nodes/**"
+      - "scripts/build-nodes.mjs"
+      - ".github/workflows/org-site-publish.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: org-site-publish
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  TARGET_REPO: the-open-pulse-organization/the-open-pulse-organization.github.io
+  TARGET_BRANCH: main
+
+jobs:
+  publish:
+    name: Build and push to the org Pages repo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Only the canonical repo holds the deploy key; skip on forks.
+    if: github.repository == 'sdsc-ordes/open-pulse'
+    steps:
+      - name: Require push credentials
+        env:
+          HAS_TOKEN: ${{ secrets.ORG_SITE_TOKEN != '' }}
+          HAS_KEY: ${{ secrets.ORG_SITE_DEPLOY_KEY != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != "true" ] && [ "$HAS_KEY" != "true" ]; then
+            echo "::error::Set the ORG_SITE_TOKEN or ORG_SITE_DEPLOY_KEY secret (see the header of this workflow)."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86  # v6.0.10
+        with:
+          version: 9
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: docs-site/pnpm-lock.yaml
+
+      - name: Install docs dependencies
+        working-directory: docs-site
+        run: pnpm install --frozen-lockfile
+
+      - name: Regenerate hosted-nodes manifest from nodes/*.yaml
+        run: node scripts/build-nodes.mjs
+
+      - name: Build Docusaurus for the domain root
+        working-directory: docs-site
+        env:
+          CI: "true"
+          DOCS_BASE_URL: "/docs/"
+          DOCS_SITE_URL: "https://openpulse.science"
+        run: pnpm build
+
+      - name: Assemble site
+        run: |
+          mkdir -p site
+          # Landing: everything under docs/ except repo-internal material.
+          rsync -a \
+            --exclude '/README.md' \
+            --exclude '/docs/' \
+            --exclude '/reference/' \
+            --exclude '/superpowers/' \
+            docs/ site/
+          mkdir -p site/docs
+          cp -R docs-site/build/. site/docs/
+          # Plain static files — skip the Jekyll build on the legacy Pages source.
+          touch site/.nojekyll
+
+      - name: Check out the org Pages repo
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.TARGET_REPO }}
+          ref: ${{ env.TARGET_BRANCH }}
+          token: ${{ secrets.ORG_SITE_TOKEN || github.token }}
+          ssh-key: ${{ secrets.ORG_SITE_DEPLOY_KEY }}
+          path: target
+
+      - name: Sync and push
+        run: |
+          # --delete removes files dropped from the landing; CNAME/README.md
+          # belong to the target repo.
+          rsync -a --delete \
+            --exclude '/.git/' \
+            --exclude '/CNAME' \
+            --exclude '/README.md' \
+            site/ target/
+          cd target
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Org site already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Publish from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}"
+          git push origin "HEAD:${TARGET_BRANCH}"

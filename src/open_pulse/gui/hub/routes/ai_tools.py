@@ -232,10 +232,19 @@ TOOLS_SPEC: list[dict[str, Any]] = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "index": {"type": "string", "description": "Index store name (see list)."},
+                    "index": {
+                        "type": "string",
+                        "description": "Index store name (see list).",
+                    },
                     "query": {"type": "string", "description": "Free-text query."},
-                    "top_k": {"type": "integer", "description": "Max hits (1-50, default 10)."},
-                    "target": {"type": "string", "description": "Entity type for multi-entity indices (optional)."},
+                    "top_k": {
+                        "type": "integer",
+                        "description": "Max hits (1-50, default 10).",
+                    },
+                    "target": {
+                        "type": "string",
+                        "description": "Entity type for multi-entity indices (optional).",
+                    },
                 },
                 "required": ["index", "query"],
             },
@@ -257,7 +266,10 @@ TOOLS_SPEC: list[dict[str, Any]] = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "source_url": {"type": "string", "description": "GitHub repo / user / org URL or handle."},
+                    "source_url": {
+                        "type": "string",
+                        "description": "GitHub repo / user / org URL or handle.",
+                    },
                     "runtime": {
                         "type": "string",
                         "enum": ["rule_based", "hybrid", "llm"],
@@ -288,9 +300,18 @@ TOOLS_SPEC: list[dict[str, Any]] = [
                         "items": {"type": "string"},
                         "description": "Seed nodes: GitHub orgs, users, or owner/repo.",
                     },
-                    "max_rounds": {"type": "integer", "description": "BFS rounds (1-5, default 2)."},
-                    "crawl_dependencies": {"type": "boolean", "description": "Also crawl each repo's dependencies."},
-                    "crawl_dependents": {"type": "boolean", "description": "Also crawl each repo's dependents."},
+                    "max_rounds": {
+                        "type": "integer",
+                        "description": "BFS rounds (1-5, default 2).",
+                    },
+                    "crawl_dependencies": {
+                        "type": "boolean",
+                        "description": "Also crawl each repo's dependencies.",
+                    },
+                    "crawl_dependents": {
+                        "type": "boolean",
+                        "description": "Also crawl each repo's dependents.",
+                    },
                 },
                 "required": ["seeds"],
             },
@@ -313,10 +334,19 @@ TOOLS_SPEC: list[dict[str, Any]] = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "metric": {"type": "string", "description": "Metric slug (omit to list the catalogue)."},
+                    "metric": {
+                        "type": "string",
+                        "description": "Metric slug (omit to list the catalogue).",
+                    },
                     "owner": {"type": "string", "description": "GitHub owner / org."},
-                    "repo": {"type": "string", "description": "GitHub repository name."},
-                    "window": {"type": "integer", "description": "Lookback window in days (default 365)."},
+                    "repo": {
+                        "type": "string",
+                        "description": "GitHub repository name.",
+                    },
+                    "window": {
+                        "type": "integer",
+                        "description": "Lookback window in days (default 365).",
+                    },
                 },
             },
         },
@@ -719,9 +749,7 @@ def _list_files() -> dict[str, Any]:
     if base.is_dir():
         for p in sorted(base.iterdir()):
             if p.is_file():
-                files.append(
-                    {"name": p.name, "size": p.stat().st_size, "path": str(p)}
-                )
+                files.append({"name": p.name, "size": p.stat().st_size, "path": str(p)})
     return {"files": files, "count": len(files), "dir": str(base)}
 
 
@@ -790,7 +818,9 @@ def _run_gme_search(
     except httpx.HTTPError as exc:
         raise ToolError(f"GME search request failed: {exc}") from exc
     if resp.status_code == 404:
-        raise ToolError(f"Unknown index {index!r}. See the index list in the tool description.")
+        raise ToolError(
+            f"Unknown index {index!r}. See the index list in the tool description."
+        )
     if resp.status_code != 200:
         raise ToolError(f"GME search HTTP {resp.status_code}: {resp.text[:300]}")
     hits = (resp.json() or {}).get("hits") or []
@@ -800,7 +830,9 @@ def _run_gme_search(
         out.append(
             {
                 "id": h.get("id"),
-                "score": h.get("rerank_score") if h.get("rerank_score") is not None else h.get("vector_score"),
+                "score": h.get("rerank_score")
+                if h.get("rerank_score") is not None
+                else h.get("vector_score"),
                 "title": pay.get("title") or pay.get("name") or pay.get("full_name"),
                 "url": pay.get("url") or pay.get("html_url"),
                 "payload": pay,
@@ -824,9 +856,7 @@ def _run_extract(source_url: str, runtime: str | None = None) -> dict[str, Any]:
     if runtime:
         rt = str(runtime).lower()
         if rt not in _EXTRACT_RUNTIMES:
-            raise ToolError(
-                "runtime must be rule_based (gimie-only) / hybrid / llm."
-            )
+            raise ToolError("runtime must be rule_based (gimie-only) / hybrid / llm.")
         body["agent_runtime"] = rt
     try:
         resp = httpx.post(

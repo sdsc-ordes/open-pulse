@@ -381,7 +381,9 @@ def collections_for_ref(ref: HubRef, *, budget: float = 9.0) -> list[str]:
     candidates = _candidate_keys(ref)
     if not candidates:
         return []
-    payload_filter = {"should": [{"key": f, "match": {"value": v}} for f, v in candidates]}
+    payload_filter = {
+        "should": [{"key": f, "match": {"value": v}} for f, v in candidates]
+    }
     targets = [c for c, _ in _AUTOCOMPLETE_COLLECTIONS]
     deadline = time.monotonic() + budget
     present: list[str] = []
@@ -744,8 +746,18 @@ def _emoji_for(collection: str) -> str:
 
 
 _SUBTITLE_FIELDS = (
-    "description", "summary", "abstract", "headline", "bio", "tagline",
-    "journal", "author", "owner", "company", "location", "country",
+    "description",
+    "summary",
+    "abstract",
+    "headline",
+    "bio",
+    "tagline",
+    "journal",
+    "author",
+    "owner",
+    "company",
+    "location",
+    "country",
 )
 
 
@@ -804,7 +816,9 @@ def autocomplete(q: str, *, limit: int = 10) -> list[dict[str, str]]:
                 {
                     "title": label,
                     "kind": collection,
-                    "kind_label": _BACKLINK_LABELS.get(collection, collection.replace("_", " ")),
+                    "kind_label": _BACKLINK_LABELS.get(
+                        collection, collection.replace("_", " ")
+                    ),
                     "emoji": _emoji_for(collection),
                     "subtitle": _subtitle_for_point(payload),
                     "source_type": _source_type_for(collection),
@@ -2081,7 +2095,9 @@ def _items_for_github_slugs(slugs: list[str], *, limit: int) -> list[RelatedItem
     return items
 
 
-def cached_panel(name: str, canonical_url: str, fn: callable, *, force: bool = False) -> Any:
+def cached_panel(
+    name: str, canonical_url: str, fn: callable, *, force: bool = False
+) -> Any:
     """Memoise a lazy-panel computation by (name, canonical_url).
 
     The cache lives in the hub process — fine since the data plane is

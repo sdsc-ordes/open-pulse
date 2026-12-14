@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
+
+from open_pulse import __version__
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -20,6 +24,7 @@ from .auth import (
     require_auth,
 )
 from .chaoss import routes as chaoss_routes
+from .deprecation import DeprecationMiddleware
 from .routes import (
     admin,
     ai,
@@ -34,6 +39,8 @@ from .routes import (
     services,
     stack,
     stats,
+    system,
+    users,
 )
 
 _HERE = Path(__file__).parent
@@ -70,6 +77,11 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     lifespan=_lifespan,
 )
+
+# Legacy-path deprecation shim: rewrites pre-v1 paths to their /api/v1 target
+# and stamps Deprecation/Sunset/Link on the way out. Added outermost so the
+# rewrite happens before routing. See .deprecation / docs/reference/api-v1.md.
+app.add_middleware(DeprecationMiddleware)
 
 app.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")
 templates = Jinja2Templates(directory=str(_HERE / "templates"))
@@ -128,6 +140,18 @@ templates.env.globals["sparql_browser_url"] = _settings.sparql_browser_url
 templates.env.globals["opensearch_dashboards_url"] = _settings.opensearch_dashboards_url
 templates.env.globals["crawler_docs_url"] = _settings.crawler_docs_url
 templates.env.globals["extractor_docs_url"] = _settings.extractor_docs_url
+
+# Build / deploy identity — surfaced at GET /version and in the sidebar footer
+# so it's always clear exactly what's running. ``git_sha`` + ``built_at`` are
+# baked into the image at build time (Dockerfile ARGs → env); ``deployed_at`` is
+# stamped when this process starts (the real "deployed" moment).
+_BUILD = {
+    "version": __version__,
+    "git_sha": os.environ.get("OPEN_PULSE_GIT_SHA", "dev"),
+    "built_at": os.environ.get("OPEN_PULSE_BUILT_AT", ""),
+    "deployed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+}
+templates.env.globals["build_info"] = _BUILD
 # Surface HUB_READONLY to every template so the sidebar / action buttons
 # can hide themselves when the deploy is locked down. The matching
 # auth.require_writable dependency enforces the same gate on every
@@ -165,8 +189,10 @@ app.include_router(stack.router)
 app.include_router(stats.router)
 app.include_router(crawler.router)
 app.include_router(extractor.router)
+app.include_router(users.router)
 app.include_router(ai.router)
 app.include_router(admin.router)
+app.include_router(system.router)
 app.include_router(hub.router)
 app.include_router(hub.api)
 app.include_router(chaoss_routes.router)
@@ -202,6 +228,7 @@ async def _login_redirect_for_browsers(request: Request, exc):
         if request.url.query:
             next_url += f"?{request.url.query}"
         from urllib.parse import quote
+
         return RedirectResponse(
             f"/login?next={quote(next_url, safe='/?=&')}",
             status_code=303,
@@ -209,6 +236,7 @@ async def _login_redirect_for_browsers(request: Request, exc):
     # Default JSON 401 (re-raises through FastAPI's default handler).
     from fastapi.exception_handlers import http_exception_handler
     from fastapi import HTTPException
+
     if isinstance(exc, HTTPException):
         return await http_exception_handler(request, exc)
     return Response(
@@ -223,6 +251,15 @@ async def _login_redirect_for_browsers(request: Request, exc):
 def healthz() -> dict[str, str]:
     """Public liveness — used by the compose healthcheck."""
     return {"status": "ok"}
+
+
+@app.get("/version")
+def version() -> dict[str, str]:
+    """Public build/deploy identity: version, source commit, build + deploy time.
+
+    Lets anyone confirm exactly what's running (e.g. is v2.1.0 live in prod?)
+    without guessing."""
+    return _BUILD
 
 
 @app.get("/", response_model=None)
@@ -340,6 +377,16 @@ def logs_page(
     __: None = Depends(require_admin),
 ) -> HTMLResponse:
     return templates.TemplateResponse(request, "logs.html", {"page": "logs"})
+
+
+@app.get("/users", response_class=HTMLResponse)
+def users_page(
+    request: Request,
+    _: None = Depends(require_auth),
+    __: None = Depends(require_admin),
+) -> HTMLResponse:
+    """Admin Users — reader token management + per-token activity."""
+    return templates.TemplateResponse(request, "users.html", {"page": "users"})
 
 
 @app.get("/settings", response_class=HTMLResponse)

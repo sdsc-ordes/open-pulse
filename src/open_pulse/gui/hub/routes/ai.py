@@ -85,9 +85,7 @@ def _resolve_key(override: str | None = None) -> str:
     """
     settings = get_settings()
     return (
-        (override or "").strip()
-        or settings.agent_llm_api_key
-        or settings.llm_api_key
+        (override or "").strip() or settings.agent_llm_api_key or settings.llm_api_key
     )
 
 
@@ -151,9 +149,7 @@ def list_models(
     # (some self-hosted servers); normalise to a list of model dicts.
     raw = body.get("data") if isinstance(body, dict) else body
     raw = raw if isinstance(raw, list) else []
-    available = {
-        (m.get("id") if isinstance(m, dict) else m): m for m in raw
-    }
+    available = {(m.get("id") if isinstance(m, dict) else m): m for m in raw}
     # Narrow to the curated shortlist, keeping only those the endpoint
     # currently offers, in our preferred order. Fall back to the full list
     # if none of the shortlist is available (mis-set endpoint / renamed
@@ -805,9 +801,7 @@ def list_agent_files() -> dict[str, Any]:
     if AGENT_FILES_DIR.is_dir():
         for p in sorted(AGENT_FILES_DIR.iterdir()):
             if p.is_file():
-                files.append(
-                    {"name": p.name, "size": p.stat().st_size, "path": str(p)}
-                )
+                files.append({"name": p.name, "size": p.stat().st_size, "path": str(p)})
     return {"files": files, "dir": str(AGENT_FILES_DIR)}
 
 

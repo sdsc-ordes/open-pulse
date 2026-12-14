@@ -24,7 +24,7 @@ def _aliases(url: str) -> list[str]:
     different pipelines store as the subject IRI."""
     out = [url]
     if url.startswith("https://"):
-        out.append("http://" + url[len("https://"):])
+        out.append("http://" + url[len("https://") :])
     if not url.endswith("/"):
         out.append(url + "/")
     return [u for u in out if "://" in u]
@@ -61,8 +61,13 @@ def _rdf(ref: HubRef) -> dict[str, Any]:
                 present, summary = True, "default graph"
     except Exception as exc:  # noqa: BLE001
         log.info("presence rdf failed: %s", exc)
-    return {"key": "rdf", "label": "RDF graph (Oxigraph)",
-            "present": present, "summary": summary, "items": items}
+    return {
+        "key": "rdf",
+        "label": "RDF graph (Oxigraph)",
+        "present": present,
+        "summary": summary,
+        "items": items,
+    }
 
 
 def _neo4j(ref: HubRef) -> dict[str, Any]:
@@ -82,8 +87,13 @@ def _neo4j(ref: HubRef) -> dict[str, Any]:
             summary = f"{label} node · {degree} edge" + ("" if degree == 1 else "s")
     except Exception as exc:  # noqa: BLE001
         log.info("presence neo4j failed: %s", exc)
-    return {"key": "neo4j", "label": "Neo4j graph",
-            "present": present, "summary": summary, "items": []}
+    return {
+        "key": "neo4j",
+        "label": "Neo4j graph",
+        "present": present,
+        "summary": summary,
+        "items": [],
+    }
 
 
 def _opensearch(ref: HubRef) -> dict[str, Any]:
@@ -93,15 +103,24 @@ def _opensearch(ref: HubRef) -> dict[str, Any]:
         if idx:
             present = True
             total = sum(i["count"] for i in idx)
-            items = [{"label": i["index"], "detail": f"{i['count']:,} docs"} for i in idx]
+            items = [
+                {"label": i["index"], "detail": f"{i['count']:,} docs"} for i in idx
+            ]
             summary = (
-                f"{total:,} doc" + ("" if total == 1 else "s")
-                + f" · {len(idx)} ind" + ("ex" if len(idx) == 1 else "ices")
+                f"{total:,} doc"
+                + ("" if total == 1 else "s")
+                + f" · {len(idx)} ind"
+                + ("ex" if len(idx) == 1 else "ices")
             )
     except Exception as exc:  # noqa: BLE001
         log.info("presence opensearch failed: %s", exc)
-    return {"key": "opensearch", "label": "OpenSearch (GrimoireLab)",
-            "present": present, "summary": summary, "items": items}
+    return {
+        "key": "opensearch",
+        "label": "OpenSearch (GrimoireLab)",
+        "present": present,
+        "summary": summary,
+        "items": items,
+    }
 
 
 def _duckdb(ref: HubRef) -> dict[str, Any]:
@@ -116,8 +135,13 @@ def _duckdb(ref: HubRef) -> dict[str, Any]:
             summary = f"{len(cols)} table" + ("" if len(cols) == 1 else "s")
     except Exception as exc:  # noqa: BLE001
         log.info("presence duckdb failed: %s", exc)
-    return {"key": "duckdb", "label": "Catalog index (DuckDB)",
-            "present": present, "summary": summary, "items": items}
+    return {
+        "key": "duckdb",
+        "label": "Catalog index (DuckDB)",
+        "present": present,
+        "summary": summary,
+        "items": items,
+    }
 
 
 def gather(ref: HubRef) -> list[dict[str, Any]]:

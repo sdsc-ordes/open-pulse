@@ -11,7 +11,9 @@ const config = {
   title: "Open Pulse Docs",
   tagline: "Open-source ecosystem monitoring — documentation",
 
-  url: "https://sdsc-ordes.github.io",
+  // DOCS_SITE_URL lets a deploy target with its own domain (e.g. the
+  // openpulse.science org site) emit correct canonical/sitemap URLs.
+  url: process.env.DOCS_SITE_URL || "https://sdsc-ordes.github.io",
   baseUrl,
 
   organizationName: "sdsc-ordes",
@@ -78,7 +80,9 @@ const config = {
           { to: "/getting-started", label: "Getting Started", position: "left" },
           { to: "/operations/branch-model", label: "Branch Model", position: "left" },
           {
-            href: landingHref,
+            // pathname:// keeps Docusaurus from treating the landing (which
+            // lives outside the docs baseUrl) as an internal docs route.
+            href: `pathname://${landingHref}`,
             label: "← Open Pulse",
             position: "right"
           },

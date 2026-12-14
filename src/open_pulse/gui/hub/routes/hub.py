@@ -39,6 +39,7 @@ from fastapi.responses import (
 from fastapi.templating import Jinja2Templates
 
 from ..auth import get_settings, maybe_require_auth
+from .. import tokens
 from ..knowledge import catalog as catalog_mod
 from ..knowledge import facets as facets_mod
 from ..knowledge import duckdb_browser
@@ -300,7 +301,10 @@ _COLLECTION_LABELS: dict[str, tuple[str, str]] = {
     "gitlab_ethz_projects": ("GitLab ETHZ projects", "gitlab.ethz.ch"),
     "gitlab_ethz_users": ("GitLab ETHZ users", "gitlab.ethz.ch"),
     "gitlab_datascience_groups": ("GitLab DataScience groups", "gitlab.datascience.ch"),
-    "gitlab_datascience_projects": ("GitLab DataScience projects", "gitlab.datascience.ch"),
+    "gitlab_datascience_projects": (
+        "GitLab DataScience projects",
+        "gitlab.datascience.ch",
+    ),
     "gitlab_datascience_users": ("GitLab DataScience users", "gitlab.datascience.ch"),
 }
 
@@ -600,8 +604,13 @@ def _csv(v: str) -> list[str]:
 
 @router.get("/api/hub/catalog", dependencies=[Depends(maybe_require_auth)])
 def api_catalog(
-    type: str = "", source: str = "", q: str = "", sort: str = "",
-    lang: str = "", graph: str = "", page: int = 1,
+    type: str = "",
+    source: str = "",
+    q: str = "",
+    sort: str = "",
+    lang: str = "",
+    graph: str = "",
+    page: int = 1,
 ) -> dict[str, Any]:
     """A page of normalised catalog items across the in-scope stores.
 
@@ -616,8 +625,13 @@ def api_catalog(
     except (ValueError, TypeError):
         graph_sel = {}
     return catalog_mod.browse(
-        types=_csv(type), sources=_csv(source), q=q, sort=sort,
-        langs=_csv(lang), graph=graph_sel, page=page,
+        types=_csv(type),
+        sources=_csv(source),
+        q=q,
+        sort=sort,
+        langs=_csv(lang),
+        graph=graph_sel,
+        page=page,
     )
 
 
@@ -855,6 +869,15 @@ async def resolve_stream(
     # ``asyncio.to_thread`` hands the worker carries it into the
     # SPARQL probes. Harmless no-op when unset / malformed.
     stores.set_active_graph(graph)
+
+    # Apply the caller's per-token graph ceiling (Phase 1 data scoping): a
+    # scoped reader token only ever reads its allowed named graphs. Set in this
+    # async context so ``asyncio.to_thread`` carries it into every SPARQL probe
+    # (enforced at the Oxigraph endpoint — see stores.sparql_select). Empty for
+    # admin / full readers.
+    stores.set_scope_graphs(
+        tokens.token_scope_graphs(getattr(request.state, "token_id", None))
+    )
 
     # Defer the LLM narrative: build + ship the body first, then compose the
     # narrative and stream it in (see the "narrative" event below). This is
@@ -1535,8 +1558,14 @@ async def hub_chaoss(request: Request, ref: str) -> HTMLResponse:
     is_repo = parsed.host == "github.com" and parsed.path.count("/") == 1
     if not is_repo:
         return templates.TemplateResponse(
-            request, "hub/_chaoss_body.html",
-            {"metrics": [], "full": "", "window": _CHAOSS_PANEL_WINDOW, "window_label": ""},
+            request,
+            "hub/_chaoss_body.html",
+            {
+                "metrics": [],
+                "full": "",
+                "window": _CHAOSS_PANEL_WINDOW,
+                "window_label": "",
+            },
         )
 
     from ..chaoss import metrics as chaoss_metrics  # lazy — heavy import
@@ -1546,6 +1575,7 @@ async def hub_chaoss(request: Request, ref: str) -> HTMLResponse:
 
     metrics = _CHAOSS_PANEL_CACHE.get(canonical)
     if metrics is None:
+
         def _compute(slug: str) -> dict[str, Any] | None:
             spec = chaoss_metrics.spec_for(slug)
             if spec is None:
@@ -1556,9 +1586,13 @@ async def hub_chaoss(request: Request, ref: str) -> HTMLResponse:
                 log.info("chaoss panel metric %s failed for %s: %s", slug, full, exc)
                 return None
             return {
-                "slug": slug, "name": spec.name, "category": spec.category,
-                "value": r.value, "label": r.label,
-                "secondary": r.secondary, "tone": r.headline_tone or "",
+                "slug": slug,
+                "name": spec.name,
+                "category": spec.category,
+                "value": r.value,
+                "label": r.label,
+                "secondary": r.secondary,
+                "tone": r.headline_tone or "",
             }
 
         results = await asyncio.gather(
@@ -1570,9 +1604,11 @@ async def hub_chaoss(request: Request, ref: str) -> HTMLResponse:
         _CHAOSS_PANEL_CACHE[canonical] = metrics
 
     return templates.TemplateResponse(
-        request, "hub/_chaoss_body.html",
+        request,
+        "hub/_chaoss_body.html",
         {
-            "metrics": metrics, "full": full,
+            "metrics": metrics,
+            "full": full,
             "window": _CHAOSS_PANEL_WINDOW,
             "window_label": chaoss_metrics.window_label(_CHAOSS_PANEL_WINDOW),
         },
@@ -1585,6 +1621,7 @@ def hub_graphs() -> dict[str, Any]:
 
     Each entry: ``{iri, count, label}`` where ``label`` is the compact
     part after ``/graph/``. Cached briefly via the panel cache."""
+
     def _gather() -> list[dict[str, Any]]:
         out = []
         for g in stores.list_named_graphs():

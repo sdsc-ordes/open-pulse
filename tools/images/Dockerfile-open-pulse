@@ -13,7 +13,7 @@
 #            (used by the cli orchestrator container so we can `docker exec`
 #            into it; in compose this is a one-line `entrypoint:` override.)
 
-FROM python:3.11-slim-bookworm
+FROM python:3.13-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -26,7 +26,7 @@ ARG UV_VERSION=0.8.15
 # rest of the stack via the bind-mounted /var/run/docker.sock).
 #
 # ``apt-get upgrade`` pulls the latest Debian security updates that
-# the python:3.11-slim-bookworm base image hasn't been rebuilt to
+# the python:3.13-slim-bookworm base image hasn't been rebuilt to
 # include yet. Without this the Trivy CRITICAL gate trips on stale
 # packages (libgnutls30, glibc, etc.) until the base re-tags. Cheap
 # guarantee that ``open-pulse:local`` ships with current security
@@ -66,6 +66,15 @@ RUN uv sync --no-dev --no-editable --extra hub \
 
 ENV PATH=/app/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     HUB_DATA_DIR=/data/hub
+
+# Build identity baked into the image → surfaced at GET /version + the hub
+# footer. Pass at build time:
+#   docker build --build-arg GIT_SHA=$(git rev-parse --short HEAD) \
+#                --build-arg BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ) ...
+ARG GIT_SHA=dev
+ARG BUILT_AT=
+ENV OPEN_PULSE_GIT_SHA=$GIT_SHA \
+    OPEN_PULSE_BUILT_AT=$BUILT_AT
 
 # Hub data dir lives here when no host volume is mounted.
 RUN mkdir -p /data/hub

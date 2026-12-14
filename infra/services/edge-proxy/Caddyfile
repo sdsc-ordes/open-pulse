@@ -48,6 +48,15 @@ openpulse.epfl.ch {
 		}
 	}
 
+	# ── /docs/* → the public documentation at openpulse.science ────────
+	# The docs are published (with the landing page) to the organization
+	# Pages site by .github/workflows/org-site-publish.yml; this node no
+	# longer hosts its own copy. Redirect instead of proxying so there is
+	# a single canonical URL. Paths are preserved:
+	#   /docs/getting-started → https://openpulse.science/docs/getting-started
+	@docs path /docs /docs/*
+	redir @docs https://openpulse.science{uri} 302
+
 	# ── everything else → hub (auth-gated control plane + path proxies
 	#                          for /api/crawler/* and /api/extractor/*) ──
 	reverse_proxy hub:8000 {

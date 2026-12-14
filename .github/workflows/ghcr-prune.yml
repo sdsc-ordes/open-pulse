@@ -22,8 +22,10 @@ permissions:
 env:
   ORG: sdsc-ordes
   # Grace periods so an in-flight build or a just-closed PR isn't pruned mid-run.
-  PR_TAG_AGE_DAYS: "7"
-  UNTAGGED_AGE_DAYS: "14"
+  # Untagged versions are only deleted when no kept image references them
+  # (multi-arch children are untagged!), so their grace can be short.
+  PR_TAG_AGE_DAYS: "2"
+  UNTAGGED_AGE_DAYS: "2"
   # `sha-<short>` tags are no longer produced by docker-publish.yml; this
   # grace period lets the prune sweep up legacy sha-tagged versions whose
   # only label is the sha (i.e. not also tagged `latest`/branch/version).
@@ -52,129 +54,167 @@ jobs:
         uses: actions/github-script@v8
         env:
           PACKAGE_NAME: ${{ matrix.package }}
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           script: |
             const org = process.env.ORG;
             const packageName = process.env.PACKAGE_NAME;
-            const prAgeMs = Number(process.env.PR_TAG_AGE_DAYS) * 86_400_000;
-            const untaggedAgeMs = Number(process.env.UNTAGGED_AGE_DAYS) * 86_400_000;
-            const shaAgeMs = Number(process.env.SHA_TAG_AGE_DAYS) * 86_400_000;
+            const DAY = 86_400_000;
+            const prAgeMs = Number(process.env.PR_TAG_AGE_DAYS) * DAY;
+            const untaggedAgeMs = Number(process.env.UNTAGGED_AGE_DAYS) * DAY;
+            const shaAgeMs = Number(process.env.SHA_TAG_AGE_DAYS) * DAY;
 
             // Cron always applies; manual runs default to dry-run unless the
             // user explicitly sets dry_run=false.
-            let shouldDelete;
+            let shouldDelete = true;
             let pruneShaNow = false;
             if (context.eventName === 'workflow_dispatch') {
-              const raw = String(context.payload.inputs?.dry_run ?? 'true').toLowerCase();
-              shouldDelete = raw === 'false';
-              const rawSha = String(context.payload.inputs?.prune_sha_now ?? 'false').toLowerCase();
-              pruneShaNow = rawSha === 'true';
-            } else {
-              shouldDelete = true;
+              shouldDelete = String(context.payload.inputs?.dry_run ?? 'true').toLowerCase() === 'false';
+              pruneShaNow = String(context.payload.inputs?.prune_sha_now ?? 'false').toLowerCase() === 'true';
             }
 
-            const now = Date.now();
-            let scanned = 0, deleted = 0, skipped = 0, failed = 0;
-
-            const iterator = github.paginate.iterator(
+            // ── 1. Load every version ─────────────────────────────────────
+            const versions = await github.paginate(
               github.rest.packages.getAllPackageVersionsForPackageOwnedByOrg,
-              {
-                package_type: 'container',
-                package_name: packageName,
-                org,
-                per_page: 100,
-              }
+              { package_type: 'container', package_name: packageName, org, per_page: 100 }
             );
+            const now = Date.now();
+            const byDigest = new Map(versions.map(v => [v.name, v]));
+            const tagsOf = v => v.metadata?.container?.tags ?? [];
+            const ageOf = v => now - new Date(v.updated_at).getTime();
 
-            // Cache PR lookups so we don't re-call pulls.get for the same PR
-            // when both the manifest list and its platform children are in the
-            // result set.
+            // ── 2. Classify tagged versions ───────────────────────────────
+            // doomed: id -> reason. keep: versions whose manifests must stay
+            // pullable (branch / latest / version tags, open-PR images, and
+            // anything still inside its grace period).
+            const doomed = new Map();
+            const keep = [];
+            const referrers = [];   // `sha256-<hex>` tags: attestations/signatures of <hex>
             const prStateCache = new Map();
 
-            for await (const { data: versions } of iterator) {
-              for (const version of versions) {
-                scanned++;
-                const ageMs = now - new Date(version.updated_at).getTime();
-                const tags = version.metadata?.container?.tags ?? [];
-                const prTag = tags.find(t => /^pr-\d+$/.test(t));
-                const shaTags = tags.filter(t => /^sha-[0-9a-f]+$/i.test(t));
-                const isShaOnly = tags.length > 0 && shaTags.length === tags.length;
+            for (const v of versions) {
+              const tags = tagsOf(v);
+              if (tags.length === 0) continue;                       // step 4
 
-                let reason = null;
+              const isReferrer = tags.every(t => /^sha256-[0-9a-f]{64}(\..+)?$/.test(t));
+              if (isReferrer) { referrers.push(v); continue; }      // step 3
 
-                if (prTag) {
-                  if (ageMs < prAgeMs) { skipped++; continue; }
-                  const prNumber = Number(prTag.slice(3));
-                  let prState = prStateCache.get(prNumber);
-                  if (prState === undefined) {
-                    try {
-                      const { data: pr } = await github.rest.pulls.get({
-                        owner: context.repo.owner,
-                        repo: context.repo.repo,
-                        pull_number: prNumber,
-                      });
-                      prState = pr.state;
-                    } catch (err) {
-                      prState = 'missing';
-                    }
-                    prStateCache.set(prNumber, prState);
-                  }
-                  if (prState === 'open') { skipped++; continue; }
-                  reason = prState === 'missing'
-                    ? `PR #${prNumber} not found`
-                    : `PR #${prNumber} closed`;
-                } else if (isShaOnly) {
-                  // Legacy `sha-<short>` tag with no other label co-pointing
-                  // at this digest. docker-publish.yml no longer emits these.
-                  if (!pruneShaNow && ageMs < shaAgeMs) { skipped++; continue; }
-                  reason = pruneShaNow
-                    ? 'sha-* legacy tag (prune_sha_now)'
-                    : 'sha-* legacy tag';
-                } else if (tags.length === 0) {
-                  if (ageMs < untaggedAgeMs) { skipped++; continue; }
-                  reason = 'untagged';
-                } else {
-                  // Protected tag (latest, branch, version, or sha-* shared
-                  // with one of those) — never touch from the prune job.
-                  skipped++;
+              const prTag = tags.find(t => /^pr-\d+$/.test(t));
+              const isShaOnly = tags.every(t => /^sha-[0-9a-f]+$/i.test(t));
+
+              if (prTag) {
+                // Legacy: docker/applier-publish no longer push PR images.
+                const prNumber = Number(prTag.slice(3));
+                let state = prStateCache.get(prNumber);
+                if (state === undefined) {
+                  try {
+                    state = (await github.rest.pulls.get({
+                      owner: context.repo.owner, repo: context.repo.repo, pull_number: prNumber,
+                    })).data.state;
+                  } catch { state = 'missing'; }
+                  prStateCache.set(prNumber, state);
+                }
+                if (state !== 'open' && ageOf(v) >= prAgeMs) {
+                  doomed.set(v.id, `PR #${prNumber} ${state === 'missing' ? 'not found' : 'closed'}`);
                   continue;
                 }
-
-                const ageDays = (ageMs / 86_400_000).toFixed(1);
-                const tagsStr = tags.length ? tags.join(', ') : '(untagged)';
-                const action = shouldDelete ? 'DELETE' : 'DRY-RUN';
-                console.log(`${action} id=${version.id} [${tagsStr}] age=${ageDays}d — ${reason}`);
-
-                if (shouldDelete) {
-                  try {
-                    await github.rest.packages.deletePackageVersionForOrg({
-                      package_type: 'container',
-                      package_name: packageName,
-                      org,
-                      package_version_id: version.id,
-                    });
-                    deleted++;
-                  } catch (err) {
-                    failed++;
-                    console.log(`  failed: ${err.message}`);
-                  }
-                }
+              } else if (isShaOnly && (pruneShaNow || ageOf(v) >= shaAgeMs)) {
+                doomed.set(v.id, pruneShaNow ? 'sha-* legacy tag (prune_sha_now)' : 'sha-* legacy tag');
+                continue;
               }
+              keep.push(v);
+            }
+
+            // ── 3. Referrer tags follow their subject ─────────────────────
+            // GHCR stores attestations under a `sha256-<subject digest>` tag.
+            // Keep them while the subject is kept; drop them once it is gone.
+            const keptDigests = new Set(keep.map(v => v.name));
+            for (const v of referrers) {
+              const subject = 'sha256:' + tagsOf(v)[0].slice(7, 71);
+              if (keptDigests.has(subject)) keep.push(v);
+              else if (ageOf(v) >= untaggedAgeMs) doomed.set(v.id, 'attestation of a deleted image');
+              else keep.push(v);
+            }
+
+            // ── 4. Protect the children of every kept manifest ────────────
+            // A multi-arch tag is an index whose per-platform manifests (and
+            // buildkit attestation manifests) are *untagged* versions. Deleting
+            // those breaks the tag, so resolve them through the registry and
+            // never treat them as garbage.
+            const registryToken = Buffer.from(process.env.GITHUB_TOKEN).toString('base64');
+            const accept = [
+              'application/vnd.oci.image.index.v1+json',
+              'application/vnd.docker.distribution.manifest.list.v2+json',
+              'application/vnd.oci.image.manifest.v1+json',
+              'application/vnd.docker.distribution.manifest.v2+json',
+            ].join(', ');
+            const protectedDigests = new Set();
+            let resolveFailed = 0;
+            for (const v of keep) {
+              const url = `https://ghcr.io/v2/${org}/${packageName}/manifests/${v.name}`;
+              try {
+                const res = await fetch(url, { headers: { Authorization: `Bearer ${registryToken}`, Accept: accept } });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const manifest = await res.json();
+                for (const child of manifest.manifests ?? []) protectedDigests.add(child.digest);
+                if (manifest.subject?.digest) protectedDigests.add(manifest.subject.digest);
+              } catch (err) {
+                resolveFailed++;
+                console.log(`could not resolve ${v.name} [${tagsOf(v).join(', ')}]: ${err.message}`);
+              }
+            }
+
+            // ── 5. Untagged versions ──────────────────────────────────────
+            // Fail safe: if any kept manifest could not be read we cannot tell
+            // which untagged versions are in use, so none are deleted.
+            let inUse = 0;
+            for (const v of versions) {
+              if (tagsOf(v).length > 0) continue;
+              if (protectedDigests.has(v.name)) { inUse++; continue; }
+              if (resolveFailed > 0) continue;
+              if (ageOf(v) < untaggedAgeMs) continue;
+              doomed.set(v.id, 'untagged, not referenced by any kept image');
+            }
+
+            // ── 6. Report + delete ────────────────────────────────────────
+            let deleted = 0, failed = 0;
+            const reasons = {};
+            for (const v of versions) {
+              const reason = doomed.get(v.id);
+              if (!reason) continue;
+              const key = reason.replace(/#\d+/, '#N');
+              reasons[key] = (reasons[key] ?? 0) + 1;
+              const tagsStr = tagsOf(v).join(', ') || '(untagged)';
+              console.log(`${shouldDelete ? 'DELETE' : 'DRY-RUN'} id=${v.id} [${tagsStr}] age=${(ageOf(v) / DAY).toFixed(1)}d — ${reason}`);
+              if (!shouldDelete) continue;
+              try {
+                await github.rest.packages.deletePackageVersionForOrg({
+                  package_type: 'container', package_name: packageName, org, package_version_id: v.id,
+                });
+                deleted++;
+              } catch (err) {
+                failed++;
+                console.log(`  failed: ${err.message}`);
+              }
+            }
+
+            const keptTags = keep.flatMap(tagsOf).filter(t => !/^sha256-/.test(t)).sort();
+            console.log(`\nKept tags: ${keptTags.join(', ') || '(none)'}`);
+            console.log(`In-use untagged manifests (children of kept images): ${inUse}`);
+            if (resolveFailed > 0) {
+              core.warning(`${resolveFailed} kept manifest(s) could not be resolved — untagged versions were left alone.`);
             }
 
             await core.summary
               .addHeading(`GHCR prune summary — ${packageName}`)
               .addList([
                 `Mode: ${shouldDelete ? 'apply' : 'dry-run'}${pruneShaNow ? ' + prune_sha_now' : ''}`,
-                `Package: ${org}/${packageName}`,
-                `Scanned: ${scanned}`,
-                `Deleted: ${deleted}`,
-                `Skipped: ${skipped}`,
-                `Failed: ${failed}`,
-                `pr-* grace: ${process.env.PR_TAG_AGE_DAYS}d`,
-                `untagged grace: ${process.env.UNTAGGED_AGE_DAYS}d`,
-                `sha-* grace: ${process.env.SHA_TAG_AGE_DAYS}d`,
+                `Scanned: ${versions.length}`,
+                `To delete: ${doomed.size}${shouldDelete ? ` (deleted ${deleted}, failed ${failed})` : ''}`,
+                ...Object.entries(reasons).map(([r, n]) => `${n} × ${r}`),
+                `Kept tags: ${keptTags.join(', ') || '(none)'}`,
+                `In-use untagged manifests: ${inUse}`,
               ])
               .write();
 
-            console.log(`\n[${packageName}] Scanned ${scanned} · Deleted ${deleted} · Skipped ${skipped} · Failed ${failed}`);
+            console.log(`\n[${packageName}] Scanned ${versions.length} · To delete ${doomed.size} · Deleted ${deleted} · Failed ${failed}`);
