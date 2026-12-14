@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, Query
 
 from ..auth import get_settings, require_auth
 from ..docker_client import list_services
+from ..knowledge import sparql
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 log = logging.getLogger(__name__)
@@ -67,6 +68,22 @@ def _humanize(seconds: int) -> str:
     return f"{d}d{h:02d}h"
 
 
+async def _sparql_bindings(
+    client: httpx.AsyncClient, base: str, query: str, timeout: float
+) -> list[dict[str, Any]]:
+    """Solution rows of ``query`` against ``base`` with the store credentials
+    from settings. Raises ``sparql.SparqlError``."""
+    # FINDING (kept as-is in this refactor): no named-graph ceiling here.
+    req = sparql.build_request(
+        base,
+        query,
+        graphs=(),
+        auth=sparql.store_auth(get_settings()),
+        timeout=timeout,
+    )
+    return sparql.bindings(await sparql.arun(req, client=client))
+
+
 async def _sparql_query_count(
     client: httpx.AsyncClient,
     base: str,
@@ -87,34 +104,17 @@ async def _sparql_query_count(
     failure (network, non-200, malformed body); callers treat that as
     "skip this column for this sample" and the chart renders a gap.
     """
-    settings = get_settings()
-    url = base.rstrip("/")
-    if not url.endswith("/query"):
-        url += "/query"
     query = (
         f"SELECT (COUNT(DISTINCT ?s) AS ?c) WHERE {{ "
         f"{{ {where} }} UNION {{ GRAPH ?g {{ {where} }} }} "
         f"}}"
     )
-    auth: tuple[str, str] | None = None
-    if settings.sparql_user and settings.sparql_password:
-        auth = (settings.sparql_user, settings.sparql_password)
     try:
-        r = await client.get(
-            url,
-            params={"query": query},
-            headers={"Accept": "application/sparql-results+json"},
-            auth=auth,
-            timeout=timeout,
-        )
-        if r.status_code != 200:
-            return None
-        b = r.json()
-        binds = (b.get("results") or {}).get("bindings") or []
+        binds = await _sparql_bindings(client, base, query, timeout)
         if not binds:
             return 0
         return int(binds[0]["c"]["value"])
-    except (httpx.HTTPError, ValueError, KeyError):
+    except (sparql.SparqlError, ValueError, KeyError):
         return None
 
 
@@ -131,44 +131,28 @@ async def _sparql_named_graphs(
     it has to enumerate every named graph — fine for the Overview's
     periodic refresh, not for sub-second hot paths.
     """
-    settings = get_settings()
-    base = settings.sparql_url
-    url = base.rstrip("/")
-    if not url.endswith("/query"):
-        url += "/query"
     query = (
         "SELECT ?g (COUNT(*) AS ?n) "
         "WHERE { GRAPH ?g { ?s ?p ?o } } "
         "GROUP BY ?g ORDER BY DESC(?n)"
     )
-    auth: tuple[str, str] | None = None
-    if settings.sparql_user and settings.sparql_password:
-        auth = (settings.sparql_user, settings.sparql_password)
     try:
-        r = await client.get(
-            url,
-            params={"query": query},
-            headers={"Accept": "application/sparql-results+json"},
-            auth=auth,
-            timeout=timeout,
+        binds = await _sparql_bindings(
+            client, get_settings().sparql_url, query, timeout
         )
-        if r.status_code != 200:
-            return None
-        b = r.json()
-        binds = (b.get("results") or {}).get("bindings") or []
-        out: list[dict[str, object]] = []
-        for row in binds:
-            uri = (row.get("g") or {}).get("value")
-            count_raw = (row.get("n") or {}).get("value")
-            if not uri or count_raw is None:
-                continue
-            try:
-                out.append({"uri": uri, "triples": int(count_raw)})
-            except ValueError:
-                continue
-        return out
-    except (httpx.HTTPError, ValueError, KeyError):
+    except sparql.SparqlError:
         return None
+    out: list[dict[str, object]] = []
+    for row in binds:
+        uri = (row.get("g") or {}).get("value")
+        count_raw = (row.get("n") or {}).get("value")
+        if not uri or count_raw is None:
+            continue
+        try:
+            out.append({"uri": uri, "triples": int(count_raw)})
+        except ValueError:
+            continue
+    return out
 
 
 async def _sparql_counts(client: httpx.AsyncClient) -> dict[str, int | None]:

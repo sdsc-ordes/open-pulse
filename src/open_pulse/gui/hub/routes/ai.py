@@ -39,6 +39,7 @@ from fastapi.responses import StreamingResponse
 
 from .. import tokens
 from ..auth import get_settings, require_auth, require_writable
+from ..knowledge import sparql
 from .ai_tools import (
     AGENT_FILES_DIR,
     MAX_TOOL_TURNS,
@@ -190,28 +191,19 @@ def _sparql_run_query(
     the schema dump rather than 500-ing the endpoint.
     """
     settings = get_settings()
-    base = settings.sparql_url.rstrip("/")
-    if not base.endswith("/query"):
-        base += "/query"
-    auth = None
-    if settings.sparql_user and settings.sparql_password:
-        auth = httpx.BasicAuth(settings.sparql_user, settings.sparql_password)
+    # FINDING (kept as-is in this refactor): no named-graph ceiling here.
+    req = sparql.build_request(
+        settings.sparql_url,
+        query,
+        graphs=(),
+        auth=sparql.store_auth(settings),
+        timeout=timeout,
+    )
     try:
-        resp = httpx.get(
-            base,
-            params={"query": query},
-            headers={"Accept": "application/sparql-results+json"},
-            auth=auth,
-            timeout=timeout,
-        )
-    except httpx.HTTPError as exc:
-        log.info("schema sparql probe: %s", exc)
-        return None
-    if resp.status_code != 200:
-        return None
-    try:
-        return (resp.json().get("results") or {}).get("bindings") or []
-    except ValueError:
+        return sparql.bindings(sparql.run(req))
+    except sparql.SparqlError as exc:
+        if exc.kind in ("timeout", "connection", "request"):
+            log.info("schema sparql probe: %s", exc)
         return None
 
 

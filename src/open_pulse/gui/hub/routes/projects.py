@@ -20,35 +20,13 @@ from ..queries import (
 # buttons, the CLI and the quest step build the same shape under the same keys.
 from open_pulse.utils.grimoire import applier_client as ac
 
-from .ai_tools import sparql_scope_params
-from .databases import request_scope_graphs, resolve_endpoint
+from ..knowledge import sparql
+from .databases import console_sparql_auth, request_scope_graphs, resolve_endpoint
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
-# Numeric XSD datatypes the SPARQL store returns. Cast cells with these
-# datatypes back to int/float so the tree-table renderer can sort them
-# numerically and the column-type 'auto' detection picks the right
-# shape. Everything else stays as a string (URIs, dates, plain literals).
-_XSD_INT_TYPES = frozenset(
-    {
-        "http://www.w3.org/2001/XMLSchema#integer",
-        "http://www.w3.org/2001/XMLSchema#int",
-        "http://www.w3.org/2001/XMLSchema#long",
-        "http://www.w3.org/2001/XMLSchema#nonNegativeInteger",
-    }
-)
-_XSD_FLOAT_TYPES = frozenset(
-    {
-        "http://www.w3.org/2001/XMLSchema#decimal",
-        "http://www.w3.org/2001/XMLSchema#double",
-        "http://www.w3.org/2001/XMLSchema#float",
-    }
-)
 
-
-def _parse_bindings_to_table(
-    head_vars: list[str], bindings: list[dict[str, Any]]
-) -> dict[str, Any]:
+def _parse_bindings_to_table(body: dict[str, Any]) -> dict[str, Any]:
     """Turn a SPARQL SELECT response into the tree-table contract.
 
     Returns ``{columns, rows, repos, repo_column, row_count}``:
@@ -64,28 +42,8 @@ def _parse_bindings_to_table(
       row_count    len(rows) — the table size, distinct from
                    len(repos) which is the post-dedup URL count
     """
-    rows: list[list[Any]] = []
-    for b in bindings:
-        row: list[Any] = []
-        for v in head_vars:
-            cell = b.get(v)
-            if cell is None:
-                row.append(None)
-                continue
-            val = cell.get("value")
-            t = cell.get("datatype") or ""
-            if t in _XSD_INT_TYPES:
-                try:
-                    val = int(val)
-                except (TypeError, ValueError):
-                    pass
-            elif t in _XSD_FLOAT_TYPES:
-                try:
-                    val = float(val)
-                except (TypeError, ValueError):
-                    pass
-            row.append(val)
-        rows.append(row)
+    head_vars = sparql.head_vars(body)
+    rows = sparql.rows(body, typed=True)
 
     repo_col: str | None = None
     for candidate in ac.REPO_COLUMN_CANDIDATES:
@@ -129,42 +87,35 @@ async def run_sparql(
     base, is_default = resolve_endpoint(
         request, payload.get("endpoint"), settings.sparql_url, suffix="/query"
     )
-    endpoint = base + "/query"
     query = payload.get("query") or ac.DEFAULT_QUERY
     # A graph-scoped reader token only ever sees its allowed named graphs.
     try:
-        scope_params = sparql_scope_params(query, request_scope_graphs(request))
+        graphs = sparql.guard_raw_query(query, request_scope_graphs(request))
     except ValueError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     # Per-request auth wins; otherwise fall back to the server-side
     # SPARQL_AUTH (parsed into user / password by the settings loader) —
     # only when querying the configured store.
-    user = (payload.get("auth_user") or "").strip()
-    pw = payload.get("auth_password") or ""
-    if is_default:
-        user = user or settings.sparql_user
-        pw = pw or settings.sparql_password
-    auth = (user, pw) if user and pw else None
-
-    headers = {"Accept": "application/sparql-results+json"}
-    async with httpx.AsyncClient(timeout=30.0) as c:
-        resp = await c.get(
-            endpoint,
-            params={"query": query, **scope_params},
-            headers=headers,
-            auth=auth,
-        )
-    if resp.status_code != 200:
+    req = sparql.build_request(
+        base + "/query",
+        query,
+        graphs=graphs,
+        auth=console_sparql_auth(payload, settings, is_default=is_default),
+        timeout=30.0,
+    )
+    try:
+        body = await sparql.arun(req)
+    except sparql.SparqlError as exc:
+        if exc.kind != "http":
+            # Unchanged: a transport error / non-JSON body is not caught here.
+            exc.reraise_cause()
+            raise
         raise HTTPException(
             status_code=502,
-            detail=f"SPARQL endpoint returned HTTP {resp.status_code}: {resp.text[:200]}",
-        )
-    body = resp.json()
-    table = _parse_bindings_to_table(
-        (body.get("head") or {}).get("vars") or [],
-        (body.get("results") or {}).get("bindings") or [],
-    )
+            detail=f"SPARQL endpoint returned HTTP {exc.status}: {exc.body[:200]}",
+        ) from exc
+    table = _parse_bindings_to_table(body)
     # ``count`` retained for back-compat with the marquee/status line —
     # it's the number of repo URLs the Apply → workflow would push, not
     # the row count of the result set.
@@ -243,19 +194,18 @@ async def _run_sparql(
     query: str,
     auth: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
-    url = endpoint.rstrip("/")
-    if not url.endswith("/query"):
-        url += "/query"
-    resp = await client.get(
-        url,
-        params={"query": query},
-        headers={"Accept": "application/sparql-results+json"},
-        auth=auth,
-        timeout=30.0,
-    )
-    if resp.status_code != 200:
-        raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
-    return resp.json()
+    """Run a hub-built query on a shared client → the results document.
+    Raises (callers report ``str(exc)``): ``RuntimeError`` on a non-200, else
+    the underlying httpx / JSON error."""
+    # FINDING (kept as-is in this refactor): no named-graph ceiling here.
+    req = sparql.build_request(endpoint, query, graphs=(), auth=auth, timeout=30.0)
+    try:
+        return await sparql.arun(req, client=client)
+    except sparql.SparqlError as exc:
+        if exc.kind == "http":
+            raise RuntimeError(f"HTTP {exc.status}: {exc.body[:200]}") from exc
+        exc.reraise_cause()
+        raise
 
 
 @router.get("/facets", dependencies=[Depends(require_auth)])
@@ -273,9 +223,7 @@ async def facets(refresh: bool = False) -> dict[str, Any]:
     # parsed in the settings loader) and thread them into every per-facet
     # query — without this the proxy returns 401 and every facet card
     # shows "⚠ HTTP 401".
-    auth: tuple[str, str] | None = None
-    if settings.sparql_user and settings.sparql_password:
-        auth = (settings.sparql_user, settings.sparql_password)
+    auth = sparql.store_auth(settings)
     now = time.time()
     if (
         not refresh
@@ -455,12 +403,7 @@ async def build_from_filters(
     # Same fallback rule as /sparql/query — body wins, otherwise pull
     # the credentials the hub container was started with (SPARQL_AUTH),
     # only when querying the configured store.
-    user = (payload.get("auth_user") or "").strip()
-    pw = payload.get("auth_password") or ""
-    if is_default:
-        user = user or settings.sparql_user
-        pw = pw or settings.sparql_password
-    auth = (user, pw) if user and pw else None
+    auth = console_sparql_auth(payload, settings, is_default=is_default)
 
     try:
         async with httpx.AsyncClient() as client:
@@ -468,10 +411,7 @@ async def build_from_filters(
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    table = _parse_bindings_to_table(
-        (body.get("head") or {}).get("vars") or [],
-        (body.get("results") or {}).get("bindings") or [],
-    )
+    table = _parse_bindings_to_table(body)
     return {
         "query": query,
         "selections": cleaned,
