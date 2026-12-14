@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from ..auth import require_auth, require_writable
+from ..auth import require_admin, require_auth, require_writable
 from ..docker_client import container_action, list_services, tail_logs
 
 router = APIRouter(prefix="/api/services", tags=["services"])
@@ -29,7 +29,9 @@ def perform_action(name: str, body: ActionRequest) -> dict[str, object]:
     return container_action(name, body.action)
 
 
-@router.get("/{name}/logs", dependencies=[Depends(require_auth)])
+@router.get(
+    "/{name}/logs", dependencies=[Depends(require_auth), Depends(require_admin)]
+)
 def logs(name: str, tail: int = 200) -> dict[str, str]:
     if tail <= 0 or tail > 5000:
         raise HTTPException(status_code=400, detail="tail must be in 1..5000")

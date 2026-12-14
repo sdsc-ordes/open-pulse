@@ -273,11 +273,6 @@ _COUNT_ICONS = {
 }
 
 
-def type_emoji(entity_type: str) -> str:
-    """Public accessor — the emoji for a catalog ``type`` (or a neutral dot)."""
-    return _TYPE_EMOJI.get((entity_type or "").lower(), "◆")
-
-
 def kind_emoji(kind: str) -> str:
     """Emoji for an entity-page ``kind`` label (free text like "GitHub repo").
 

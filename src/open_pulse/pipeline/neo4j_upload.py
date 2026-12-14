@@ -14,23 +14,14 @@ import json
 import logging
 from pathlib import Path
 
-from open_pulse.services.container import ServiceContainer
+from ._common import services_from_context
 
 logger = logging.getLogger(__name__)
 
 
-def _services_from_context(context: dict[str, object]) -> ServiceContainer:
-    services = context.get("services")
-    if not isinstance(services, ServiceContainer):
-        raise RuntimeError(
-            "Pipeline context missing ServiceContainer under 'services'."
-        )
-    return services
-
-
 def run_neo4j_upload(context: dict[str, object]) -> None:
     """Read the crawler graph JSON and upload it into Neo4j."""
-    services = _services_from_context(context)
+    services = services_from_context(context)
     step_cfg = context.get("step_config", {})
     if not isinstance(step_cfg, dict):
         raise RuntimeError("Pipeline context 'step_config' must be a dict.")

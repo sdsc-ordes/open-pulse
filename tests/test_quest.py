@@ -120,6 +120,16 @@ def test_build_tasks_all_enabled() -> None:
     assert [t.name for t in tasks] == list(STEP_NAMES)
 
 
+def test_every_registered_step_has_a_config_block() -> None:
+    """The runner looks step configs up by name on ``quest.steps``."""
+    from open_pulse.pipeline.config import StepConfig, StepsConfig
+
+    steps = StepsConfig()
+    assert set(STEP_NAMES) == set(StepsConfig.model_fields)
+    for name in STEP_NAMES:
+        assert isinstance(getattr(steps, name), StepConfig)
+
+
 def test_build_tasks_skips_disabled() -> None:
     cfg = QuestFileConfig()
     cfg.quest.steps.crawler.enabled = False

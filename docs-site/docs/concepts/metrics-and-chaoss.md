@@ -105,18 +105,15 @@ node's tracked repositories — `GET /_cat/indices?v` shows yours):
 
 Open Pulse keeps the GrimoireLab project configuration in sync with the
 SPARQL store, so what gets indexed by CHAOSS metrics is always the same
-set of repositories that appear in the graph and the RDF store. Three
-CLI commands manage this:
+set of repositories that appear in the graph and the RDF store. One CLI
+command manages this:
 
 ```bash
 # Build a fresh projects.json from the SPARQL store, write it locally.
-open-pulse services grimoire prepare-config
+open-pulse services grimoire apply --dry-run --output projects.json
 
 # Same, then POST it to the projects-applier so Mordred picks it up.
 open-pulse services grimoire apply
-
-# Install a cron job that watches a git repo and re-applies on change.
-open-pulse services grimoire install-watcher
 ```
 
 The applier exposes three HTTP endpoints if you need to drive it from
