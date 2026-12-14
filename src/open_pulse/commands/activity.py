@@ -146,8 +146,11 @@ def _list_owner_movers(
                     break
                 if repo["name"] in tracked:
                     movers.append(
-                        {"name": repo["name"], "pushed_at": pushed,
-                         "default_branch": repo.get("default_branch")}
+                        {
+                            "name": repo["name"],
+                            "pushed_at": pushed,
+                            "default_branch": repo.get("default_branch"),
+                        }
                     )
             nxt = resp.links.get("next", {}).get("url")
             if stop or not nxt:
@@ -241,8 +244,10 @@ def sync(
                 for m in movers:
                     movers_total += 1
                     if dry_run:
-                        console.print(f"  [cyan]mover[/] {own}/{m['name']} "
-                                      f"pushed_at={m['pushed_at']}")
+                        console.print(
+                            f"  [cyan]mover[/] {own}/{m['name']} "
+                            f"pushed_at={m['pushed_at']}"
+                        )
                         continue
                     for ev in _fetch_pushes(client, own, m["name"], _PUSH_TYPES):
                         sink.write(json.dumps(ev) + "\n")
@@ -259,6 +264,5 @@ def sync(
 
     console.print(
         f"[green]done[/] owners_unchanged={unchanged} movers={movers_total} "
-        f"events={events_total}"
-        + (f" → {jsonl}" if not dry_run else " (dry-run)")
+        f"events={events_total}" + (f" → {jsonl}" if not dry_run else " (dry-run)")
     )

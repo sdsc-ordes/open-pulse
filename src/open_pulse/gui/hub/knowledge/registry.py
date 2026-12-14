@@ -108,9 +108,7 @@ def resolve(ref: HubRef, on_status: StatusCallback | None = None) -> Entity | No
     return entity
 
 
-def _resolve_uncached(
-    ref: HubRef, on_status: StatusCallback | None
-) -> Entity | None:
+def _resolve_uncached(ref: HubRef, on_status: StatusCallback | None) -> Entity | None:
     if on_status:
         on_status(f"Dispatching to resolver for {ref.host}")
 

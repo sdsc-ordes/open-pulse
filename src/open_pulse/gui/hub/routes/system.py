@@ -50,9 +50,7 @@ def _store_passwords() -> set[str]:
     return out
 
 
-@router.api_route(
-    "/store-auth", methods=["GET", "POST"], include_in_schema=False
-)
+@router.api_route("/store-auth", methods=["GET", "POST"], include_in_schema=False)
 def store_auth(request: Request) -> Response:
     """Auth checkpoint for the SPARQL proxy's ``forward_auth``.
 
