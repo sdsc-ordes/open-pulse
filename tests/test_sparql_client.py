@@ -560,9 +560,12 @@ def hub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
     monkeypatch.setattr(ai, "_SCHEMA_CACHE", {})
     monkeypatch.setattr(ai, "_neo4j_schema", dict)
     monkeypatch.setattr(
-        projects, "_FACETS_CACHE", {"at": 0.0, "data": None, "endpoint": ""}
+        projects,
+        "_FACETS_CACHE",
+        {"at": 0.0, "data": None, "endpoint": "", "graphs": ()},
     )
     monkeypatch.setattr(stats, "_CACHE", {"at": 0.0, "data": None})
+    monkeypatch.setattr(stats, "_SCOPED_CACHE", {})
     monkeypatch.setattr(stats, "list_services", list)
     monkeypatch.setattr(stats, "_duckdb_counts", dict)
 
@@ -895,12 +898,12 @@ def test_agent_tool(hub: Any, wire: Wire) -> None:
 
 def test_ai_schema_probe(hub: Any, wire: Wire) -> None:
     wire.answer(json=DOC)
-    assert hub.ai._sparql_run_query(Q) == DOC["results"]["bindings"]
+    assert hub.ai._sparql_run_query(Q, graphs=()) == DOC["results"]["bindings"]
     assert wire.last == _console_request(timeout=8.0)
-    hub.ai._sparql_run_query(Q, timeout=2.0)
+    hub.ai._sparql_run_query(Q, graphs=(), timeout=2.0)
     assert wire.last["timeout"] == 2.0
     wire.answer(json={"head": {}})
-    assert hub.ai._sparql_run_query(Q) == []
+    assert hub.ai._sparql_run_query(Q, graphs=()) == []
     for how in (
         httpx.ReadTimeout("timed out"),
         httpx.ConnectError("refused"),
@@ -908,7 +911,7 @@ def test_ai_schema_probe(hub: Any, wire: Wire) -> None:
         (200, "<html>"),
     ):
         _arrange(wire, how)
-        assert hub.ai._sparql_run_query(Q) is None
+        assert hub.ai._sparql_run_query(Q, graphs=()) is None
 
     def reply(request: httpx.Request) -> httpx.Response:
         query = request.url.params["query"]
@@ -935,7 +938,7 @@ def test_stats_probes(hub: Any, wire: Wire) -> None:
 
     async def call(fn: Any, *args: Any, **kw: Any) -> Any:
         async with httpx.AsyncClient() as client:
-            return await fn(client, *args, **kw)
+            return await fn(client, *args, graphs=(), **kw)
 
     def count(n: str) -> dict[str, Any]:
         return {"results": {"bindings": [{"c": {"value": n}}]}}
@@ -991,3 +994,167 @@ def test_stats_probes(hub: Any, wire: Wire) -> None:
         "users": 4,
         "orgs": 4,
     }
+
+
+# ── 7. a reader token's graph ceiling on the hub-built SPARQL paths ───────
+#
+# These endpoints build their own queries (facet values, schema snapshot,
+# overview counts). They are open to readers, so a token restricted to named
+# graphs must get figures for those graphs only — from the store (dataset
+# restriction on every request) and from the hub's caches alike.
+
+SCOPE = {"default-graph-uri": [G1, G2], "named-graph-uri": [G1, G2]}
+
+
+def _scoped_store(wire: Wire, rows: Any) -> None:
+    """Answer like a store honouring the dataset restriction: ``rows(True)``
+    for a request restricted to named graphs, ``rows(False)`` otherwise."""
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        scoped = "default-graph-uri" in request.url.params
+        return httpx.Response(200, json={"results": {"bindings": rows(scoped)}})
+
+    wire.reply = reply
+
+
+def _assert_split(wire: Wire, start: int, *, scoped: bool) -> None:
+    """Every request since ``start`` is (un)restricted, and there was one."""
+    sent = [Wire.describe(q) for q in wire.requests[start:]]
+    assert sent
+    for q in sent:
+        restriction = {k: v for k, v in q["params"].items() if k != "query"}
+        assert restriction == (SCOPE if scoped else {}), q
+
+
+def _callers(hub: Any) -> list[tuple[str, bool]]:
+    """(password, is graph-scoped) — interleaved so that each caller follows
+    one with a different ceiling and would be handed its cached payload."""
+    scoped = hub.tokens.create_token("scoped", graphs=[G1, G2])["token"]
+    full = hub.tokens.create_token("full")["token"]
+    return [
+        (ADMIN_PW, False),
+        (scoped, True),
+        (READER_PW, False),
+        (scoped, True),
+        (full, False),
+    ]
+
+
+def test_scoped_reader_facets_stay_in_scope(hub: Any, wire: Wire) -> None:
+    def rows(scoped: bool) -> list[dict[str, Any]]:
+        name = "in-scope" if scoped else "whole-store"
+        return [{"value": {"type": "literal", "value": name}, "count": {"value": "1"}}]
+
+    _scoped_store(wire, rows)
+    for password, scoped in _callers(hub):
+        start = len(wire.requests)
+        r = hub.client(password).get("/api/projects/facets")
+        assert r.status_code == 200, r.text
+        seen = {v["value"] for f in r.json()["facets"] for v in f["values"]}
+        assert seen == {"in-scope" if scoped else "whole-store"}
+        _assert_split(wire, start, scoped=scoped)
+    # Same ceiling again → served from the cache.
+    start = len(wire.requests)
+    hub.client(ADMIN_PW).get("/api/projects/facets")
+    assert len(wire.requests) == start
+
+
+def test_scoped_reader_schema_context_stays_in_scope(hub: Any, wire: Wire) -> None:
+    def rows(scoped: bool) -> list[dict[str, Any]]:
+        graphs = [G1] if scoped else [G1, "https://example.org/graph/private"]
+        return [
+            {
+                "g": {"type": "uri", "value": g},
+                "p": {"type": "uri", "value": g + "#p"},
+                "t": {"type": "uri", "value": g + "#T"},
+                "n": {"value": "9"},
+            }
+            for g in graphs
+        ]
+
+    _scoped_store(wire, rows)
+    for password, scoped in _callers(hub):
+        start = len(wire.requests)
+        r = hub.client(password).get("/api/ai/schema-context")
+        assert r.status_code == 200, r.text
+        schema = r.json()["sparql"]
+        uris = [g["uri"] for g in schema["named_graphs"]]
+        if scoped:
+            assert uris == [G1]
+            assert "private" not in r.text
+        else:
+            assert uris == [G1, "https://example.org/graph/private"]
+        if len(wire.requests) > start:  # not a cache hit
+            _assert_split(wire, start, scoped=scoped)
+    # First unrestricted and first scoped call hit the store; the rest were
+    # served from the cache entry of their own ceiling.
+    assert len(wire.requests) == 6
+    assert ["default-graph-uri" in q.url.params for q in wire.requests] == [
+        False
+    ] * 3 + [True] * 3
+
+
+def test_scoped_reader_stats_stay_in_scope(hub: Any, wire: Wire) -> None:
+    def rows(scoped: bool) -> list[dict[str, Any]]:
+        graphs = [G1] if scoped else [G1, "https://example.org/graph/private"]
+        return [
+            {
+                "c": {"value": "3" if scoped else "1000"},
+                "g": {"type": "uri", "value": g},
+                "n": {"value": "9"},
+            }
+            for g in graphs
+        ]
+
+    _scoped_store(wire, rows)
+    for password, scoped in _callers(hub):
+        start = len(wire.requests)
+        r = hub.client(password).get("/api/stats/")
+        assert r.status_code == 200, r.text
+        got = r.json()["sparql"]
+        if scoped:
+            assert got == {
+                "repos": 3,
+                "users": 3,
+                "orgs": 3,
+                "named_graphs": [{"uri": G1, "triples": 9}],
+            }
+            assert "private" not in r.text
+        else:
+            assert (got["repos"], got["users"], got["orgs"]) == (1000, 1000, 1000)
+            assert len(got["named_graphs"]) == 2
+        if len(wire.requests) > start:  # not a cache hit
+            _assert_split(wire, start, scoped=scoped)
+    assert ["default-graph-uri" in q.url.params for q in wire.requests] == [
+        False
+    ] * 4 + [True] * 4
+
+    # The history sampler has no caller: it keeps recording the whole store.
+    start = len(wire.requests)
+    sample = asyncio.run(hub.stats._gather())
+    assert sample["sparql"]["repos"] == 1000
+    _assert_split(wire, start, scoped=False)
+
+
+def test_identity_lookups_are_cached_per_scope(hub: Any) -> None:
+    """The identity memo reads the RDF store: an entry computed for an
+    unrestricted caller must not be served to a graph-scoped reader."""
+    from open_pulse.gui.hub.knowledge import identity
+
+    cache = identity._lookup_cache()
+    calls: list[tuple[str, ...]] = []
+
+    def lookup() -> tuple[str, bool]:
+        calls.append(hub.stores.get_scope_graphs())
+        return ("scoped name" if calls[-1] else "full name"), True
+
+    assert identity._memo(cache, "https://e/x", lookup) == "full name"
+    hub.stores.set_scope_graphs([G1])
+    assert identity._memo(cache, "https://e/x", lookup) == "scoped name"
+    hub.stores.set_scope_graphs([G2])
+    assert identity._memo(cache, "https://e/x", lookup) == "scoped name"
+    hub.stores.set_scope_graphs(None)
+    assert identity._memo(cache, "https://e/x", lookup) == "full name"
+    hub.stores.set_scope_graphs([G1])
+    assert identity._memo(cache, "https://e/x", lookup) == "scoped name"
+    assert calls == [(), (G1,), (G2,)]

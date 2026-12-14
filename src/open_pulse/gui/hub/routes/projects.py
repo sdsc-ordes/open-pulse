@@ -20,7 +20,7 @@ from ..queries import (
 # buttons, the CLI and the quest step build the same shape under the same keys.
 from open_pulse.utils.grimoire import applier_client as ac
 
-from ..knowledge import sparql
+from ..knowledge import sparql, stores
 from .databases import console_sparql_auth, request_scope_graphs, resolve_endpoint
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -182,7 +182,9 @@ def list_templates() -> dict[str, Any]:
     return {"templates": builtin_query_dicts()}
 
 
-_FACETS_CACHE: dict[str, Any] = {"at": 0.0, "data": None, "endpoint": ""}
+# One slot, valid only for the (endpoint, named-graph ceiling) it was built
+# for: facet values of the whole store must never be served to a scoped reader.
+_FACETS_CACHE: dict[str, Any] = {"at": 0.0, "data": None, "endpoint": "", "graphs": ()}
 _FACETS_TTL = (
     30.0  # seconds — cheap enough to refresh, expensive enough to skip on every nav
 )
@@ -193,12 +195,14 @@ async def _run_sparql(
     endpoint: str,
     query: str,
     auth: tuple[str, str] | None = None,
+    *,
+    graphs: tuple[str, ...],
 ) -> dict[str, Any]:
     """Run a hub-built query on a shared client → the results document.
+    ``graphs`` is the caller's named-graph ceiling (``()`` = unrestricted).
     Raises (callers report ``str(exc)``): ``RuntimeError`` on a non-200, else
     the underlying httpx / JSON error."""
-    # FINDING (kept as-is in this refactor): no named-graph ceiling here.
-    req = sparql.build_request(endpoint, query, graphs=(), auth=auth, timeout=30.0)
+    req = sparql.build_request(endpoint, query, graphs=graphs, auth=auth, timeout=30.0)
     try:
         return await sparql.arun(req, client=client)
     except sparql.SparqlError as exc:
@@ -224,18 +228,23 @@ async def facets(refresh: bool = False) -> dict[str, Any]:
     # query — without this the proxy returns 401 and every facet card
     # shows "⚠ HTTP 401".
     auth = sparql.store_auth(settings)
+    # A graph-scoped reader token only ever sees its allowed named graphs.
+    graphs = stores.get_scope_graphs()
     now = time.time()
     if (
         not refresh
         and _FACETS_CACHE["data"] is not None
         and _FACETS_CACHE["endpoint"] == endpoint
+        and _FACETS_CACHE["graphs"] == graphs
         and now - _FACETS_CACHE["at"] < _FACETS_TTL
     ):
         return _FACETS_CACHE["data"]
 
     async def _facet_values(client: httpx.AsyncClient, facet) -> dict[str, Any]:
         try:
-            body = await _run_sparql(client, endpoint, facet.values_query, auth=auth)
+            body = await _run_sparql(
+                client, endpoint, facet.values_query, auth=auth, graphs=graphs
+            )
         except Exception as exc:  # noqa: BLE001 — surface the error per facet
             return {
                 "key": facet.key,
@@ -286,6 +295,7 @@ async def facets(refresh: bool = False) -> dict[str, Any]:
     _FACETS_CACHE["data"] = payload
     _FACETS_CACHE["at"] = now
     _FACETS_CACHE["endpoint"] = endpoint
+    _FACETS_CACHE["graphs"] = graphs
     return payload
 
 
@@ -407,7 +417,10 @@ async def build_from_filters(
 
     try:
         async with httpx.AsyncClient() as client:
-            body = await _run_sparql(client, endpoint, query, auth=auth)
+            # Admin-only today (never scoped); the ceiling is applied all the same.
+            body = await _run_sparql(
+                client, endpoint, query, auth=auth, graphs=stores.get_scope_graphs()
+            )
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 

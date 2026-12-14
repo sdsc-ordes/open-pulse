@@ -39,7 +39,7 @@ from fastapi.responses import StreamingResponse
 
 from .. import tokens
 from ..auth import get_settings, require_auth, require_writable
-from ..knowledge import sparql
+from ..knowledge import sparql, stores
 from .ai_tools import (
     AGENT_FILES_DIR,
     MAX_TOOL_TURNS,
@@ -82,7 +82,7 @@ _CHAT_MODELS: tuple[str, ...] = (
 # enough for an intermediary proxy to drop it with a 502.
 _HEARTBEAT_SECONDS = 10.0
 _SCHEMA_CACHE_TTL = 600.0  # 10 min — store schema changes on quest runs, not minutes
-_SCHEMA_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_SCHEMA_CACHE: dict[Any, tuple[float, dict[str, Any]]] = {}
 
 
 def _resolve_key(override: str | None = None) -> str:
@@ -182,7 +182,7 @@ def list_models(
 
 
 def _sparql_run_query(
-    query: str, *, timeout: float = 8.0
+    query: str, *, graphs: tuple[str, ...], timeout: float = 8.0
 ) -> list[dict[str, Any]] | None:
     """Run a SPARQL SELECT and return the binding list, or None on failure.
 
@@ -191,11 +191,10 @@ def _sparql_run_query(
     the schema dump rather than 500-ing the endpoint.
     """
     settings = get_settings()
-    # FINDING (kept as-is in this refactor): no named-graph ceiling here.
     req = sparql.build_request(
         settings.sparql_url,
         query,
-        graphs=(),
+        graphs=graphs,
         auth=sparql.store_auth(settings),
         timeout=timeout,
     )
@@ -207,12 +206,13 @@ def _sparql_run_query(
         return None
 
 
-def _sparql_schema() -> dict[str, Any]:
+def _sparql_schema(scope: tuple[str, ...] = ()) -> dict[str, Any]:
     """Snapshot the SPARQL store's shape: named graphs + top predicates + types.
 
     All probes are independent + fail-soft. We cap result sizes so the
     payload stays small (each section ≲ 1 KB) — the system message has
-    a token budget too.
+    a token budget too. ``scope`` is the caller's named-graph ceiling: every
+    probe is restricted to it at the endpoint (``()`` = the whole store).
     """
     out: dict[str, Any] = {}
 
@@ -220,6 +220,7 @@ def _sparql_schema() -> dict[str, Any]:
         "SELECT ?g (COUNT(*) AS ?n) "
         "WHERE { GRAPH ?g { ?s ?p ?o } } "
         "GROUP BY ?g ORDER BY DESC(?n)",
+        graphs=scope,
     )
     if graphs is not None:
         out["named_graphs"] = [
@@ -234,6 +235,7 @@ def _sparql_schema() -> dict[str, Any]:
     preds = _sparql_run_query(
         "SELECT ?p (COUNT(*) AS ?n) WHERE { ?s ?p ?o } "
         "GROUP BY ?p ORDER BY DESC(?n) LIMIT 40",
+        graphs=scope,
     )
     if preds is not None:
         out["top_predicates"] = [
@@ -248,6 +250,7 @@ def _sparql_schema() -> dict[str, Any]:
     types = _sparql_run_query(
         "SELECT ?t (COUNT(DISTINCT ?s) AS ?n) WHERE { ?s a ?t } "
         "GROUP BY ?t ORDER BY DESC(?n) LIMIT 20",
+        graphs=scope,
     )
     if types is not None:
         out["top_types"] = [
@@ -322,20 +325,27 @@ def schema_context() -> dict[str, Any]:
     """Return live introspection of the SPARQL + Neo4j stores.
 
     Cached for ``_SCHEMA_CACHE_TTL`` seconds so opening the chat panel
-    isn't gated on a fresh round-trip every time. The cache is keyed
-    by ``"all"`` today (we only expose one snapshot); future expansion
-    could split per-engine when probes diverge in cost.
+    isn't gated on a fresh round-trip every time. The cache is keyed by the
+    caller's named-graph ceiling (``"all"`` for unrestricted callers).
     """
+    # A graph-scoped reader token only ever sees its allowed named graphs —
+    # and never a snapshot cached for a caller with a different ceiling.
+    graphs = stores.get_scope_graphs()
+    key = ("scoped", *sorted(graphs)) if graphs else "all"
     now = time.monotonic()
-    cached = _SCHEMA_CACHE.get("all")
+    cached = _SCHEMA_CACHE.get(key)
     if cached and now - cached[0] < _SCHEMA_CACHE_TTL:
         return cached[1]
     payload: dict[str, Any] = {
-        "sparql": _sparql_schema(),
+        "sparql": _sparql_schema(graphs),
         "neo4j": _neo4j_schema(),
         "generated_at": time.time(),
     }
-    _SCHEMA_CACHE["all"] = (now, payload)
+    for stale in [
+        k for k, v in _SCHEMA_CACHE.items() if now - v[0] >= _SCHEMA_CACHE_TTL
+    ]:
+        _SCHEMA_CACHE.pop(stale, None)
+    _SCHEMA_CACHE[key] = (now, payload)
     return payload
 
 
