@@ -22,6 +22,7 @@ const sidebars = {
     "pipeline/index",
     "reference/chaoss-api",
     "reference/access-control",
+    "reference/mcp",
     "use-cases/index",
     {
       type: "category",

@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from . import mcp_server
 from .auth import (
     get_settings,
     require_admin,
@@ -47,10 +48,11 @@ log = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
-    """Spawn the metrics sampler on startup, cancel on shutdown."""
+    """Spawn the metrics sampler and the MCP session manager on startup."""
     task = asyncio.create_task(stats.metrics_history_loop(), name="metrics-history")
     try:
-        yield
+        async with mcp_server.lifespan(app):
+            yield
     finally:
         task.cancel()
         try:
@@ -82,6 +84,9 @@ app = FastAPI(
 app.add_middleware(DeprecationMiddleware)
 
 app.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")
+
+# Model Context Protocol endpoint (token-authenticated) — see mcp_server.py.
+mcp_server.install(app)
 templates = Jinja2Templates(directory=str(_HERE / "templates"))
 
 # Globals every template can read directly — keeps individual page handlers
