@@ -146,7 +146,9 @@ def _apply_single_group(
     slug = _slug(str(params.get("group_slug") or params.get("group_name") or "group"))
     title = str(params.get("group_title") or params.get("group_slug") or slug)
     query = params.get("sparql_query")
-    literal = params.get("repo_urls")  # optional materialized list (union'd with the query)
+    literal = params.get(
+        "repo_urls"
+    )  # optional materialized list (union'd with the query)
     if not query and not literal:
         raise RuntimeError(
             "apply_grimoire_projects[single_group]: need 'sparql_query' and/or 'repo_urls'."
@@ -155,7 +157,9 @@ def _apply_single_group(
 
     repos_set: set[str] = set()
     if query:
-        repos_set.update(_sparql_select_repo_urls(services.sparql_store.endpoint, str(query)))
+        repos_set.update(
+            _sparql_select_repo_urls(services.sparql_store.endpoint, str(query))
+        )
     if literal:
         repos_set.update(u for u in literal if str(u).startswith("https://github.com/"))
     repos = sorted(repos_set)
@@ -179,10 +183,16 @@ def _apply_single_group(
     else:
         payload = {slug: group}
 
-    result = post_to_applier(applier_url=applier_url, bearer_token=bearer, payload=payload)
+    result = post_to_applier(
+        applier_url=applier_url, bearer_token=bearer, payload=payload
+    )
     logger.info(
         "apply_grimoire_projects[single_group]: group=%s repos=%d merge=%s -> %d total groups (%s)",
-        slug, len(repos), merge, len(payload), result.get("status", ""),
+        slug,
+        len(repos),
+        merge,
+        len(payload),
+        result.get("status", ""),
     )
 
 

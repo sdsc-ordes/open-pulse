@@ -138,7 +138,9 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv sync --group dev --group test
+          # The hub extra is needed too: tests/conftest.py imports the hub
+          # (fastapi, duckdb, …).
+          uv sync --group dev --group test --extra hub
           uv pip install pytest-cov
 
       - name: Run pytest with coverage

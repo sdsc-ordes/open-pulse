@@ -80,10 +80,12 @@ err()  { printf '\033[1;31m[err]\033[0m %s\n' "$*" >&2; }
 
 # Run a GME index CLI step inside the extractor container.
 gme() {
-  log "extractor: python -m src.index.$*"
+  local module="$1"
+  shift
+  log "extractor: python -m src.index.$module $*"
   if [ "$DO_IT" = 1 ]; then
-    docker exec "$EXTRACTOR_CONTAINER" .venv/bin/python -m src.index."$@" \
-      || warn "step failed: src.index.$*"
+    docker exec "$EXTRACTOR_CONTAINER" .venv/bin/python -m "src.index.$module" "$@" \
+      || warn "step failed: src.index.$module $*"
   else
     echo "    (dry-run — pass --yes to execute)"
   fi
