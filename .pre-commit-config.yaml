@@ -13,9 +13,9 @@ repos:
     rev: v0.9.10
     hooks:
       - id: ruff
-        files: ^src/
+        files: ^src/open_pulse/
       - id: ruff-format
-        files: ^src/
+        files: ^src/open_pulse/
 
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
