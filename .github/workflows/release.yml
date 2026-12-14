@@ -94,6 +94,9 @@ jobs:
           python -m pip install "build==${{ env.PYTHON_BUILD_VERSION }}"
           mkdir -p release-artifacts/python
           python -m build --sdist --wheel --outdir release-artifacts/python
+          # PyPI rejects a file above 100 MB; fail here, before anything is
+          # uploaded, if the build picked up something it should not have.
+          find release-artifacts/python -type f -size +20M -print -exec false {} +
 
       - name: Upload Python distributions for downstream jobs
         uses: actions/upload-artifact@v4
