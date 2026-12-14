@@ -493,3 +493,84 @@ def test_run_metadata_extractor_parallel_partial_failure_counted(tmp_path: Path)
     # 4 of 8 repos write files; the other 4 fail and don't.
     written = sorted(p.stem for p in output_dir.glob("*.json"))
     assert written == ["o_r01", "o_r03", "o_r05", "o_r07"]
+
+
+# -- stream_to_sparql + publish_to_default -----------------------------------
+
+
+def _stream_ctx(
+    tmp_path: Path, repos: list[str], extractor: Any, sparql_store: Any
+) -> dict[str, Any]:
+    crawler_dir = tmp_path / "crawler-json"
+    _seed_crawler_graph(crawler_dir, repos)
+    services = ServiceContainer(
+        neo4j=Neo4jService(endpoint="bolt://localhost:7687"),
+        sparql_store=sparql_store,
+        crawler=CrawlerService(
+            endpoint="http://localhost:8000",
+            api_token_env="CRAWLER_API_TOKEN",
+        ),
+        metadata_extractor=extractor,
+    )
+    return {
+        "services": services,
+        "step_config": {
+            "input_dir": str(crawler_dir),
+            "output_dir": str(tmp_path / "metadata-json"),
+            "v2_agent_runtime": "hybrid",
+            "stream_to_sparql": True,
+            "auto_named_graph": True,
+            "max_workers": 1,
+        },
+    }
+
+
+def test_stream_publishes_additively_when_nothing_failed(tmp_path: Path) -> None:
+    extractor = MagicMock(spec=MetadataExtractorService)
+    extractor.extract_repo_jsonld_v2.side_effect = lambda full, **_: _v2_response(full)
+    sparql_store = MagicMock(spec=SparqlStoreService)
+    sparql_store.upload.return_value = 2
+
+    run_metadata_extractor(_stream_ctx(tmp_path, ["a/b", "c/d"], extractor, sparql_store))
+
+    assert sparql_store.upload.call_count == 2
+    sparql_store.add_to_default.assert_called_once()
+    (graph,), _ = sparql_store.add_to_default.call_args
+    assert graph.endswith("/hybrid")
+    sparql_store.copy_to_default.assert_not_called()
+
+
+def test_stream_skips_publish_when_an_extraction_failed(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    extractor = MagicMock(spec=MetadataExtractorService)
+
+    def extract(full: str, **_: Any) -> dict[str, Any]:
+        if full == "bad/repo":
+            raise RuntimeError("HTTP 500")
+        return _v2_response(full)
+
+    extractor.extract_repo_jsonld_v2.side_effect = extract
+    sparql_store = MagicMock(spec=SparqlStoreService)
+    sparql_store.upload.return_value = 2
+
+    with caplog.at_level("WARNING", logger="open_pulse.pipeline.metadata_extractor"):
+        run_metadata_extractor(
+            _stream_ctx(tmp_path, ["good/repo", "bad/repo"], extractor, sparql_store)
+        )
+
+    assert sparql_store.upload.call_count == 1
+    sparql_store.add_to_default.assert_not_called()
+    sparql_store.copy_to_default.assert_not_called()
+    assert any("NOT publishing" in r.getMessage() for r in caplog.records)
+
+
+def test_stream_skips_publish_when_a_sparql_upload_failed(tmp_path: Path) -> None:
+    extractor = MagicMock(spec=MetadataExtractorService)
+    extractor.extract_repo_jsonld_v2.side_effect = lambda full, **_: _v2_response(full)
+    sparql_store = MagicMock(spec=SparqlStoreService)
+    sparql_store.upload.side_effect = [2, RuntimeError("HTTP 503")]
+
+    run_metadata_extractor(_stream_ctx(tmp_path, ["a/b", "c/d"], extractor, sparql_store))
+
+    sparql_store.add_to_default.assert_not_called()

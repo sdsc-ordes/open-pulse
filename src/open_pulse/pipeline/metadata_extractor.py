@@ -249,23 +249,36 @@ def run_metadata_extractor(context: dict[str, object]) -> None:
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             list(as_completed(pool.submit(_process, fn) for fn in candidates))
 
-    if stream_to_sparql and stream_named_graph and streamed > 0 and publish_to_default:
-        # Atomic snapshot promotion at the end of the run. We do this once,
-        # after the pool drains, so default-graph clients see a consistent
-        # view across all of this run's writes rather than a partial.
-        try:
-            services.sparql_store.copy_to_default(stream_named_graph)
-            logger.info(
-                "metadata_extractor: published <%s> to default graph",
-                stream_named_graph,
-            )
-        except Exception as exc:  # noqa: BLE001
+    if stream_to_sparql and stream_named_graph and publish_to_default:
+        if failed or stream_failed:
+            # Never promote a partial run: the named graph is missing
+            # entities whose extraction or upload failed.
             logger.warning(
-                "metadata_extractor: publish_to_default failed (%s); the "
-                "named graph is up to date, only the default-graph mirror "
-                "lags behind.",
-                exc,
+                "metadata_extractor: NOT publishing <%s> to the default graph — "
+                "extraction failed for %d entities and SPARQL upload failed "
+                "for %d. The default graph is left untouched; re-run once "
+                "the failures are fixed.",
+                stream_named_graph,
+                len(failed),
+                stream_failed,
             )
+        elif streamed > 0:
+            # Promotion at the end of the run, once, after the pool drains.
+            # ADD is additive: it merges this run's graph into the default
+            # graph and never removes what other runs published there.
+            try:
+                services.sparql_store.add_to_default(stream_named_graph)
+                logger.info(
+                    "metadata_extractor: added <%s> to the default graph",
+                    stream_named_graph,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "metadata_extractor: publish_to_default failed (%s); the "
+                    "named graph is up to date, only the default-graph mirror "
+                    "lags behind.",
+                    exc,
+                )
 
     if stream_to_sparql:
         logger.info(

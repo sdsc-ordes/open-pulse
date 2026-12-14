@@ -26,7 +26,7 @@ Or directly via Docker Compose (single env file, single project name):
 ```bash
 docker compose -f infra/open-pulse-stack/docker-compose.yml \
                -f infra/open-pulse-stack/docker-compose.cli.yml \
-               --env-file infra/.env --project-name open-pulse \
+               --env-file infra/.env --project-name open-pulse-stack \
                --profile crawler --profile extractor --profile sparql --profile hub \
                up -d
 ```

@@ -78,7 +78,7 @@ async def _sparql_query_count(
     Counts ``?s`` matching ``<where>`` across the default graph **and**
     every named graph (UNION + DISTINCT). Uploads stream into named
     graphs (e.g. ``2026-05/hybrid``) and the ``publish_to_default``
-    mirror that copies them into the default graph routinely times out
+    mirror that adds them into the default graph routinely times out
     on large stores — querying only the default graph understates the
     real count by however much the mirror lags. The UNION + DISTINCT
     combination is the cheapest correct shape: it lets Oxigraph reuse

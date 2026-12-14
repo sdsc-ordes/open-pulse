@@ -114,3 +114,69 @@ paths in the compose file resolve to the **same** filesystem location on
 both sides of the docker socket. This is what makes
 `open-pulse deploy up` from inside the cli container actually work without
 path-translation surprises.
+
+## Project identity
+
+The compose files are written relative to **this directory**
+(`../services/...`, `./grimoirelab/...`, `env_file: ../.env`) and the stack
+runs as compose project **`open-pulse-stack`** — what you get by default
+when the first `-f` file lives here. Any wrapper that passes
+`--project-directory` or `--project-name` must use this directory and that
+name; otherwise compose creates a second project whose bind mounts point at
+paths that do not exist. CI renders the files this way and checks that
+every repo-relative bind source exists (`.github/workflows/docker-validate.yml`).
+
+## Operational defaults
+
+- **Log rotation** — every service uses the `json-file` driver capped at
+  5 × 20 MB (`x-logging` anchor at the top of each compose file). It applies
+  when a container is (re)created.
+- **Memory** — MariaDB `1g` with a `512m` InnoDB buffer pool
+  (`MARIADB_MEM_LIMIT`, `MARIADB_INNODB_BUFFER_POOL`), Valkey `1g`
+  (`VALKEY_MEM_LIMIT`; no eviction policy on purpose — it is SortingHat's
+  job queue), OpenSearch `4g` with a `2g` heap (`OPENSEARCH_MEM_LIMIT`,
+  `OPENSEARCH_JAVA_OPTS=-Xms2g -Xmx2g`; keep the heap at or below half of
+  the limit).
+- **Pinned images** — third-party images are pinned to a version tag, or to
+  a digest where upstream publishes no usable version. Bump them on purpose.
+- **Restart policy** — long-running services use `unless-stopped`.
+  `on-failure:N` counts restarts over the container's lifetime and then
+  gives up for good.
+
+## Backups
+
+`scripts/backup.sh` backs up the stateful stores while the stack is
+running and writes `<store>-YYYY-MM-DD.<ext>.gpg` into `BACKUP_DIR`
+(default `<repo>/../backups`):
+
+| Store              | How                                                       | Archive                         |
+| ------------------ | --------------------------------------------------------- | ------------------------------- |
+| `oxigraph`         | online logical dump over HTTP (`GET /store` as N-Quads)   | `oxigraph-DATE.nq.zst`          |
+| `hub`              | SQLite online backup of `hub/app.db`                      | `hub-DATE.tar.zst`              |
+| `quest-configs`    | tar of the quest directory                                | `quest-configs-DATE.tar.zst`    |
+| `grimoirelab-conf` | tar of `grimoirelab/projects-conf` (contains secrets)     | `grimoirelab-conf-DATE.tar.zst` |
+| `neo4j`            | `neo4j-admin database dump`, **only with `--stop-neo4j`** | `neo4j-DATE.tar.zst`            |
+
+Neo4j community edition has no online backup, and a tar of the live data
+directory is not a usable one. Without `--stop-neo4j` the script skips
+Neo4j with a warning; with it, the container is stopped, dumped and
+started again (a few minutes of downtime — schedule it).
+
+Encryption is mandatory unless `--no-encrypt` is passed: set
+`BACKUP_PASSPHRASE_FILE` (gpg symmetric, file mode 600) or
+`BACKUP_GPG_RECIPIENT` / `--recipient`. Archives older than
+`BACKUP_RETENTION_DAYS` (default 30) are deleted, per store and only after
+that store was backed up successfully in the same run. `--dry-run` prints
+what would happen; `--help` lists every option.
+
+Sample crontab — daily online backup, weekly Neo4j dump on Sunday night:
+
+```cron
+30 1 * * *  BACKUP_PASSPHRASE_FILE=$HOME/.config/open-pulse/backup.pass /path/to/open-pulse/scripts/backup.sh --stores oxigraph,hub,quest-configs,grimoirelab-conf >> /var/log/open-pulse-backup.log 2>&1
+30 3 * * 0  BACKUP_PASSPHRASE_FILE=$HOME/.config/open-pulse/backup.pass /path/to/open-pulse/scripts/backup.sh --stores neo4j --stop-neo4j >> /var/log/open-pulse-backup.log 2>&1
+```
+
+Restore an archive with
+`gpg --decrypt <file>.gpg | zstd -d | tar -x` (or, for the Oxigraph dump,
+pipe the decompressed N-Quads into `POST /store` with
+`Content-Type: application/n-quads`).

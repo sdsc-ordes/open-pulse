@@ -478,12 +478,12 @@ and a `restarting (1)` loop.
 | OpenSearch             | `opensearchproject/opensearch:3`     | `opensearch` (1000:1000)|
 | OpenSearch Dashboards  | `opensearchproject/opensearch-dashboards:3` | (1000:1000) |
 | SortingHat             | `grimoirelab/sortinghat`             | `sortinghat` (999:999) |
-| Mordred                | `grimoirelab/grimoirelab:latest`     | `grimoire` (1000:1000) |
+| Mordred                | `grimoirelab/grimoirelab:1.20.3`     | `grimoire` (1000:1000) |
 | MariaDB                | `mariadb:11.8`                       | `mysql` (999:999)      |
 | Valkey                 | `valkey/valkey:8`                    | `valkey` (999:999)     |
 | Neo4j                  | `neo4j:2025.05.1`                    | `neo4j` (7474:7474)    |
 | Extractor              | `git-metadata-extractor:develop`     | `non-root-user` (1000:1000 in published image)|
-| Qdrant                 | `qdrant/qdrant:latest`               | `qdrant` (1000:1000)   |
+| Qdrant                 | `qdrant/qdrant:v1.18.0`              | `qdrant` (1000:1000)   |
 | GrimoireLab Postgres   | `postgres:16-alpine`                 | `postgres` (999:999)   |
 | sparql-proxy (Caddy)   | `caddy:2.8-alpine`                   | `root` (0:0)           |
 | Hub                    | `open-pulse:*`                       | host operator (`HOST_UID:HOST_GID`, default 1000:1000) |
