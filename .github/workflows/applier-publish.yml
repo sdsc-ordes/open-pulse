@@ -97,7 +97,10 @@ jobs:
         with:
           scan-type: image
           # Published digest on pushes; the locally loaded pr-<n> tag on PRs.
-          image-ref: ${{ github.event_name == 'pull_request' && steps.meta.outputs.tags || format('{0}/{1}@{2}', env.REGISTRY, env.IMAGE_NAME, steps.build.outputs.digest) }}
+          image-ref: >-
+            ${{ github.event_name == 'pull_request'
+                && steps.meta.outputs.tags
+                || format('{0}/{1}@{2}', env.REGISTRY, env.IMAGE_NAME, steps.build.outputs.digest) }}
           format: table
           severity: CRITICAL
           ignore-unfixed: true
