@@ -10,6 +10,7 @@ from ...knowledge import opensearch as os_mod
 from .backends import (
     _bucket_docs,
     _doc_count,
+    _github_query,
     _hits_total,
     _iso,
     _monthly_histogram,
@@ -63,15 +64,9 @@ def _metric_closure_ratio(
     body = {
         "size": 0,
         "track_total_hits": True,
-        "query": {
-            "bool": {
-                "must": [
-                    {"term": {"origin": origin}},
-                    {"term": {"pull_request": True}},
-                    _since("created_at", cutoff_iso),
-                ]
-            }
-        },
+        "query": _github_query(
+            origin, {"term": {"pull_request": True}}, _since("created_at", cutoff_iso)
+        ),
         "aggs": {
             "by_state": {"terms": {"field": "state", "size": 5}},
             "merged": {"filter": {"term": {"merged": True}}},
@@ -181,6 +176,7 @@ def _metric_first_response(
     document with ``time_to_first_attention_without_bot`` (or
     ``time_to_first_attention_hours``) precomputed.
     """
+    unification = "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -188,14 +184,7 @@ def _metric_first_response(
     origin = f"https://github.com/{full}"
     body = {
         "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    {"term": {"origin": origin}},
-                    _since("created_at", cutoff_iso),
-                ]
-            }
-        },
+        "query": _github_query(origin, _since("created_at", cutoff_iso)),
         "aggs": _ttfa_aggs(),
     }
     body_text = json.dumps(body, indent=2)
@@ -215,7 +204,7 @@ def _metric_first_response(
             notes="GrimoireLab hasn't indexed pull-request/issue traffic "
             "for this repo. The query above is what we'd run once "
             "github_*_enriched starts receiving documents.",
-            unification="P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
+            unification=unification,
         )
 
     aggs = raw.get("aggregations") or {}
@@ -240,7 +229,7 @@ def _metric_first_response(
             "time_to_first_attention_without_bot value — either "
             "no PRs/issues opened, or none have been responded "
             "to yet.",
-            unification="P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
+            unification=unification,
         )
 
     fr_recipes = _build_recipes(
@@ -276,6 +265,7 @@ def _metric_issue_resolution(
     full: str, canonical_url: str, window_days: int
 ) -> MetricResult:
     """Median days to close an issue (excludes PRs)."""
+    unification = "P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -283,16 +273,12 @@ def _metric_issue_resolution(
     origin = f"https://github.com/{full}"
     body = {
         "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    {"term": {"origin": origin}},
-                    {"term": {"pull_request": False}},
-                    {"term": {"state": "closed"}},
-                    _since("closed_at", cutoff_iso),
-                ]
-            }
-        },
+        "query": _github_query(
+            origin,
+            {"term": {"pull_request": False}},
+            {"term": {"state": "closed"}},
+            _since("closed_at", cutoff_iso),
+        ),
         "track_total_hits": True,
         "aggs": {
             "median_days": {
@@ -316,7 +302,7 @@ def _metric_issue_resolution(
             "no data",
             traces,
             notes="github_*_enriched has no documents for this repo yet.",
-            unification="P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
+            unification=unification,
         )
 
     total = _hits_total(raw)
@@ -340,7 +326,7 @@ def _metric_issue_resolution(
             "no closed issues in window",
             traces,
             notes="No issues closed in the window for this repo.",
-            unification="P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
+            unification=unification,
         )
 
     ir_recipes = _build_recipes(
@@ -375,6 +361,7 @@ def _metric_issue_resolution(
 
 def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> MetricResult:
     """Fraction of merged PRs where the author also performed the merge."""
+    unification = "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -382,16 +369,12 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
     origin = f"https://github.com/{full}"
     body = {
         "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    {"term": {"origin": origin}},
-                    {"term": {"pull_request": True}},
-                    {"term": {"merged": True}},
-                    _since("merged_at", cutoff_iso),
-                ]
-            }
-        },
+        "query": _github_query(
+            origin,
+            {"term": {"pull_request": True}},
+            {"term": {"merged": True}},
+            _since("merged_at", cutoff_iso),
+        ),
         "aggs": {
             "self_merged": {
                 "filter": {
@@ -431,7 +414,7 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
             "no data",
             traces,
             notes="github_*_enriched has no documents for this repo yet.",
-            unification="`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+            unification=unification,
         )
 
     total_merged = _hits_total(raw)
@@ -451,7 +434,7 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
             "no merged PRs in window",
             traces,
             notes="No PRs merged on this repo in the window.",
-            unification="`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+            unification=unification,
         )
     ratio = self_merged / total_merged
     # Self-merge is a signal we read inversely: high → weak review
@@ -517,16 +500,12 @@ def _issues_count(
     body = {
         "size": 0,
         "track_total_hits": True,
-        "query": {
-            "bool": {
-                "must": [
-                    {"term": {"origin": origin}},
-                    {"term": {"pull_request": False}},
-                    _since(date_field, cutoff_iso),
-                    *extra_must,
-                ]
-            }
-        },
+        "query": _github_query(
+            origin,
+            {"term": {"pull_request": False}},
+            _since(date_field, cutoff_iso),
+            *extra_must,
+        ),
         "aggs": {
             # Monthly histogram drives the sparkline. The same date
             # field used for the range filter is the bucketing field
@@ -632,6 +611,7 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
     and ``num_review_comments``; we ask how many PRs
     have at least one review comment from a non-bot.
     """
+    unification = "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -640,15 +620,9 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
     body = {
         "size": 0,
         "track_total_hits": True,
-        "query": {
-            "bool": {
-                "must": [
-                    {"term": {"origin": origin}},
-                    {"term": {"pull_request": True}},
-                    _since("created_at", cutoff_iso),
-                ]
-            }
-        },
+        "query": _github_query(
+            origin, {"term": {"pull_request": True}}, _since("created_at", cutoff_iso)
+        ),
         "aggs": {"reviewed": {"filter": {"range": {"num_review_comments": {"gt": 0}}}}},
     }
     body_text = json.dumps(body, indent=2)
@@ -664,7 +638,7 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
             "no data",
             traces,
             notes="github_*_enriched has no documents for this repo yet.",
-            unification="PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+            unification=unification,
         )
     total = _hits_total(raw)
     reviewed = _doc_count(raw.get("aggregations") or {}, "reviewed")
@@ -681,7 +655,7 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
             "no PRs in window",
             traces,
             notes="No pull requests opened on this repo in the window.",
-            unification="PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+            unification=unification,
         )
     ratio = reviewed / total
     # High review-rate = healthy review culture; low = concerning.
@@ -708,9 +682,7 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
             "positive — i.e. at least one review comment from a human. "
             "Pair with self_merge to read code-review culture."
         ),
-        unification=(
-            "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query."
-        ),
+        unification=(unification),
     )
 
 
@@ -747,16 +719,12 @@ def _pr_count_metric(
     body = {
         "size": 0,
         "track_total_hits": True,
-        "query": {
-            "bool": {
-                "must": [
-                    {"term": {"origin": origin}},
-                    {"term": {"pull_request": True}},
-                    *extra_must,
-                    _since(date_field, cutoff_iso),
-                ]
-            }
-        },
+        "query": _github_query(
+            origin,
+            {"term": {"pull_request": True}},
+            *extra_must,
+            _since(date_field, cutoff_iso),
+        ),
         "aggs": {"by_month": _monthly_histogram(date_field)},
     }
     body_text = json.dumps(body, indent=2)
@@ -885,15 +853,7 @@ def _pr_percentile_metric(
     body = {
         "size": 0,
         "track_total_hits": True,
-        "query": {
-            "bool": {
-                "must": [
-                    {"term": {"origin": origin}},
-                    {"term": {"pull_request": True}},
-                    *extra_must,
-                ]
-            }
-        },
+        "query": _github_query(origin, {"term": {"pull_request": True}}, *extra_must),
         "aggs": {
             "p50": {"percentiles": {"field": field, "percents": [50]}},
             "p90": {"percentiles": {"field": field, "percents": [90]}},
@@ -1027,21 +987,16 @@ def _metric_issue_response_time(
     ``time_to_first_attention_without_bot`` enrichment, filtered to
     ``pull_request:false``. CHAOSS "Issue Response Time".
     """
+    unification = "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
     origin = f"https://github.com/{full}"
     body = {
         "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    {"term": {"origin": origin}},
-                    {"term": {"pull_request": False}},
-                    _since("created_at", cutoff_iso),
-                ]
-            }
-        },
+        "query": _github_query(
+            origin, {"term": {"pull_request": False}}, _since("created_at", cutoff_iso)
+        ),
         "aggs": _ttfa_aggs(),
     }
     body_text = json.dumps(body, indent=2)
@@ -1061,9 +1016,7 @@ def _metric_issue_response_time(
             notes="GrimoireLab hasn't indexed issue traffic for this repo. "
             "The query above is what we'd run once github_*_enriched "
             "starts receiving documents.",
-            unification="P50 of GrimoireLab's `time_to_first_attention_without_bot` "
-            "on issues (`pull_request:false`) via an **OpenSearch** "
-            "percentiles agg.",
+            unification=unification,
         )
 
     aggs = raw.get("aggregations") or {}
@@ -1085,9 +1038,7 @@ def _metric_issue_response_time(
             notes="No issues in the window carried a "
             "time_to_first_attention_without_bot value — either no "
             "issues opened, or none answered yet.",
-            unification="P50 of GrimoireLab's `time_to_first_attention_without_bot` "
-            "on issues (`pull_request:false`) via an **OpenSearch** "
-            "percentiles agg.",
+            unification=unification,
         )
     return MetricResult(
         slug="issue_response_time",
@@ -1101,10 +1052,6 @@ def _metric_issue_response_time(
             "(``pull_request:false``) — the PR-and-issue blend is the "
             "separate ``first_response`` metric."
         ),
-        unification=(
-            "P50 of GrimoireLab's `time_to_first_attention_without_bot` "
-            "on issues (`pull_request:false`) via an **OpenSearch** "
-            "percentiles agg."
-        ),
+        unification=(unification),
         headline_tone="info",
     )

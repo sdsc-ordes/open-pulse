@@ -92,6 +92,13 @@ def _since(field: str, cutoff_iso: str) -> dict[str, Any]:
     return {"range": {field: {"gte": cutoff_iso}}}
 
 
+def _github_query(origin: str, *clauses: dict[str, Any]) -> dict[str, Any]:
+    """Query selecting one repo's documents in the GitHub issue / pull-request
+    indices (``origin`` is the plain repository URL there — no ``.git``
+    variant, unlike the git index), narrowed by ``clauses``."""
+    return {"bool": {"must": [{"term": {"origin": origin}}, *clauses]}}
+
+
 def _monthly_histogram(
     field: str, aggs: dict[str, Any] | None = None
 ) -> dict[str, Any]:

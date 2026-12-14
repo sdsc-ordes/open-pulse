@@ -63,6 +63,7 @@ def _metric_contributors(
     over the configured time window (OpenSearch / SPARQL) and as an
     all-time community total (Neo4j).
     """
+    unification = "Largest non-zero of three stores: **OpenSearch** (windowed git-cardinality) · **SPARQL** (windowed contribution graph) · **Neo4j** (all-time edges). Fallback ladder skips zeros so an empty index can't hide a real signal."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -191,7 +192,7 @@ def _metric_contributors(
                 "no contributor data",
                 traces,
                 notes="None of the three stores returned a value for this repo.",
-                unification="Largest non-zero of three stores: **OpenSearch** (windowed git-cardinality) · **SPARQL** (windowed contribution graph) · **Neo4j** (all-time edges). Fallback ladder skips zeros so an empty index can't hide a real signal.",
+                unification=unification,
             )
         winner = observed[0]
     headline, label = winner
@@ -242,9 +243,7 @@ def _metric_contributors(
             "``pulse:lastContributionDate`` on the Contribution node. "
             "Neo4j is an all-time edge count — it ignores the window."
         ),
-        unification=(
-            "Largest non-zero of three stores: **OpenSearch** (windowed git-cardinality) · **SPARQL** (windowed contribution graph) · **Neo4j** (all-time edges). Fallback ladder skips zeros so an empty index can't hide a real signal."
-        ),
+        unification=(unification),
     )
 
 
@@ -375,7 +374,6 @@ def _metric_new_contributors(
             + (_author_truncation_note(stats) if stats else "")
         )
 
-    _ci = cutoff if isinstance(cutoff, str) else cutoff_iso
     _pre = _author_recipe_prelude(2, body)
     nc_recipes = _build_recipes(
         label="new_contributors",
@@ -387,15 +385,15 @@ def _metric_new_contributors(
         combine={
             "python": _pre["python"]
             + "cutoff_ms = int(__import__('datetime').datetime.fromisoformat('{cutoff_iso}').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)".replace(
-                "{cutoff_iso}", _ci
+                "{cutoff_iso}", cutoff_iso
             ),
             "bash": _pre["bash"]
             + 'cutoff_ms=$(python3 -c \'import datetime as d; print(int(d.datetime.fromisoformat("{cutoff_iso}").timestamp()*1000))\')\nv2_count=$(echo "$authors" | jq --argjson c "$cutoff_ms" \'[.[] | select((.first // 0) >= $c)] | length\')\nif [ "$v1" -gt 0 ]; then headline=$v1; elif [ "$v2_count" -gt 0 ]; then headline=$v2_count; else headline=0; fi'.replace(
-                "{cutoff_iso}", _ci
+                "{cutoff_iso}", cutoff_iso
             ),
             "js": _pre["js"]
             + "const cutoffMs = new Date('{cutoff_iso}').getTime();\nconst v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\nconst headline = [v1, v2Count].find(v => v) || 0;".replace(
-                "{cutoff_iso}", _ci
+                "{cutoff_iso}", cutoff_iso
             ),
         },
     )
@@ -517,6 +515,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
     Computed from a daily date_histogram on git_*_enriched. We only
     keep days that *had* commits and compute the gaps between those.
     """
+    unification = "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean)."
     import statistics
 
     cutoff = _now_minus_days(window_days)
@@ -552,7 +551,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
             "no data",
             traces,
             notes="No git activity indexed for this repo.",
-            unification="B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
+            unification=unification,
         )
 
     buckets = (raw.get("aggregations") or {}).get("by_day", {}).get("buckets", [])
@@ -572,7 +571,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
             notes="Burstiness needs at least three active days in the "
             "window to compute inter-arrival gaps. Widen the "
             "window or pick a more active repo.",
-            unification="B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
+            unification=unification,
         )
 
     # Compute inter-arrival times in days. ``key`` on the bucket is
@@ -669,6 +668,7 @@ def _metric_absence_factor(
     of the total. Low values mean the project depends on a tiny
     handful of people; high values mean the work is distributed.
     """
+    unification = "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -693,7 +693,7 @@ def _metric_absence_factor(
             "no data",
             traces,
             notes="No git activity indexed for this repo.",
-            unification="Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share.",
+            unification=unification,
         )
 
     buckets = stats["authors"]
@@ -711,7 +711,7 @@ def _metric_absence_factor(
             "no commits in window",
             traces,
             notes="Widen the window — the bus factor needs at least one commit.",
-            unification="Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share.",
+            unification=unification,
         )
 
     # Walk the (already-sorted-desc) bucket list and accumulate.
@@ -756,19 +756,16 @@ def _metric_absence_factor(
     # Rank-bar data — top-N contributors with their per-author share.
     # Use the full bucket list (truncated to 8) so the bars span the
     # whole contributor pool, not just the ones in the 50 % cut.
-    rank_items: list[dict[str, Any]] = []
-    if buckets:
-        top = buckets[0]["doc_count"] or 1
-        for b in buckets[:8]:
-            cnt = b["doc_count"]
-            rank_items.append(
-                {
-                    "label": b["label"] or "(anonymous)",
-                    "value": cnt,
-                    "share": cnt / total if total else 0,
-                    "bar": cnt / top,  # 0..1 for the bar width
-                }
-            )
+    top = buckets[0]["doc_count"] or 1
+    rank_items: list[dict[str, Any]] = [
+        {
+            "label": b["label"] or "(anonymous)",
+            "value": b["doc_count"],
+            "share": b["doc_count"] / total,
+            "bar": b["doc_count"] / top,  # 0..1 for the bar width
+        }
+        for b in buckets[:8]
+    ]
 
     _pre = _author_recipe_prelude(1, body)
     abs_recipes = _build_recipes(
@@ -820,6 +817,7 @@ def _metric_demographics(
     arrivals' (first commit in last 90 days), and 'dormant' (had
     activity earlier but none in the last 180 days).
     """
+    unification = "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side."
     traces: list[QueryTrace] = []
 
     origin = f"https://github.com/{full}"
@@ -844,7 +842,7 @@ def _metric_demographics(
             "no data",
             traces,
             notes="No git activity indexed for this repo.",
-            unification="**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+            unification=unification,
         )
 
     buckets = stats["authors"]
@@ -862,7 +860,7 @@ def _metric_demographics(
             "no contributors",
             traces,
             notes="No commits indexed for this repo.",
-            unification="**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+            unification=unification,
             value="0",
         )
 
@@ -917,9 +915,8 @@ def _metric_demographics(
             recent_set.add(key)
         elif last_val < now_ms - one_eighty_days_ms:
             dormant_set.add(key)
+    # The three sets are disjoint subsets of the pool, so this is never < 0.
     other = total_contribs - len(core_set) - len(recent_set) - len(dormant_set)
-    if other < 0:
-        other = 0
     segments = [
         {"label": "core", "value": len(core_set), "tone": "good"},
         {"label": "active", "value": other, "tone": "info"},
@@ -989,6 +986,7 @@ def _metric_bot_activity(
     """Fraction of commits authored by recognised bots — high values
     are not inherently bad (security bots, lockfile bots, CI signers
     are all useful) but they distort raw commit counts."""
+    unification = "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …)."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -1038,7 +1036,7 @@ def _metric_bot_activity(
             "no data",
             traces,
             notes="No git activity indexed for this repo.",
-            unification="bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
+            unification=unification,
         )
 
     total = _hits_total(raw)
@@ -1063,7 +1061,7 @@ def _metric_bot_activity(
             "no commits in window",
             traces,
             notes="Widen the window to compute bot share.",
-            unification="bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
+            unification=unification,
         )
 
     ratio = bot_doc_count / total
@@ -1120,6 +1118,7 @@ def _metric_bot_activity(
 
 def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> MetricResult:
     """Sum of lines added + removed across commits in the window."""
+    unification = "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -1155,7 +1154,7 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
             "no data",
             traces,
             notes="No git activity indexed for this repo.",
-            unification="`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+            unification=unification,
         )
     commits = _hits_total(raw)
     aggs = raw.get("aggregations") or {}
@@ -1182,7 +1181,7 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
             "no commits in window",
             traces,
             notes="Widen the window to compute line churn.",
-            unification="`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+            unification=unification,
         )
 
     cl_recipes = _build_recipes(
@@ -1220,9 +1219,7 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
             "this — a one-line refactor can still touch thousands of "
             "lines if a lockfile lives in the repo."
         ),
-        unification=(
-            "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline."
-        ),
+        unification=(unification),
     )
 
 
@@ -1477,6 +1474,7 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
     narrower than ``contributors`` (which counts ``author_uuid`` and so
     includes people whose patches someone else committed).
     """
+    unification = "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -1509,8 +1507,7 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
             "no data",
             traces,
             notes="No git commits indexed for this repo in the window.",
-            unification="Distinct committer identities (``Commit_uuid``) on windowed commits via an "
-            "**OpenSearch** cardinality agg.",
+            unification=unification,
         )
 
     aggs = raw.get("aggregations") or {}
@@ -1537,9 +1534,6 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
             "commit — narrower than *contributors* (``author_name``), "
             "which also counts authors whose patch someone else committed."
         ),
-        unification=(
-            "Distinct committer identities (``Commit_uuid``) on windowed commits via an "
-            "**OpenSearch** cardinality agg."
-        ),
+        unification=(unification),
         headline_tone="info",
     )

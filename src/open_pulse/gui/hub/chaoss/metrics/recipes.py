@@ -49,6 +49,16 @@ def _js_pretty_object(obj: Any, indent: int = 2) -> str:
     return json.dumps(obj, indent=indent, ensure_ascii=False)
 
 
+def _os_request(trace: QueryTrace) -> tuple[dict[str, Any], bool]:
+    """The ``/api/databases/opensearch/query`` body that replays ``trace``,
+    and whether its query parsed as JSON (it always does for the DSL traces
+    the metrics emit; a non-JSON query is passed through as text)."""
+    try:
+        return {"mode": trace.mode or "dsl", "query": json.loads(trace.query)}, True
+    except Exception:  # noqa: BLE001
+        return {"mode": trace.mode or "dsl", "query": trace.query}, False
+
+
 def _build_recipes(
     *,
     label: str,
@@ -95,11 +105,7 @@ def _build_recipes(
         path = _API_PATH_BY_ENGINE.get(t.engine, "/api/databases/cypher/query")
         py.append(f"# ── trace {i}: {t.title} ──")
         if t.engine == "opensearch":
-            try:
-                qobj = json.loads(t.query)
-                body = {"mode": t.mode or "dsl", "query": qobj}
-            except Exception:  # noqa: BLE001
-                body = {"mode": t.mode or "dsl", "query": t.query}
+            body, _ = _os_request(t)
             py.append(f"body{i} = {_py_pretty_dict(body)}")
             py.append(f"r{i} = post({path!r}, body{i})")
         else:
@@ -131,13 +137,8 @@ def _build_recipes(
     for i, (t, ex) in enumerate(zip(traces, extracts), start=1):
         path = _API_PATH_BY_ENGINE.get(t.engine, "/api/databases/cypher/query")
         if t.engine == "opensearch":
-            try:
-                qobj = json.loads(t.query)
-                body_json = json.dumps(
-                    {"mode": t.mode or "dsl", "query": qobj}, indent=2
-                )
-            except Exception:  # noqa: BLE001
-                body_json = json.dumps({"mode": t.mode or "dsl", "query": t.query})
+            body, parsed = _os_request(t)
+            body_json = json.dumps(body, indent=2 if parsed else None)
         else:
             body_json = json.dumps({"query": t.query}, indent=2)
         # Single-quoted heredoc ``<<'__BODY__'`` prevents shell from
@@ -184,15 +185,7 @@ def _build_recipes(
         path = _API_PATH_BY_ENGINE.get(t.engine, "/api/databases/cypher/query")
         js.append(f"  // ── trace {i}: {t.title} ──")
         if t.engine == "opensearch":
-            try:
-                qobj = json.loads(t.query)
-                body_str = _js_pretty_object(
-                    {"mode": t.mode or "dsl", "query": qobj}, indent=2
-                )
-            except Exception:  # noqa: BLE001
-                body_str = _js_pretty_object(
-                    {"mode": t.mode or "dsl", "query": t.query}
-                )
+            body_str = _js_pretty_object(_os_request(t)[0], indent=2)
             # Re-indent so the literal sits inside the IIFE.
             body_str = "\n".join("  " + ln for ln in body_str.splitlines())
             js.append(f"  const r{i} = await post({json.dumps(path)},\n{body_str});")
