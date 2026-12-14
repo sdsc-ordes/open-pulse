@@ -299,6 +299,7 @@ def test_custom_endpoint_is_admin_only_and_gets_no_server_creds(
     r = hub.client(ADMIN_PW).post(
         path, json={**body, "auth_user": "me", "auth_password": "mine"}
     )
+    assert r.status_code == 200, r.text
     assert upstream[-1]["auth"] == ("me", "mine")
 
 
