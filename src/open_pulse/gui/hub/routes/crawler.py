@@ -82,22 +82,6 @@ def _passthrough(method: str, path: str, **kw: Any) -> dict[str, Any]:
     return resp.json() if resp.content else {}
 
 
-def _crawler_public_url() -> str:
-    """External base URL Swagger UI's "Try it out" hits.
-
-    Defaults to ``http://${HUB_PUBLIC_HOST}:${CRAWLER_PORT}`` so a single
-    knob keeps everything pointing at the right host. Override with
-    ``HUB_CRAWLER_PUBLIC_URL`` if the crawler sits behind a different
-    proxy (e.g. https + path-prefix).
-    """
-    explicit = os.environ.get("HUB_CRAWLER_PUBLIC_URL", "").strip()
-    if explicit:
-        return explicit.rstrip("/")
-    host = os.environ.get("HUB_PUBLIC_HOST", "localhost").strip() or "localhost"
-    port = os.environ.get("CRAWLER_PORT", "8000").strip() or "8000"
-    return f"http://{host}:{port}"
-
-
 @router.get("/docs", include_in_schema=False, dependencies=[Depends(require_auth)])
 def crawler_docs() -> HTMLResponse:
     """Hub-gated Swagger UI for the crawler API. Reads the spec from
@@ -165,6 +149,14 @@ async def crawler_v1_proxy(path: str, request: Request) -> Response:
     this catch-all and stay registered for backwards compatibility —
     FastAPI matches them first because they were declared earlier.
     """
+    # Access policy (mirrors ``routes/extractor.py``): readers may READ, but
+    # every mutating verb (start / pause / cancel / delete a crawl, …) is
+    # admin-only. ``require_auth`` has already stamped the role, so apply
+    # ``require_writable`` for the non-read methods; it 403s readers and
+    # honours ``HUB_READONLY``.
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        require_writable(request)
+
     token = _crawler_token()
     if not token:
         raise HTTPException(

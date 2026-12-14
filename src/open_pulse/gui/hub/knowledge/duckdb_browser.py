@@ -1129,11 +1129,6 @@ def is_browsable(collection: str) -> bool:
     return collection in _BACKING
 
 
-def backing_for(collection: str) -> Backing | None:
-    """Return the backing record or ``None`` if the collection isn't registered."""
-    return _BACKING.get(collection)
-
-
 def row_count_for(collection: str) -> int | None:
     """Public wrapper around the cached row counter.
 

@@ -77,7 +77,7 @@ plays three roles:
 - `quest` — Quest pipeline execution (`start`, `run-step`,
   `list-steps`).
 - `services` — Service-oriented commands, including the
-  `services grimoire {prepare-config,apply,install-watcher}` family.
+  `services grimoire apply` command.
 - `gui` — Interactive UIs: Streamlit (`gui grimoire`) and the FastAPI
   hub (`gui hub serve`).
 - `health` — Docker reachability + container status + endpoint probes +

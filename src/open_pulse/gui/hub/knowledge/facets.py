@@ -380,12 +380,14 @@ def gather(refresh: bool = False) -> list[dict[str, Any]]:
 
 # ── graph-facet resolution → a page of repositories ─────────────────────────
 def _sparql_literal(v: str) -> str:
-    return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return stores.sparql_str(v)
 
 
 def _in_clause(values: list[str], is_iri: bool) -> str:
     if is_iri:
-        return ", ".join(f"<{v}>" for v in values)
+        # Values come from the request; anything that couldn't be a bare IRI
+        # is dropped (``IN ()`` then simply matches nothing).
+        return ", ".join(f"<{v}>" for v in values if stores.is_safe_iri(v))
     return ", ".join(_sparql_literal(v) for v in values)
 
 

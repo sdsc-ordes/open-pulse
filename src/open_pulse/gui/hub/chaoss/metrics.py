@@ -33,6 +33,7 @@ The metrics implemented here are the first five from the SDSC
 
 from __future__ import annotations
 
+import functools
 import inspect
 import json
 import logging
@@ -118,6 +119,66 @@ class MetricSpec:
     description: str
     is_time_based: bool
     compute: Callable[[str, str, int], MetricResult]
+
+    def __post_init__(self) -> None:
+        # Single choke point for every caller (HTML card, JSON API, hub
+        # panel, AI tool): refuse a repo slug that isn't a plain
+        # ``owner/repo`` before any metric builds a query from it.
+        inner = self.compute
+
+        @functools.wraps(inner)
+        def _guarded(full: str, canonical_url: str, window_days: int) -> MetricResult:
+            if not is_valid_repo_full(full):
+                raise ValueError(f"invalid repository: {str(full)[:120]!r}")
+            return inner(full, canonical_url, window_days)
+
+        self.compute = _guarded
+
+
+# ── Input validation / safe query building ───────────────────────────────
+
+# One GitHub owner or repository name. Everything a metric interpolates
+# into Cypher / SPARQL / SQL trace text derives from two of these.
+_REPO_PART_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+def is_valid_repo_part(value: Any) -> bool:
+    """True for a plain GitHub owner / repo name (``[A-Za-z0-9_.-]+``)."""
+    return (
+        isinstance(value, str)
+        and value not in (".", "..")
+        and bool(_REPO_PART_RE.match(value))
+    )
+
+
+def is_valid_repo_full(full: Any) -> bool:
+    """True for exactly ``owner/repo`` with both halves valid."""
+    if not isinstance(full, str) or full.count("/") != 1:
+        return False
+    owner, _, repo = full.partition("/")
+    return is_valid_repo_part(owner) and is_valid_repo_part(repo)
+
+
+def _cypher_str(value: str) -> str:
+    """``value`` as a single-quoted Cypher string literal — only used for
+    the human-readable trace text; execution goes through ``$repo``."""
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def _neo4j_repo_run(cypher: str, full: str) -> list[dict[str, Any]]:
+    """Run a per-repo Cypher trace query with the repo bound as ``$repo``.
+
+    ``cypher`` is the display text (repo URL inlined as a literal so the
+    trace stays copy-pasteable); the literal is swapped for a parameter
+    before execution so the value never reaches Neo4j as query text.
+    """
+    if not is_valid_repo_full(full):
+        raise ValueError(f"invalid repository: {str(full)[:120]!r}")
+    repo_url = _to_gh_url(full)
+    literal = _cypher_str(repo_url)
+    if literal not in cypher:
+        raise ValueError("repo literal missing from Cypher text")
+    return stores.neo4j_run(cypher.replace(literal, "$repo"), {"repo": repo_url})
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────
@@ -385,11 +446,11 @@ def _metric_contributors(
         f"// Distinct users with an inbound CONTRIBUTES_TO edge into the\n"
         f"// repository. The crawler aggregates per-user contribution so\n"
         f"// this is an all-time count, not windowed.\n"
-        f"MATCH (u:User)-[:CONTRIBUTES_TO]->(r:Repo {{full_name: '{_to_gh_url(full)}'}})\n"
+        f"MATCH (u:User)-[:CONTRIBUTES_TO]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
         f"RETURN count(DISTINCT u) AS contributors"
     )
     try:
-        rows = stores.neo4j_run(cypher)
+        rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("contributors") or 0) if rows else 0
         values["neo4j"] = n
         traces.append(
@@ -422,7 +483,7 @@ def _metric_contributors(
         "PREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\n"
         "PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\n"
         "SELECT (COUNT(DISTINCT ?person) AS ?n) WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" .\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} .\n"
         "  ?person pulse:hasContribution ?contrib .\n"
         "  ?contrib pulse:contributionTo ?repo ;\n"
         "           pulse:lastContributionDate ?last .\n"
@@ -641,7 +702,7 @@ def _metric_new_contributors(
         "PREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\n"
         "PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\n"
         "SELECT ?login ?first WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" .\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} .\n"
         "  ?person pulse:hasContribution ?contrib ;\n"
         "          pulse:githubUsername ?login .\n"
         "  ?contrib pulse:contributionTo ?repo ;\n"
@@ -847,11 +908,11 @@ def _metric_technical_fork(
         "// crawler has actually visited — typically smaller than the\n"
         "// GitHub-reported total because not every fork is interesting\n"
         "// enough to enqueue.\n"
-        f"MATCH (fork:Repo)-[:FORK_OF]->(r:Repo {{full_name: '{_to_gh_url(full)}'}})\n"
+        f"MATCH (fork:Repo)-[:FORK_OF]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
         "RETURN count(DISTINCT fork) AS observed_forks"
     )
     try:
-        rows = stores.neo4j_run(cypher)
+        rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("observed_forks") or 0) if rows else 0
         values["neo4j"] = n
         traces.append(
@@ -883,7 +944,7 @@ def _metric_technical_fork(
         "# fork.\n"
         "PREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\n"
         "SELECT ?forks WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" ;\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} ;\n"
         "        pulse:githubRepoForks ?forks .\n"
         "}"
     )
@@ -999,7 +1060,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
         "PREFIX schema: <http://schema.org/>\n"
         "PREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\n"
         "SELECT DISTINCT ?license WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" ;\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} ;\n"
         "        schema:license ?license .\n"
         "}"
     )
@@ -1114,7 +1175,7 @@ def _metric_project_popularity(
         "# snapshots, not series.\n"
         "PREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\n"
         "SELECT ?stars ?forks WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" .\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} .\n"
         "  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n"
         "  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n"
         "}"
@@ -1161,13 +1222,13 @@ def _metric_project_popularity(
         "// a separate repository that lists this one in its manifest.\n"
         "// The crawler resolves manifests opportunistically, so this\n"
         "// is a lower bound — the *observed* dependent count.\n"
-        f"MATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {{full_name: '{_to_gh_url(full)}'}})\n"
+        f"MATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
         "RETURN dep.full_name AS dependent\n"
         "ORDER BY dependent\n"
         "LIMIT 20"
     )
     try:
-        rows = stores.neo4j_run(cypher)
+        rows = _neo4j_repo_run(cypher, full)
         # ``dep.full_name`` arrives URL-prefixed; strip back to the bare
         # ``owner/repo`` form for human-readable display in the examples
         # list below.
@@ -1177,10 +1238,10 @@ def _metric_project_popularity(
         # Count again without the LIMIT for an accurate total.
         count_cypher = (
             "// Total inbound DEPENDS_ON count (no limit).\n"
-            f"MATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {{full_name: '{_to_gh_url(full)}'}})\n"
+            f"MATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
             "RETURN count(DISTINCT dep) AS n"
         )
-        count_rows = stores.neo4j_run(count_cypher)
+        count_rows = _neo4j_repo_run(count_cypher, full)
         dependents = int(count_rows[0].get("n") or 0) if count_rows else 0
         traces.append(
             QueryTrace(
@@ -1317,7 +1378,7 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
         "PREFIX schema: <http://schema.org/>\n"
         "PREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\n"
         "SELECT DISTINCT ?lang WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" ;\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} ;\n"
         "        schema:programmingLanguage ?lang .\n"
         "}\n"
         "ORDER BY ?lang"
@@ -1711,7 +1772,7 @@ def _metric_org_diversity(
         "PREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\n"
         "PREFIX org:    <http://www.w3.org/ns/org#>\n"
         "SELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" .\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} .\n"
         "  ?person pulse:hasContribution ?c1 .\n"
         "  ?c1 pulse:contributionTo ?repo .\n"
         "  ?person pulse:hasContribution ?c2 .\n"
@@ -1856,7 +1917,7 @@ def _metric_academic_impact(
         "PREFIX schema: <http://schema.org/>\n"
         "PREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\n"
         "SELECT DISTINCT ?article ?title ?datePublished WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" .\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} .\n"
         "  ?person pulse:hasContribution ?contrib .\n"
         "  ?contrib pulse:contributionTo ?repo .\n"
         "  ?article a schema:ScholarlyArticle ;\n"
@@ -4289,17 +4350,17 @@ def _metric_upstream_dependencies(
         "// Outbound DEPENDS_ON edges — the upstream repositories this\n"
         "// project resolves to from its dependency manifests. DISTINCT\n"
         "// so a package pinned twice isn't double-counted.\n"
-        f"MATCH (r:Repo {{full_name: '{repo_url}'}})-[:DEPENDS_ON]->(dep:Repo)\n"
+        f"MATCH (r:Repo {{full_name: {_cypher_str(repo_url)}}})-[:DEPENDS_ON]->(dep:Repo)\n"
         "RETURN count(DISTINCT dep) AS direct_dependencies"
     )
     top_cypher = (
-        f"MATCH (r:Repo {{full_name: '{repo_url}'}})-[:DEPENDS_ON]->(dep:Repo)\n"
+        f"MATCH (r:Repo {{full_name: {_cypher_str(repo_url)}}})-[:DEPENDS_ON]->(dep:Repo)\n"
         "RETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12"
     )
     n = 0
     tops: list[str] = []
     try:
-        rows = stores.neo4j_run(cypher)
+        rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("direct_dependencies") or 0) if rows else 0
         traces.append(
             QueryTrace(
@@ -4311,7 +4372,7 @@ def _metric_upstream_dependencies(
             )
         )
         if n:
-            rows2 = stores.neo4j_run(top_cypher)
+            rows2 = _neo4j_repo_run(top_cypher, full)
             tops = [_from_gh_url(r.get("dep")) for r in rows2 if r.get("dep")]
             traces.append(
                 QueryTrace(
@@ -4498,7 +4559,7 @@ def _metric_test_coverage(
         "PREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\n"
         "PREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\n"
         "SELECT ?coverage WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" ;\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} ;\n"
         "        gme:test_coverage ?coverage .\n"
         "} LIMIT 1"
     )
@@ -4629,7 +4690,7 @@ def _metric_release_frequency(
         "PREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\n"
         "PREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\n"
         "SELECT ?count ?first ?latest WHERE {\n"
-        f'  ?repo pulse:githubRepositoryHandle "{full}" .\n'
+        f"  ?repo pulse:githubRepositoryHandle {stores.sparql_str(full)} .\n"
         "  OPTIONAL { ?repo gme:release_count ?count }\n"
         "  OPTIONAL { ?repo gme:first_release_date ?first }\n"
         "  OPTIONAL { ?repo gme:latest_release_date ?latest }\n"

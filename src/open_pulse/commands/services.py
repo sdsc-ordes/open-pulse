@@ -17,48 +17,6 @@ grimoire_app = typer.Typer(help="Grimoire services commands.")
 app.add_typer(grimoire_app, name="grimoire")
 
 
-def _split_user_pass(env_value: str) -> tuple[str, str] | None:
-    if "/" not in env_value:
-        return None
-    user, password = env_value.split("/", 1)
-    return user, password
-
-
-@grimoire_app.command(name="prepare-config")
-def prepare_config(
-    neo4j_endpoint: Annotated[
-        str,
-        typer.Option(
-            "--neo4j",
-            help="Neo4j Bolt endpoint.",
-        ),
-    ] = "bolt://localhost:7687",
-    sparql_endpoint: Annotated[
-        str,
-        typer.Option(
-            "--sparql",
-            help="SPARQL store base URL.",
-        ),
-    ] = "http://localhost:7878",
-    output: Annotated[
-        Path,
-        typer.Option(
-            "--output",
-            "-o",
-            help="Output path for the generated projects.json.",
-        ),
-    ] = Path("projects.json"),
-) -> None:
-    """Generate GrimoireLab project configuration via SPARQL queries."""
-    from open_pulse.utils.grimoire.sparql_config import generate_config
-
-    generate_config(
-        neo4j_endpoint=neo4j_endpoint,
-        sparql_endpoint=sparql_endpoint,
-        output=output,
-    )
-
-
 @grimoire_app.command(name="apply")
 def apply_projects(
     sparql_endpoint: Annotated[
@@ -71,7 +29,8 @@ def apply_projects(
             "--sparql-auth-env",
             help=(
                 "Env var holding 'user/password' for SPARQL Basic Auth. "
-                "Leave unset for anonymous reads."
+                "With the default, SPARQL_READER_AUTH is preferred when set. "
+                "Leave both unset for anonymous reads."
             ),
         ),
     ] = "SPARQL_AUTH",
@@ -141,6 +100,7 @@ def apply_projects(
         build_projects_json,
         post_to_applier,
         query_sparql_for_repos,
+        resolve_sparql_auth,
     )
 
     if query is not None and query_file is not None:
@@ -153,8 +113,7 @@ def apply_projects(
     else:
         query_text = DEFAULT_QUERY
 
-    auth_raw = os.environ.get(sparql_auth_env, "")
-    auth = _split_user_pass(auth_raw) if auth_raw else None
+    auth = resolve_sparql_auth(sparql_auth_env)
 
     console.print(f"[bold]Querying[/bold] {sparql_endpoint}")
     repos = query_sparql_for_repos(sparql_endpoint, auth=auth, query=query_text)
@@ -182,59 +141,3 @@ def apply_projects(
     console.print(f"[bold]Applying[/bold] to {applier_url}")
     response = post_to_applier(applier_url, token, payload)
     console.print(f"[green]✓[/green] applier response: {response}")
-
-
-@grimoire_app.command(name="install-watcher")
-def install_watcher(
-    repo_url: Annotated[
-        str,
-        typer.Option(
-            "--repo",
-            "-r",
-            help="Git remote URL of the repository to watch.",
-        ),
-    ],
-    config_path: Annotated[
-        str,
-        typer.Option(
-            "--config-path",
-            help="Relative path to the config file inside the repo.",
-        ),
-    ] = "projects.json",
-    branch: Annotated[
-        str,
-        typer.Option(
-            "--branch",
-            "-b",
-            help="Git branch to track.",
-        ),
-    ] = "main",
-    schedule: Annotated[
-        str,
-        typer.Option(
-            "--schedule",
-            "-s",
-            help="Cron schedule expression.",
-        ),
-    ] = "*/30 * * * *",
-    clone_dir: Annotated[
-        Optional[Path],
-        typer.Option(
-            "--clone-dir",
-            help="Local directory to clone the repo into.",
-        ),
-    ] = None,
-) -> None:
-    """Install a cron job to watch a git repo for config changes.
-
-    Linux/macOS only.  On Windows, prints guidance for Task Scheduler.
-    """
-    from open_pulse.utils.grimoire.cronjob import install_watcher as _install
-
-    _install(
-        repo_url=repo_url,
-        config_path=config_path,
-        branch=branch,
-        schedule=schedule,
-        clone_dir=clone_dir,
-    )

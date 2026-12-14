@@ -20,29 +20,12 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from pathlib import Path
 from typing import Any
 
-from open_pulse.services.container import ServiceContainer
+from ._common import atomic_write_json, services_from_context
 
 logger = logging.getLogger(__name__)
-
-
-def _services_from_context(context: dict[str, object]) -> ServiceContainer:
-    services = context.get("services")
-    if not isinstance(services, ServiceContainer):
-        raise RuntimeError(
-            "Pipeline context missing ServiceContainer under 'services'."
-        )
-    return services
-
-
-def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
 
 
 def _compute_frontier(graph: dict[str, Any]) -> list[str]:
@@ -151,7 +134,7 @@ _CRAWL_BODY_FIELDS = (
 
 def run_frontier_extend(context: dict[str, object]) -> None:
     """Extend an existing crawler graph by one ring of dependents."""
-    services = _services_from_context(context)
+    services = services_from_context(context)
     step_cfg = context.get("step_config", {})
     if not isinstance(step_cfg, dict):
         raise RuntimeError("Pipeline context 'step_config' must be a dict.")
@@ -224,7 +207,7 @@ def run_frontier_extend(context: dict[str, object]) -> None:
 
     new_graph = services.crawler.get_graph(job_id)
     merged, stats = _merge_graphs(existing, new_graph)
-    _atomic_write_json(output_path, merged)
+    atomic_write_json(output_path, merged)
 
     logger.info(
         "frontier_extend: merged graph written to %s "

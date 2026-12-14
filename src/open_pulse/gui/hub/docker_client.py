@@ -115,9 +115,16 @@ def container_action(name: str, action: str) -> dict[str, Any]:
     """start / stop / restart a container by name. Returns post-action state."""
     if action not in {"start", "stop", "restart"}:
         raise ValueError(f"unsupported action: {action!r}")
+    # Same allow-list as ``list_services`` — the hub only manages its own
+    # stack, never an arbitrary container on the host. Checked on the
+    # requested name AND the resolved one (``get`` also accepts an id).
+    if not _is_open_pulse(name):
+        return {"ok": False, "error": f"container {name!r} not found"}
     try:
         c = _client().containers.get(name)
     except NotFound:
+        return {"ok": False, "error": f"container {name!r} not found"}
+    if not _is_open_pulse(c.name):
         return {"ok": False, "error": f"container {name!r} not found"}
     getattr(c, action)()
     c.reload()
@@ -129,9 +136,13 @@ def container_action(name: str, action: str) -> dict[str, Any]:
 
 
 def tail_logs(name: str, tail: int = 200) -> str:
+    if not _is_open_pulse(name):
+        return f"<container {name!r} not found>"
     try:
         c = _client().containers.get(name)
     except NotFound:
+        return f"<container {name!r} not found>"
+    if not _is_open_pulse(c.name):
         return f"<container {name!r} not found>"
     raw = c.logs(tail=tail, timestamps=False)
     if isinstance(raw, bytes):

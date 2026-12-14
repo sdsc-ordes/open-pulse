@@ -33,6 +33,10 @@ DEFAULT_NEO4J_HTTP_ENDPOINT = _default("http://neo4j:7474", "http://localhost:74
 DEFAULT_NEO4J_BOLT_ENDPOINT = _default("bolt://neo4j:7687", "bolt://localhost:7687")
 DEFAULT_SPARQL_ENDPOINT = _default("http://sparql-proxy:7878", "http://localhost:7878")
 DEFAULT_SPARQL_AUTH_ENV = "SPARQL_AUTH"
+# Optional read-only credential the sparql-proxy accepts on gated read paths
+# (see ``SPARQL_READ_AUTH_PATHS`` in infra/.env.example). Read-side clients
+# prefer it over the admin ``SPARQL_AUTH`` when it is set.
+DEFAULT_SPARQL_READER_AUTH_ENV = "SPARQL_READER_AUTH"
 DEFAULT_GRIMOIRELAB_DB = _default("mariadb:3306", "localhost:5432")
 DEFAULT_CRAWLER_ENDPOINT = _default("http://crawler:8000", "http://localhost:8000")
 DEFAULT_CRAWLER_API_TOKEN_ENV = "CRAWLER_API_TOKEN"

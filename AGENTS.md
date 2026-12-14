@@ -22,7 +22,6 @@ open-pulse/
       cli.py                  # Typer CLI entry point
       orchestrator.py         # Sequential orchestrator with checkpoint/resume
       tasks.py                # Task protocol and FunctionTask adapter
-      registry.py             # Task registry (deterministic execution order)
 
       commands/               # CLI command groups
         deploy.py             # Docker Compose orchestration (auto-detects in-cli)
@@ -32,9 +31,12 @@ open-pulse/
         health.py             # Service health checks
 
       utils/grimoire/
-        sparql_config.py      # SPARQL → GrimoireLab projects.json generator
-        cronjob.py            # Cron-based config watcher installer
-        applier_client.py     # SPARQL → projects.json → applier glue (CLI + hub)
+        applier_client.py     # THE shared projects client: SPARQL select, slugify,
+                              # projects.json builders (flat + owner-grouped),
+                              # applier fetch / apply (replace) / single-group merge.
+                              # Used by the CLI, the quest step and the hub.
+        sparql_config.py      # Placeholder generator (writes `{}`); only the
+                              # Streamlit UI still imports it — slated for removal
 
       gui/                    # GUI surfaces (ship with the package)
         grimoire_streamlit.py # Streamlit UI (password-protected)
@@ -60,14 +62,19 @@ open-pulse/
       pipeline/               # Quest pipeline steps and runner
         config.py             # Pydantic config models
         runner.py             # Pipeline runner (retry, logging)
+        _common.py            # Shared step helpers (services_from_context,
+                              # atomic_write_json)
         crawler.py            # Step: crawl source repos
         neo4j_upload.py       # Step: upload to Neo4j
         metadata_extractor.py # Step: extract metadata (v1 gimie + v2 endpoint)
         sparql_upload.py      # Step: upload triples to the SPARQL store
+        frontier_extend.py    # Step: crawl one ring further from the frontier
+        apply_grimoire_projects.py  # Step: thin wrapper over
+                              # utils/grimoire/applier_client.py
+        archive_outputs.py    # Step: archive step outputs
 
       services/               # Shared service clients/config/health probes
         config.py             # Service endpoint defaults + config models
-        base.py               # Service protocols
         neo4j.py              # Neo4j service client + upload()
         sparql_store.py       # Technology-agnostic SPARQL store client + upload()
         metadata_extractor.py # GME extractor client (v1 + v2)
@@ -241,12 +248,18 @@ from `tentris` — the service is now technology-agnostic).
 
 | Sub-command | Description |
 | --- | --- |
-| `open-pulse services grimoire prepare-config` | Run SPARQL queries and generate a `projects.json`. |
 | `open-pulse services grimoire apply` | Query SPARQL, build `projects.json`, POST to the applier sidecar (which writes the file and restarts mordred). |
-| `open-pulse services grimoire install-watcher` | Install a cron job that pulls a git repo and detects config changes (Linux/macOS only). |
 
-`apply` lives in `src/open_pulse/utils/grimoire/applier_client.py` (shared by
-the CLI and the hub `/api/projects/*` routes).
+`apply --dry-run -o projects.json` builds the file locally without posting.
+(`prepare-config` and `install-watcher` were placeholders and have been
+removed.)
+
+The whole flow lives in `src/open_pulse/utils/grimoire/applier_client.py`,
+shared by the CLI, the `apply_grimoire_projects` quest step and the hub
+`/api/projects/*` routes. One slug rule (`slugify`): lower-case, whitespace →
+`_`, drop everything outside `[a-z0-9_-]` — hyphens are kept so existing
+`projects.json` keys map to themselves. SPARQL reads send
+`SPARQL_READER_AUTH` when set, else `SPARQL_AUTH`.
 
 ### `gui` — Interactive UIs
 

@@ -11,8 +11,8 @@ live under `infra/`; container builds live under `tools/images/`.
   (`crawler`, `neo4j_upload`, `metadata_extractor`, `sparql_upload`)
 - `src/open_pulse/services/` — shared service clients (Neo4j, SPARQL store,
   GME extractor) + endpoint probes
-- `src/open_pulse/utils/grimoire/` — grimoire helpers (SPARQL config gen,
-  cron watcher, applier client)
+- `src/open_pulse/utils/grimoire/` — grimoire helpers (shared projects /
+  applier client)
 - `src/open_pulse/gui/grimoire_streamlit.py` — Streamlit UI for Grimoire config
 - `src/open_pulse/gui/hub/` — **Open Pulse Hub**: FastAPI dashboard / control
   plane (single shared password, light + dark theme, marquee, file-based
@@ -228,10 +228,9 @@ Two extra knobs for production deploys:
 
 ## Grimoire Commands
 
-- `open-pulse services grimoire prepare-config` — generate `projects.json` from SPARQL
 - `open-pulse services grimoire apply` — query SPARQL → POST to applier (writes
-  `projects.json`, restarts mordred)
-- `open-pulse services grimoire install-watcher` — cron-based config watcher
+  `projects.json`, restarts mordred); add `--dry-run -o projects.json` to
+  only build the file locally
 - `open-pulse gui grimoire` — Streamlit UI
 - `open-pulse gui hub serve` — FastAPI Hub dashboard
 
