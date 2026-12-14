@@ -60,8 +60,12 @@ def _orcid_rdf_info(orcid_url: str) -> tuple[str, str]:
                 continue
             if "githubusername" in p and not gh:
                 gh = o
-            elif (p.endswith("#name") or p.endswith("/name")
-                  or p.endswith("label") or p.endswith("fullname")) and not name:
+            elif (
+                p.endswith("#name")
+                or p.endswith("/name")
+                or p.endswith("label")
+                or p.endswith("fullname")
+            ) and not name:
                 name = o
     except Exception as exc:  # noqa: BLE001
         log.info("orcid rdf info failed (%s): %s", orcid_url, exc)
@@ -77,14 +81,26 @@ def _orcid_rdf_info(orcid_url: str) -> tuple[str, str]:
 # (e.g. an EPFL contributor only in ``orcid_epfl_persons``).
 _PERSON_STORES: tuple[tuple[str, str, str], ...] = (
     ("authors", "orcid", "display_name"),
-    ("infoscience_persons", "orcid",
-     "COALESCE(display_name, NULLIF(concat_ws(' ', given_name, family_name), ''))"),
-    ("orcid_epfl_persons", "orcid_id",
-     "COALESCE(display_name, NULLIF(concat_ws(' ', given_name, family_name), ''))"),
-    ("orcid_switzerland_persons", "orcid_id",
-     "COALESCE(display_name, NULLIF(concat_ws(' ', given_name, family_name), ''))"),
-    ("ethz_research_collection_persons", "orcid",
-     "COALESCE(display_name, NULLIF(concat_ws(' ', given_name, family_name), ''))"),
+    (
+        "infoscience_persons",
+        "orcid",
+        "COALESCE(display_name, NULLIF(concat_ws(' ', given_name, family_name), ''))",
+    ),
+    (
+        "orcid_epfl_persons",
+        "orcid_id",
+        "COALESCE(display_name, NULLIF(concat_ws(' ', given_name, family_name), ''))",
+    ),
+    (
+        "orcid_switzerland_persons",
+        "orcid_id",
+        "COALESCE(display_name, NULLIF(concat_ws(' ', given_name, family_name), ''))",
+    ),
+    (
+        "ethz_research_collection_persons",
+        "orcid",
+        "COALESCE(display_name, NULLIF(concat_ws(' ', given_name, family_name), ''))",
+    ),
     ("snsf_persons", "orcid", "NULLIF(concat_ws(' ', first_name, last_name), '')"),
 )
 _ORCID_NAME_DUCKDB_CACHE: dict[str, str] = {}
@@ -157,10 +173,14 @@ def harmonize_people(neighbours: list[Neighbour]) -> list[Neighbour]:
         if match is None and name:
             match = by_name.get(_norm_name(name))
         if match is not None:
-            out.append(replace(
-                n, hub_url=match.hub_url, label=match.label or name,
-                orcid_url=n.external_url,
-            ))
+            out.append(
+                replace(
+                    n,
+                    hub_url=match.hub_url,
+                    label=match.label or name,
+                    orcid_url=n.external_url,
+                )
+            )
         elif name:
             out.append(replace(n, label=name, orcid_url=n.external_url))
         else:
@@ -183,9 +203,13 @@ def _rdf_node_name(iri: str) -> str:
         for r in stores.sparql_describe(iri, limit=60, scoped=False):
             p = r.get("p", {}).get("value", "").lower()
             o = r.get("o", {}).get("value", "")
-            if o and (p.endswith("#name") or p.endswith("/name")
-                      or p.endswith("title") or p.endswith("label")
-                      or p.endswith("headline")):
+            if o and (
+                p.endswith("#name")
+                or p.endswith("/name")
+                or p.endswith("title")
+                or p.endswith("label")
+                or p.endswith("headline")
+            ):
                 name = o
                 break
     except Exception as exc:  # noqa: BLE001
@@ -332,7 +356,9 @@ def harmonize_orgs(neighbours: list[Neighbour]) -> list[Neighbour]:
         if n.category == "orgs" and "github.com/" in (n.external_url or "").lower():
             ror = _github_org_ror(n.external_url)
             if ror:
-                ror_to_github.setdefault(ror.rstrip("/").lower(), n.hub_url or n.external_url)
+                ror_to_github.setdefault(
+                    ror.rstrip("/").lower(), n.hub_url or n.external_url
+                )
 
     out: list[Neighbour] = []
     for n in neighbours:
@@ -346,10 +372,14 @@ def harmonize_orgs(neighbours: list[Neighbour]) -> list[Neighbour]:
             if gh_identity:
                 # Same org as a present github org → adopt its identity so the
                 # merge corroborates them; carry the ROR as the reference.
-                out.append(replace(
-                    n, hub_url=gh_identity, label=name or n.label,
-                    ror_url=n.external_url,
-                ))
+                out.append(
+                    replace(
+                        n,
+                        hub_url=gh_identity,
+                        label=name or n.label,
+                        ror_url=n.external_url,
+                    )
+                )
                 continue
             if name and _norm_name(name) != _norm_name(n.label):
                 out.append(replace(n, label=name, ror_url=n.external_url))
@@ -427,10 +457,14 @@ def attach_contributions(neighbours: list[Neighbour], repo_url: str) -> list[Nei
             )
             hit = next((stats[c] for c in cands if c and c in stats), None)
             if hit:
-                out.append(replace(
-                    n, contribution_count=hit[0],
-                    first_contribution=hit[1], last_contribution=hit[2],
-                ))
+                out.append(
+                    replace(
+                        n,
+                        contribution_count=hit[0],
+                        first_contribution=hit[1],
+                        last_contribution=hit[2],
+                    )
+                )
                 continue
         out.append(n)
     return out
