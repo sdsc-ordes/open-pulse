@@ -186,12 +186,15 @@ def human_url_label(value: str) -> str:
     wd = re.search(r"wikidata\.org/(?:entity|wiki)/(Q\d+)", v, re.I)
     if wd:
         from .. import facets  # lazy — avoid an import cycle at module load
+
         return facets.cached_qid_label(wd.group(1)) or wd.group(1)
     stripped = re.sub(r"^https?://(www\.)?", "", v, flags=re.I).rstrip("/")
     host = stripped.split("/", 1)[0].lower()
-    rest = stripped[len(host):].lstrip("/")
+    rest = stripped[len(host) :].lstrip("/")
     if "spdx.org" in host:  # licenses/Apache-2.0.html → Apache-2.0
-        return re.sub(r"\.(html|json)$", "", rest.split("/")[-1], flags=re.I) or stripped
+        return (
+            re.sub(r"\.(html|json)$", "", rest.split("/")[-1], flags=re.I) or stripped
+        )
     if host in ("github.com", "gitlab.com"):
         return rest or host  # owner/repo or owner login
     if host in ("doi.org", "orcid.org", "ror.org", "openalex.org"):
@@ -205,17 +208,32 @@ def human_url_label(value: str) -> str:
 # vocabulary), then by neighbour kind as a fallback. ``people`` deliberately
 # unifies "contributed by" (Neo4j) and "authored by" (RDF) — see _CANON_REL.
 _SECTION_BY_REL: dict[str, str] = {
-    "contributed by": "people", "authored by": "people", "created by": "people",
-    "contributed": "people", "maintained by": "people", "has member": "people",
-    "owned by": "orgs", "affiliated with": "orgs", "member of": "orgs",
-    "published by": "orgs", "funded by": "orgs",
-    "owns": "repos", "contributes to": "repos", "fork of": "repos",
-    "forked from": "repos", "part of": "repos",
-    "cites": "works", "references": "works", "based on": "works",
+    "contributed by": "people",
+    "authored by": "people",
+    "created by": "people",
+    "contributed": "people",
+    "maintained by": "people",
+    "has member": "people",
+    "owned by": "orgs",
+    "affiliated with": "orgs",
+    "member of": "orgs",
+    "published by": "orgs",
+    "funded by": "orgs",
+    "owns": "repos",
+    "contributes to": "repos",
+    "fork of": "repos",
+    "forked from": "repos",
+    "part of": "repos",
+    "cites": "works",
+    "references": "works",
+    "based on": "works",
 }
 _SECTION_BY_KIND: dict[str, str] = {
-    "Person": "people", "User": "people",
-    "Org": "orgs", "Repo": "repos", "Publication": "works",
+    "Person": "people",
+    "User": "people",
+    "Org": "orgs",
+    "Repo": "repos",
+    "Publication": "works",
 }
 
 # Equivalent edges the two stores phrase differently collapse onto one concept
@@ -223,16 +241,25 @@ _SECTION_BY_KIND: dict[str, str] = {
 # then prefers the RDF wording (see _merge_neighbours) — e.g. a person both
 # Neo4j-"contributed by" and RDF-"authored by" merges and shows "authored by".
 _REL_CONCEPT: dict[str, str] = {
-    "contributed by": "contributor", "authored by": "contributor",
+    "contributed by": "contributor",
+    "authored by": "contributor",
     "contributed": "contributor",
-    "owned by": "owner", "owns": "owns",
-    "member of": "memberof", "has member": "member",
-    "affiliated with": "affiliation", "published by": "publisher",
+    "owned by": "owner",
+    "owns": "owns",
+    "member of": "memberof",
+    "has member": "member",
+    "affiliated with": "affiliation",
+    "published by": "publisher",
     "funded by": "funder",
-    "fork of": "fork", "forked from": "fork",
-    "contributes to": "contributesto", "part of": "partof",
-    "created by": "creator", "maintained by": "maintainer",
-    "cites": "cites", "references": "references", "based on": "basedon",
+    "fork of": "fork",
+    "forked from": "fork",
+    "contributes to": "contributesto",
+    "part of": "partof",
+    "created by": "creator",
+    "maintained by": "maintainer",
+    "cites": "cites",
+    "references": "references",
+    "based on": "basedon",
 }
 
 
@@ -244,19 +271,60 @@ def _section_for(relation: str, kind: str) -> str:
 # against the (humanised, lower-cased) fact label, first match wins; anything
 # unmatched lands in a trailing "Details" card. Order here is display order.
 _FACT_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Classification", (
-        "type", "repositor", "discipline", "licen", "languag", "topic",
-        "keyword", "resource", "access", "pipeline", "librar", "categor",
-        "sdk", "framework", "tag", "badge",
-    )),
-    ("Metrics", (
-        "issue", "watcher", "subscriber", "follow", "public repo", "size",
-        "network", "download", "view", "contribution", "star", "fork",
-        "commit", "release", "count", "members",
-    )),
-    ("Timeline", (
-        "creat", "updat", "push", "modif", "date", "publish", "last ",
-    )),
+    (
+        "Classification",
+        (
+            "type",
+            "repositor",
+            "discipline",
+            "licen",
+            "languag",
+            "topic",
+            "keyword",
+            "resource",
+            "access",
+            "pipeline",
+            "librar",
+            "categor",
+            "sdk",
+            "framework",
+            "tag",
+            "badge",
+        ),
+    ),
+    (
+        "Metrics",
+        (
+            "issue",
+            "watcher",
+            "subscriber",
+            "follow",
+            "public repo",
+            "size",
+            "network",
+            "download",
+            "view",
+            "contribution",
+            "star",
+            "fork",
+            "commit",
+            "release",
+            "count",
+            "members",
+        ),
+    ),
+    (
+        "Timeline",
+        (
+            "creat",
+            "updat",
+            "push",
+            "modif",
+            "date",
+            "publish",
+            "last ",
+        ),
+    ),
 )
 
 
@@ -311,11 +379,19 @@ _RELATION_PREDICATES: dict[str, tuple[str, str]] = {
 # doi.org / openalex.org / orcid.org resolve via the publication + author
 # stores (DuckDB ``works`` / ``infoscience_articles`` / ``authors`` are keyed
 # on the full DOI / OpenAlex / ORCID URL).
-_RESOLVABLE_HOSTS = frozenset({
-    "github.com", "gitlab.com", "zenodo.org", "ror.org",
-    "infoscience.epfl.ch", "huggingface.co",
-    "doi.org", "openalex.org", "orcid.org",
-})
+_RESOLVABLE_HOSTS = frozenset(
+    {
+        "github.com",
+        "gitlab.com",
+        "zenodo.org",
+        "ror.org",
+        "infoscience.epfl.ch",
+        "huggingface.co",
+        "doi.org",
+        "openalex.org",
+        "orcid.org",
+    }
+)
 
 # Cap RDF-derived graph edges so an org that ``owns`` thousands of repos can't
 # flood the page (the DESCRIBE returns one triple per owned repo).
@@ -327,9 +403,7 @@ _RDF_NEIGHBOUR_CAP = 40
 # per badge. The human-readable info lives in ``latest_version`` / ``git_tags``
 # and ``badge_image_urls`` respectively. ``badge_count`` is redundant once the
 # badges render.
-_NOISE_PREDICATES = frozenset(
-    {"releases", "badges", "badge_count", "publiccode"}
-)
+_NOISE_PREDICATES = frozenset({"releases", "badges", "badge_count", "publiccode"})
 # NB: ``publiccode`` here is the GME ``gme:publiccode`` content-hash/fingerprint
 # of the repo's publiccode.yml — an opaque id, not display content. The readable
 # fields live under the distinct ``publiccode.tools/*`` predicates
@@ -361,7 +435,9 @@ def facts_from_bindings(bindings: Iterable[dict]) -> list[Fact]:
         if is_uri and local in _RELATION_PREDICATES:
             continue  # → graph edge, not a fact row
         href = value if is_uri and value.startswith("http") else ""
-        out.append(Fact(label=humanize_predicate(p), value=value, href=href, source="rdf"))
+        out.append(
+            Fact(label=humanize_predicate(p), value=value, href=href, source="rdf")
+        )
     return out
 
 
@@ -380,8 +456,10 @@ def _link_release_tags(facts: list[Fact], slug: str) -> list[Fact]:
         v = (f.value or "").strip()
         if (
             f.label not in _RELEASE_TAG_LABELS
-            or not v or v.startswith("http")
-            or f.value_links or f.value_list
+            or not v
+            or v.startswith("http")
+            or f.value_links
+            or f.value_list
         ):
             out.append(f)
             continue
@@ -405,8 +483,12 @@ _HTML_IMG = re.compile(r'<img[^>]+src=["\']([^"\']+)["\']', re.I)
 def _is_badge_url(url: str) -> bool:
     ul = (url or "").lower()
     return (
-        "shields.io" in ul or "badgen.net" in ul or "badge.fury" in ul
-        or "forthebadge" in ul or ul.endswith(".svg") or "badge" in ul
+        "shields.io" in ul
+        or "badgen.net" in ul
+        or "badge.fury" in ul
+        or "forthebadge" in ul
+        or ul.endswith(".svg")
+        or "badge" in ul
     )
 
 
@@ -430,6 +512,7 @@ def _badge_label(url: str) -> str:
     m = re.search(r"shields\.io/badge/([^?/]+)", url or "")
     if m:
         import urllib.parse
+
         seg = urllib.parse.unquote(m.group(1))
         seg = re.sub(r"-[0-9A-Fa-f]{3,8}$", "", seg)  # drop trailing hex colour
         seg = seg.split("-", 1)[0].replace("_", " ").strip()
@@ -459,7 +542,9 @@ def _match_badge_link(img: str, links: list[str]) -> str:
         if not k:
             continue
         ktoks = {t for t in re.split(r"[^a-z0-9]+", k.lower()) if len(t) > 3}
-        score = len(itoks & ktoks - {"github", "https", "actions", "workflows", "badge"})
+        score = len(
+            itoks & ktoks - {"github", "https", "actions", "workflows", "badge"}
+        )
         if score > best_score:
             best, best_score = k, score
     return best
@@ -473,8 +558,11 @@ def _structured_badges(facts: list[Fact]) -> list[Fact]:
     The raw ``Badge image urls`` / ``Badge labels`` / ``Badge links`` rows are
     consumed. Only absolute-URL images are kept (relative repo assets like a
     logo or schema diagram aren't status badges)."""
-    imgs = [f.value for f in facts if f.label == "Badge image urls"
-            and str(f.value).startswith("http")]
+    imgs = [
+        f.value
+        for f in facts
+        if f.label == "Badge image urls" and str(f.value).startswith("http")
+    ]
     if not imgs:
         return facts
     links = [f.value for f in facts if f.label == "Badge links"]
@@ -487,10 +575,14 @@ def _structured_badges(facts: list[Fact]) -> list[Fact]:
             continue
         seen.add(img)
         badges.append((img, _badge_label(img), _match_badge_link(img, links) or img))
-    out.append(Fact(
-        label="Badges", value=f"{len(badges)} badges",
-        badges=tuple(badges[:16]), source="rdf",
-    ))
+    out.append(
+        Fact(
+            label="Badges",
+            value=f"{len(badges)} badges",
+            badges=tuple(badges[:16]),
+            source="rdf",
+        )
+    )
     return out
 
 
@@ -519,10 +611,14 @@ def _extract_badges(facts: list[Fact]) -> list[Fact]:
                 badges.append((img, _badge_label(img), img))
         # Drop the raw markdown blob fact (unreadable as a key/value row).
     if badges:
-        out.append(Fact(
-            label="Badges", value=f"{len(badges)} badges",
-            badges=tuple(badges[:16]), source="rdf",
-        ))
+        out.append(
+            Fact(
+                label="Badges",
+                value=f"{len(badges)} badges",
+                badges=tuple(badges[:16]),
+                source="rdf",
+            )
+        )
     return out
 
 
@@ -556,11 +652,18 @@ def neighbours_from_bindings(bindings: Iterable[dict]) -> list[Neighbour]:
         if key in seen:
             continue
         seen.add(key)
-        out.append(Neighbour(
-            label=label, relation=relation, hub_url=hub_url,
-            external_url=external, kind=kind, source_type="RDF",
-            sources=("RDF",), rdf_predicate=predicate_label(p),
-        ))
+        out.append(
+            Neighbour(
+                label=label,
+                relation=relation,
+                hub_url=hub_url,
+                external_url=external,
+                kind=kind,
+                source_type="RDF",
+                sources=("RDF",),
+                rdf_predicate=predicate_label(p),
+            )
+        )
     return out
 
 
@@ -666,8 +769,9 @@ def _merge_facts(facts: list[Fact]) -> list[Fact]:
             for s in srcs:
                 if s and s not in merged:
                     merged.append(s)
-            by_key[key] = replace(ex, sources=tuple(merged),
-                                  source=merged[0] if merged else ex.source)
+            by_key[key] = replace(
+                ex, sources=tuple(merged), source=merged[0] if merged else ex.source
+            )
         else:
             uniq = tuple(dict.fromkeys(s for s in srcs if s))
             by_key[key] = replace(f, sources=uniq)
@@ -725,7 +829,11 @@ def _best_fact(group: list[Fact]) -> Fact:
         readable = [f for f in group if not (f.value or "").startswith("http")]
         pool = readable or group
         best = next(
-            (f for f in pool if "rdf" in (f.sources or ((f.source,) if f.source else ()))),
+            (
+                f
+                for f in pool
+                if "rdf" in (f.sources or ((f.source,) if f.source else ()))
+            ),
             pool[0],
         )
     return replace(best, sources=uniq, source=uniq[0] if uniq else best.source)
@@ -788,7 +896,7 @@ def _aggregate_facts(facts: list[Fact]) -> list[Fact]:
             continue
         srcs: list[str] = []
         for f in items:
-            for s in (f.sources or ([f.source] if f.source else [])):
+            for s in f.sources or ([f.source] if f.source else []):
                 if s and s not in srcs:
                     srcs.append(s)
         label = items[0].label
@@ -804,16 +912,26 @@ def _aggregate_facts(facts: list[Fact]) -> list[Fact]:
                 seen_lbl.add(lbl)
                 links_list.append((lbl, f.href or f.value))
             links = tuple(links_list)
-            out.append(Fact(
-                label=label, value=", ".join(lbl for lbl, _ in links),
-                value_links=links, source=srcs[0] if srcs else "", sources=tuple(srcs),
-            ))
+            out.append(
+                Fact(
+                    label=label,
+                    value=", ".join(lbl for lbl, _ in links),
+                    value_links=links,
+                    source=srcs[0] if srcs else "",
+                    sources=tuple(srcs),
+                )
+            )
         else:
             vals = tuple(str(f.value) for f in items)
-            out.append(Fact(
-                label=label, value=", ".join(vals), value_list=vals,
-                source=srcs[0] if srcs else "", sources=tuple(srcs),
-            ))
+            out.append(
+                Fact(
+                    label=label,
+                    value=", ".join(vals),
+                    value_list=vals,
+                    source=srcs[0] if srcs else "",
+                    sources=tuple(srcs),
+                )
+            )
     return out
 
 
@@ -852,7 +970,8 @@ def _enrich_url_titles(facts: list[Fact]) -> list[Fact]:
     for f in facts:
         if (
             f.label in _TITLE_FACT_LABELS
-            and not f.value_links and not f.value_list
+            and not f.value_links
+            and not f.value_list
             and str(f.value).startswith("http")
         ):
             title = _page_title(str(f.value))
@@ -892,14 +1011,22 @@ def _merge_neighbours(neighbours: list[Neighbour]) -> list[Neighbour]:
         a = acc.get(key)
         if a is None:
             a = {
-                "base": n, "sources": [], "neo4j_rel": "", "rdf_predicate": "",
-                "rdf_rel": "", "neo4j_rel_label": "", "label": n.label,
-                "hub_url": n.hub_url, "external_url": n.external_url, "kind": n.kind,
-                "orcid_url": "", "ror_url": "",
+                "base": n,
+                "sources": [],
+                "neo4j_rel": "",
+                "rdf_predicate": "",
+                "rdf_rel": "",
+                "neo4j_rel_label": "",
+                "label": n.label,
+                "hub_url": n.hub_url,
+                "external_url": n.external_url,
+                "kind": n.kind,
+                "orcid_url": "",
+                "ror_url": "",
             }
             acc[key] = a
             order.append(key)
-        for s in (list(n.sources) or ([n.source_type] if n.source_type else [])):
+        for s in list(n.sources) or ([n.source_type] if n.source_type else []):
             if s and s not in a["sources"]:
                 a["sources"].append(s)
         a["neo4j_rel"] = a["neo4j_rel"] or n.neo4j_rel
@@ -920,14 +1047,21 @@ def _merge_neighbours(neighbours: list[Neighbour]) -> list[Neighbour]:
     for key in order:
         a = acc[key]
         rel = a["rdf_rel"] or a["neo4j_rel_label"] or a["base"].relation
-        out.append(replace(
-            a["base"], relation=rel, label=a["label"],
-            hub_url=a["hub_url"], external_url=a["external_url"],
-            sources=tuple(a["sources"]),
-            neo4j_rel=a["neo4j_rel"], rdf_predicate=a["rdf_predicate"],
-            orcid_url=a["orcid_url"], ror_url=a["ror_url"],
-            category=_section_for(rel, a["kind"]),
-        ))
+        out.append(
+            replace(
+                a["base"],
+                relation=rel,
+                label=a["label"],
+                hub_url=a["hub_url"],
+                external_url=a["external_url"],
+                sources=tuple(a["sources"]),
+                neo4j_rel=a["neo4j_rel"],
+                rdf_predicate=a["rdf_predicate"],
+                orcid_url=a["orcid_url"],
+                ror_url=a["ror_url"],
+                category=_section_for(rel, a["kind"]),
+            )
+        )
     return out
 
 
@@ -1023,7 +1157,9 @@ def build_entity(
     # union, so reuse it instead of querying twice.
     from ..stores import get_active_graph  # local — keep import lazy
 
-    union_bindings = probe_sparql(canonical, scoped=False) if get_active_graph() else bindings
+    union_bindings = (
+        probe_sparql(canonical, scoped=False) if get_active_graph() else bindings
+    )
     rdf_neighbours = neighbours_from_bindings(union_bindings)
     _emit(on_status, f"SPARQL: {len(facts)} facts, {len(rdf_neighbours)} edges")
 

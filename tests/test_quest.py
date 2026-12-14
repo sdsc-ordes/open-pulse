@@ -137,6 +137,17 @@ def _noop_step(_ctx: dict[str, object]) -> None:
     """No-op stand-in for steps whose real impl needs network/state in tests."""
 
 
+def _default_config(tmp_path: Path) -> Path:
+    """Write a quest YAML that takes every default.
+
+    ``load_config`` raises on a missing file (it no longer falls back to an
+    empty default pipeline), so tests wanting the defaults need a real file.
+    """
+    config_file = tmp_path / "quest.yml"
+    config_file.write_text(yaml.dump({"quest": {}}), encoding="utf-8")
+    return config_file
+
+
 def test_pipeline_runs_all_steps(tmp_path: Path) -> None:
     with patch.dict(
         "open_pulse.pipeline.runner.STEP_REGISTRY",
@@ -148,7 +159,7 @@ def test_pipeline_runs_all_steps(tmp_path: Path) -> None:
         },
     ):
         completed = run_pipeline(
-            tmp_path / "quest.yml",
+            _default_config(tmp_path),
             checkpoint_dir=tmp_path,
         )
     assert completed == ("crawler", "neo4j_upload", "metadata_extractor", "sparql_upload")
@@ -171,7 +182,7 @@ def test_pipeline_resumes_from_checkpoint(tmp_path: Path) -> None:
         },
     ):
         completed = run_pipeline(
-            tmp_path / "quest.yml",
+            _default_config(tmp_path),
             resume=True,
             checkpoint_dir=tmp_path,
         )
@@ -221,7 +232,7 @@ def test_single_step_runs_successfully(tmp_path: Path) -> None:
         "open_pulse.pipeline.runner.STEP_REGISTRY",
         {"crawler": _noop_step},
     ):
-        run_single_step(tmp_path / "quest.yml", "crawler")
+        run_single_step(_default_config(tmp_path), "crawler")
 
 
 def test_single_step_unknown_raises() -> None:
@@ -305,7 +316,7 @@ def test_single_step_closes_services(tmp_path: Path) -> None:
             {"crawler": lambda _ctx: None},
         ),
     ):
-        run_single_step(tmp_path / "quest.yml", "crawler")
+        run_single_step(_default_config(tmp_path), "crawler")
 
     services.close_all.assert_called_once()
 
