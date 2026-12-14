@@ -100,6 +100,7 @@ open-pulse/
     op                              # host wrapper: docker exec into open-pulse-cli
     build-nodes.mjs  chaoss_warm.sh  fix-data-perms.sh  extractor-test.sh
     backfill_neo4j_from_oxigraph.py  refresh_duckdb_ro_snapshots.sh
+    backup.sh                       # encrypted online backup of Oxigraph, hub DB, configs
 
   infra/
     .env.example                    # deployment env template → infra/.env
@@ -108,6 +109,8 @@ open-pulse/
       docker-compose.cli.yml        # open-pulse-cli overlay
       docker-compose.grimoirelab.yml# GrimoireLab overlay
       grimoirelab/                  # applier/, config/, scripts/, python-scripts/
+                                    #   scripts/tune_opensearch.sh: replicas, audit
+                                    #   config and audit-index retention
       scripts/gme-reindex/          # rebuild the extractor's RAG indices
     services/                       # configs mounted by the stack + standalone recipes
       edge-proxy/Caddyfile          # TLS edge for the node's public hostname
@@ -249,7 +252,8 @@ and two one-shot helpers (`prepare-grimoire-config`, `prepare-opensearch`).
 - The **SPARQL proxy** delegates read authorisation to the Hub
   (`forward_auth`), so one reader credential works for both. Writes
   (`/update`, `/store`) use the proxy's own admin user.
-  `SPARQL_READ_AUTH_PATHS=__off__` opens reads.
+  `SPARQL_READ_AUTH_PATHS=__off__` opens reads. The gated paths must include
+  `/store`: an unauthenticated `GET /store` returns the whole dataset.
 - The Hub reaches the crawler and the extractor through its own path proxies
   (`/api/crawler/*`, `/api/extractor/*`).
 

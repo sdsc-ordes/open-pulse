@@ -1,8 +1,9 @@
 # Caddyfile for the SPARQL reverse proxy.
 #
 # Always-protected writes on /update and /store (admin credential).
-# Reads on `/` (YASGUI UI) and `/query` are gated BY DEFAULT — the
-# compose service ships ``SPARQL_READ_AUTH_PATHS=/ /query /query/*``,
+# Reads on `/` (YASGUI UI), `/query` and `/store` (GET /store returns the
+# whole dataset as N-Quads) are gated BY DEFAULT — the
+# compose service ships ``SPARQL_READ_AUTH_PATHS=/ /query /query/* /store /store/*``,
 # which this Caddyfile re-applies as a fallback when the env var
 # isn't passed. Set ``SPARQL_READ_AUTH_PATHS=__off__`` in ``infra/.env``
 # to expose reads anonymously.
@@ -68,7 +69,7 @@
 
 		# Reads (on by default) — delegated to the hub's token checkpoint.
 		@reads_protected {
-			path {$SPARQL_READ_AUTH_PATHS:/ /query /query/*}
+			path {$SPARQL_READ_AUTH_PATHS:/ /query /query/* /store /store/*}
 		}
 		forward_auth @reads_protected hub:8000 {
 			uri /api/v1/system/store-auth

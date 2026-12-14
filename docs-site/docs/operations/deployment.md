@@ -667,7 +667,7 @@ proxied URL — they never have to paste an upstream PAT into Swagger's
 
 ### 9.4 The SPARQL proxy
 
-Reads are auth-gated by default (`SPARQL_READ_AUTH_PATHS=/ /query /query/*`
+Reads are auth-gated by default (`SPARQL_READ_AUTH_PATHS=/ /query /query/* /store /store/*`
 in `infra/.env`; set it to `__off__` for a public read endpoint):
 
 ```bash
