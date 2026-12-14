@@ -9,6 +9,17 @@ from pydantic import BaseModel, ConfigDict, Field
 from open_pulse.services.config import ServicesConfig
 
 
+DEFAULT_MAX_FAILURE_RATIO = 0.05
+"""Default share of a step's items that may fail before the step fails.
+
+Not ``0``: real crawls routinely contain a few entities that can never be
+extracted (deleted / private / renamed repos), and a strict default would
+fail every such quest forever — hiding the downstream steps' data too.
+Not large either: above 5% the output is not "complete with a few known
+gaps" any more. Set ``max_failure_ratio: 0`` on a step for strict runs.
+"""
+
+
 class RetryConfig(BaseModel):
     """Retry behaviour applied to each pipeline step."""
 
@@ -195,6 +206,14 @@ class MetadataExtractorStepConfig(StepConfig):
     ``None`` (default) means the step picks based on
     ``v2_agent_runtime`` — ``hybrid`` publishes, anything else doesn't.
     ``True`` / ``False`` is an explicit override."""
+    max_failure_ratio: float = Field(default=DEFAULT_MAX_FAILURE_RATIO, ge=0.0, le=1.0)
+    """Share of the in-scope entities that may be left failed (extraction
+    error, or — with ``stream_to_sparql`` — a failed SPARQL push) before
+    the step itself fails and is *not* checkpointed. ``0`` is strict (any
+    failure fails the step), ``1`` never fails on item errors. The
+    denominator is every entity in scope, including ones skipped because
+    an earlier run already produced them. Failed items are always listed
+    in ``<output_dir>.metadata_extractor.failed.json``."""
 
 
 class SparqlUploadStepConfig(StepConfig):
@@ -223,6 +242,12 @@ class SparqlUploadStepConfig(StepConfig):
     Skipped when any file failed to upload. ``None`` means "auto" —
     publishes when ``runtime`` is ``hybrid``; explicit ``True`` /
     ``False`` overrides."""
+    max_failure_ratio: float = Field(default=DEFAULT_MAX_FAILURE_RATIO, ge=0.0, le=1.0)
+    """Share of the files in ``input_dir`` that may fail to upload before
+    the step itself fails and is *not* checkpointed. ``0`` is strict,
+    ``1`` never fails on item errors. Failed files are always listed in
+    ``<input_dir>.sparql_upload.failed.json``; a retry attempt or a
+    ``--resume`` run re-uploads only those (plus files changed since)."""
 
 
 class ApplyGrimoireProjectsStepConfig(StepConfig):

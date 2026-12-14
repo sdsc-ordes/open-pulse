@@ -190,10 +190,11 @@ def test_run_metadata_extractor_continues_past_individual_failures(
             "input_dir": str(crawler_dir),
             "mode": "v1_gimie",
             "output_dir": str(output_dir),
+            "max_failure_ratio": 0.5,
         },
     }
 
-    # Should not raise — one failure is tolerable.
+    # Should not raise — 1 failure of 3 is within the configured tolerance.
     run_metadata_extractor(ctx)
 
     assert (output_dir / "good_repo.json").is_file()
@@ -218,7 +219,7 @@ def test_run_metadata_extractor_raises_when_all_repos_fail(tmp_path: Path) -> No
         },
     }
 
-    with pytest.raises(RuntimeError, match="all 2 repos failed"):
+    with pytest.raises(RuntimeError, match="2 of 2 items failed"):
         run_metadata_extractor(ctx)
 
 
@@ -485,6 +486,7 @@ def test_run_metadata_extractor_parallel_partial_failure_counted(tmp_path: Path)
             "max_workers": 4,
             "v2_poll_interval_seconds": 0.0,
             "v2_timeout_seconds": 5.0,
+            "max_failure_ratio": 0.5,
         },
     }
 
@@ -521,6 +523,8 @@ def _stream_ctx(
             "stream_to_sparql": True,
             "auto_named_graph": True,
             "max_workers": 1,
+            # These tests are about publish gating, not the tolerance.
+            "max_failure_ratio": 0.5,
         },
     }
 

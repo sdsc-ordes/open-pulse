@@ -8,6 +8,8 @@ support.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import time
 from collections.abc import Callable
@@ -16,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from open_pulse.orchestrator import run_sequential
+from open_pulse.orchestrator import CompletedTasks, run_sequential
 from open_pulse.services.container import ServiceContainer
 from open_pulse.tasks import FunctionTask
 
@@ -81,6 +83,9 @@ def _wrap_with_retry(
     def _retrying(context: dict[str, object]) -> None:
         last_exc: Exception | None = None
         for attempt in range(1, retry.max_attempts + 1):
+            # Lets a step tell a retry from a first attempt — sparql_upload
+            # re-sends only the files that failed the attempt before.
+            context["retry_attempt"] = attempt
             try:
                 func(context)
                 return
@@ -135,6 +140,31 @@ def _step_config(quest: QuestConfig, name: str) -> StepConfig:
     return getattr(quest.steps, name)
 
 
+def step_config_hash(step_cfg: StepConfig) -> str:
+    """Fingerprint of a step's *effective* config (defaults included).
+
+    Stored in the checkpoint so ``--resume`` re-runs a step whose YAML
+    block was edited after it completed. Only the step's own block is
+    hashed: ``quest.services`` / ``retry`` / ``logging`` are left out on
+    purpose, so fixing a wrong endpoint and resuming does not throw away
+    an hours-long crawl that already succeeded.
+    """
+    canonical = json.dumps(
+        step_cfg.model_dump(mode="json"), sort_keys=True, default=str
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def build_task_hashes(config: QuestFileConfig) -> dict[str, str]:
+    """Config fingerprint per enabled step, keyed by step name."""
+    quest = config.quest
+    return {
+        name: step_config_hash(_step_config(quest, name))
+        for name in STEP_NAMES
+        if _step_config(quest, name).enabled
+    }
+
+
 def build_tasks(config: QuestFileConfig) -> tuple[FunctionTask, ...]:
     """Build the ordered task tuple from *config*, skipping disabled steps."""
     quest = config.quest
@@ -184,7 +214,7 @@ def run_pipeline(
     *,
     resume: bool = False,
     checkpoint_dir: Path | None = None,
-) -> tuple[str, ...]:
+) -> CompletedTasks:
     """Load config, build tasks, and run the full pipeline.
 
     Parameters
@@ -192,7 +222,9 @@ def run_pipeline(
     config_path:
         Path to the quest YAML config file.
     resume:
-        When *True*, skip steps already recorded in the checkpoint file.
+        When *True*, skip steps the checkpoint file records as complete
+        with an unchanged config. The returned tuple's ``executed`` /
+        ``skipped`` attributes say which steps actually ran.
     checkpoint_dir:
         Directory for checkpoint files.  Defaults to ``.quest-checkpoints``
         in the current working directory.
@@ -219,9 +251,15 @@ def run_pipeline(
             checkpoint,
             resume=resume,
             initial_context={"services": services},
+            task_hashes=build_task_hashes(config),
         )
     finally:
         services.close_all()
+    if resume and not completed.executed:
+        logger.warning(
+            "Quest %r: nothing to resume — run without --resume to start a new run.",
+            quest.name,
+        )
     logger.info("Quest %r finished — %d step(s) completed", quest.name, len(completed))
     return completed
 
