@@ -31,6 +31,15 @@ pytest.importorskip("fastapi")
 pytest.importorskip("docker")
 
 
+@pytest.fixture(autouse=True)
+def _hub_auth(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``open_pulse.gui.hub.auth`` calls ``load_settings()`` at import time,
+    which refuses to start without ``HUB_AUTH``. The tests import the routes
+    package lazily, so set a throwaway password first — the suite must not
+    depend on one leaking in from the developer's shell or CI env."""
+    monkeypatch.setenv("HUB_AUTH", "test-only-password")
+
+
 def _make_legacy_db(path: Path) -> None:
     """Reproduce the pre-PR metrics_history schema, with one row of data
     so we can assert the migration preserves it."""

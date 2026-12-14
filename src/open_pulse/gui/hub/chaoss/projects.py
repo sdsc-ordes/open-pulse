@@ -98,7 +98,8 @@ def list_projects() -> list[dict[str, Any]]:
         out.append(
             {
                 "project": name,
-                "title": (meta.get("title") if isinstance(meta, dict) else None) or name,
+                "title": (meta.get("title") if isinstance(meta, dict) else None)
+                or name,
                 "repo_count": len(repos),
             }
         )
@@ -192,17 +193,25 @@ def repo_overview(limit: int = 25) -> list[dict[str, Any]]:
         if not res:
             return []
         out: list[dict[str, Any]] = []
-        buckets = ((res.get("aggregations") or {}).get("repos") or {}).get("buckets") or []
+        buckets = ((res.get("aggregations") or {}).get("repos") or {}).get(
+            "buckets"
+        ) or []
         for b in buckets:
             full = _to_full(str(b.get("key") or ""))
             if not full:
                 continue
-            out.append({
-                "full": full,
-                "commits": int(b.get("doc_count") or 0),
-                "contributors": int((b.get("contributors") or {}).get("value") or 0),
-                "last_activity": ((b.get("last") or {}).get("value_as_string") or "")[:10],
-            })
+            out.append(
+                {
+                    "full": full,
+                    "commits": int(b.get("doc_count") or 0),
+                    "contributors": int(
+                        (b.get("contributors") or {}).get("value") or 0
+                    ),
+                    "last_activity": (
+                        (b.get("last") or {}).get("value_as_string") or ""
+                    )[:10],
+                }
+            )
         return out
 
     return qdrant.cached_panel("chaoss_overview", str(limit), _gather)
@@ -225,8 +234,8 @@ def epfl_top_repos(limit: int = 25) -> list[dict[str, Any]]:
             return []
         src = ddb._source_expr(b)
         sql = (
-            f'SELECT owner, name, stargazers_count AS stars, '
-            f'forks_count AS forks, primary_language AS language '
+            f"SELECT owner, name, stargazers_count AS stars, "
+            f"forks_count AS forks, primary_language AS language "
             f"FROM {src} WHERE lower(owner) LIKE '%epfl%' "
             f"ORDER BY stargazers_count DESC NULLS LAST LIMIT {limit}"
         )
@@ -236,12 +245,14 @@ def epfl_top_repos(limit: int = 25) -> list[dict[str, Any]]:
                 for owner, name, stars, forks, lang in con.execute(sql).fetchall():
                     if not owner or not name:
                         continue
-                    out.append({
-                        "full": f"{owner}/{name}",
-                        "stars": int(stars or 0),
-                        "forks": int(forks or 0),
-                        "language": lang or "",
-                    })
+                    out.append(
+                        {
+                            "full": f"{owner}/{name}",
+                            "stars": int(stars or 0),
+                            "forks": int(forks or 0),
+                            "language": lang or "",
+                        }
+                    )
         except Exception as exc:  # noqa: BLE001
             log.info("epfl_top_repos failed: %s", exc)
         return out

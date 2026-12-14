@@ -275,8 +275,7 @@ def cypher_query(
     # write Cypher. Everyone else runs in a read transaction Neo4j refuses to
     # write through.
     is_admin = (
-        getattr(request.state, "user_role", None) == "admin"
-        and not settings.read_only
+        getattr(request.state, "user_role", None) == "admin" and not settings.read_only
     )
 
     def _read_tx(tx: Any) -> tuple[list[str], list[list[Any]]]:
@@ -494,9 +493,7 @@ def _shape_aggregations(
 
     # Cross-tab: parent bucket × child bucket → [parent, child, doc_count].
     if nested_name is not None:
-        child_col = (
-            nested_name[3:] if nested_name.startswith("by_") else nested_name
-        )
+        child_col = nested_name[3:] if nested_name.startswith("by_") else nested_name
         cols = [key_col, child_col, "doc_count"]
         rows: list[list[Any]] = []
         for b in buckets:

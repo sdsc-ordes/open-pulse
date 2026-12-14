@@ -107,16 +107,34 @@ def _enrich_user_or_org(login: str, entity: Entity | None) -> Entity | None:
     # tiles show up at the top of the page. All sourced from Neo4j.
     if profile["kind"] == "Org":
         if profile["owned_repos"]:
-            extra.append(Fact(label="owned_repos", value=str(profile["owned_repos"]), source="graph"))
+            extra.append(
+                Fact(
+                    label="owned_repos",
+                    value=str(profile["owned_repos"]),
+                    source="graph",
+                )
+            )
         if profile["members"]:
-            extra.append(Fact(label="members", value=str(profile["members"]), source="graph"))
+            extra.append(
+                Fact(label="members", value=str(profile["members"]), source="graph")
+            )
     else:  # User
         if profile["contributed_to"]:
             extra.append(
-                Fact(label="contributed_to", value=str(profile["contributed_to"]), source="graph")
+                Fact(
+                    label="contributed_to",
+                    value=str(profile["contributed_to"]),
+                    source="graph",
+                )
             )
         if profile["owned_repos"]:
-            extra.append(Fact(label="owned_repos", value=str(profile["owned_repos"]), source="graph"))
+            extra.append(
+                Fact(
+                    label="owned_repos",
+                    value=str(profile["owned_repos"]),
+                    source="graph",
+                )
+            )
         if profile["org_memberships"]:
             extra.append(
                 Fact(
