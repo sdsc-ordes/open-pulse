@@ -13,6 +13,10 @@ open-pulse/
                               # with MSYS_NO_PATHCONV=1 (git-bash on Windows safe)
 
   src/                        # Python package source (src-layout)
+                              # + ecosystem repos as git submodules (see src/README.md):
+                              #   open-pulse-crawler/ · open-pulse-sources/ ·
+                              #   git-metadata-extractor/ · open-pulse-ontology/ ·
+                              #   open-pulse-webkit/   (optional; `git submodule update --init`)
     open_pulse/
       __init__.py
       cli.py                  # Typer CLI entry point
