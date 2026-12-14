@@ -65,6 +65,7 @@ templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 # Human-readable label for URL/IRI fact values (licence URLs, schema.org
 # types, repo/DOI pointers) so the facts card shows readable text, not raw
 # URLs. Defined in the resolver base alongside the predicate humaniser.
+from ..knowledge.ttl_cache import TTLCache  # noqa: E402
 from ..knowledge.resolvers.base import human_url_label as _human_url_label  # noqa: E402
 from ..knowledge.resolvers.base import maybe_narrate as _maybe_narrate  # noqa: E402
 from ..knowledge.resolvers.base import set_skip_narrative as _set_skip_narrative  # noqa: E402
@@ -1539,7 +1540,11 @@ _CHAOSS_PANEL_SLUGS = (
     "licenses_declared",
 )
 _CHAOSS_PANEL_WINDOW = 3650  # match the dashboard default (≈all-time)
-_CHAOSS_PANEL_CACHE: dict[tuple[str, tuple[str, ...]], list[dict[str, Any]]] = {}
+# Bounded + expiring (it used to be neither). Only a complete, healthy panel
+# is stored: one where every headline metric computed and none came back
+# ``unavailable`` — a store outage must not be remembered as "0 contributors".
+_CHAOSS_PANEL_CACHE_TTL = 300.0
+_CHAOSS_PANEL_CACHE = TTLCache(ttl=_CHAOSS_PANEL_CACHE_TTL, maxsize=256)
 
 
 @router.get(
@@ -1596,15 +1601,17 @@ async def hub_chaoss(request: Request, ref: str) -> HTMLResponse:
                 "label": r.label,
                 "secondary": r.secondary,
                 "tone": r.headline_tone or "",
+                "unavailable": bool(r.unavailable),
+                "error": r.error,
             }
 
         results = await asyncio.gather(
             *(asyncio.to_thread(_compute, s) for s in _CHAOSS_PANEL_SLUGS)
         )
         metrics = [m for m in results if m]
-        if len(_CHAOSS_PANEL_CACHE) > 256:
-            _CHAOSS_PANEL_CACHE.clear()
-        _CHAOSS_PANEL_CACHE[cache_key] = metrics
+        complete = len(metrics) == len(_CHAOSS_PANEL_SLUGS)
+        if complete and not any(m["unavailable"] for m in metrics):
+            _CHAOSS_PANEL_CACHE.set(cache_key, metrics)
 
     return templates.TemplateResponse(
         request,

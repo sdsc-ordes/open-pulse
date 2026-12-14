@@ -38,7 +38,7 @@ import inspect
 import json
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
@@ -104,6 +104,53 @@ class MetricResult:
     # renders them as tabs so a visitor can copy a runnable script
     # that fetches every trace and applies the unification end-to-end.
     recipes: dict[str, str] | None = None
+    # Set (by the ``MetricSpec.compute`` wrapper, never by a metric itself)
+    # when a backend the metric queried failed while it was computing. The
+    # stores swallow such errors and hand back an empty result, so without
+    # this the metric would report a confident "0" / "none declared" for what
+    # is really "we couldn't ask". An unavailable result carries ``value="—"``
+    # and no ``visual`` / ``series``; ``error`` is a short user-safe reason
+    # ("data source unavailable: sparql timeout"). Consumers must not treat it
+    # as a measurement — and must not cache it.
+    unavailable: bool = False
+    error: str | None = None
+
+
+UNAVAILABLE_VALUE = "—"
+UNAVAILABLE_LABEL = "data source unavailable"
+
+
+def mark_unavailable(result: MetricResult, failures: stores.FailureLog) -> MetricResult:
+    """``result`` with its headline replaced by a neutral "unavailable" state.
+
+    The query traces, notes and recipes are kept (they explain what was being
+    asked); everything that would read as a measurement — value, tone, donut,
+    sparkline, examples — is dropped. Each trace against a failing backend
+    that didn't already carry an error gets one, so the trace list shows which
+    step broke.
+    """
+    reason = failures.summary()
+    # Trace ``store`` is the display name ("SPARQL"); backends are lowercase.
+    by_backend = {f.backend: f.reason for f in reversed(failures.snapshot())}
+    queries = [
+        replace(q, error=f"{q.store} {by_backend[q.store.lower()]}")
+        if q.store.lower() in by_backend and not q.error
+        else q
+        for q in result.queries
+    ]
+    return replace(
+        result,
+        value=UNAVAILABLE_VALUE,
+        label=UNAVAILABLE_LABEL,
+        secondary=f"{reason} — not a measured zero; retry shortly",
+        queries=queries,
+        series=[],
+        examples=[],
+        visual=None,
+        headline_tone=None,
+        unavailable=True,
+        error=f"{UNAVAILABLE_LABEL}: {reason}",
+    )
 
 
 @dataclass
@@ -130,7 +177,20 @@ class MetricSpec:
         def _guarded(full: str, canonical_url: str, window_days: int) -> MetricResult:
             if not is_valid_repo_full(full):
                 raise ValueError(f"invalid repository: {str(full)[:120]!r}")
-            return inner(full, canonical_url, window_days)
+            # The stores never raise — they return an empty result and report
+            # the swallowed error here. Any failure during this compute means
+            # the number below was built on missing data.
+            with stores.track_failures() as failures:
+                result = inner(full, canonical_url, window_days)
+            if failures and isinstance(result, MetricResult):
+                log.warning(
+                    "metric %s for %s unavailable: %s",
+                    self.slug,
+                    full,
+                    failures.summary(),
+                )
+                return mark_unavailable(result, failures)
+            return result
 
         self.compute = _guarded
 

@@ -34,6 +34,7 @@ import pickle
 import threading
 import time
 import urllib.parse
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -50,6 +51,8 @@ from markupsafe import Markup
 from concurrent.futures import ThreadPoolExecutor
 
 from ..auth import maybe_require_auth
+from ..knowledge import stores
+from ..knowledge.ttl_cache import TTLCache
 from . import metrics as metrics_mod
 from . import projects as projects_mod
 
@@ -538,6 +541,10 @@ def _result_to_dict(
         "series_unit": result.series_unit,
         "visual": result.visual,
         "examples": result.examples or [],
+        # True when a backing store failed during compute: ``value`` is then
+        # "—" and must not be read as a measurement. ``error`` says why.
+        "unavailable": bool(result.unavailable),
+        "error": result.error,
     }
     if "series" in include and result.series:
         payload["series"] = result.series
@@ -640,9 +647,10 @@ def chaoss_api_repo_metrics(
 ) -> dict[str, Any]:
     """Compute every metric for a repository and return them as JSON.
 
-    Per-metric upstream-store errors don't fail the request — they end
-    up in that metric's ``traces[i].error`` (when ``include=traces``)
-    and the metric reports a value of ``"—"``.
+    Per-metric upstream-store errors don't fail the request — the metric
+    comes back with ``unavailable: true``, a value of ``"—"`` and the reason
+    in ``error`` (plus ``traces[i].error`` when ``include=traces``). It is
+    never reported as a zero.
     """
     window = _clamp_window(window)
     full = _repo_full_or_404(owner, repo)
@@ -671,6 +679,7 @@ def chaoss_api_repo_metrics(
                     "series_unit": "events",
                     "visual": None,
                     "examples": [],
+                    "unavailable": True,
                     "error": "internal compute error",
                 }
             )
@@ -839,7 +848,11 @@ def _compute_project(
         return full, _compute_repo_specs(full, window, specs)
 
     with ThreadPoolExecutor(max_workers=_PROJECT_WORKERS) as ex:
-        return list(ex.map(_one, repos))
+        # Pool workers don't inherit contextvars: carry the caller's failure
+        # collectors across so a ``stores.track_failures()`` scope around this
+        # call still sees what the workers' store calls swallowed. (Each
+        # metric additionally tracks its own compute — see MetricSpec.)
+        return list(ex.map(stores.carry_failures(_one), repos))
 
 
 # In-process TTL cache for the (expensive) per-project compute, keyed by
@@ -849,19 +862,53 @@ def _compute_project(
 # project with ?refresh=true, so the default TTL is 8 days — long enough that
 # the cache never lapses between weekly refreshes and UI clicks always hit it.
 # Tune/disable via ``CHAOSS_PROJECT_CACHE_TTL_S`` (0 = off).
+#
+# A compute during which any backend failed ("degraded" — some metric came
+# back ``unavailable``) must not be pinned for 8 days. It is kept only for
+# ``_PROJECT_CACHE_DEGRADED_TTL`` (5 min, memory only, never written to disk):
+# long enough that a 150-repo fan-out isn't re-run by every page view while a
+# store is down, short enough that the dashboard heals on its own. And it
+# never replaces a still-valid healthy entry — a ``?refresh=true`` (the weekly
+# warm job) that lands in an outage returns what it computed but leaves the
+# good snapshot in place for everyone else.
 _PROJECT_CACHE_TTL = float(os.environ.get("CHAOSS_PROJECT_CACHE_TTL_S", "691200"))
-_PROJECT_CACHE: dict[tuple, tuple[float, Any]] = {}
+_PROJECT_CACHE_DEGRADED_TTL = float(
+    os.environ.get("CHAOSS_PROJECT_CACHE_DEGRADED_TTL_S", "300")
+)
+
+
+@dataclass(frozen=True)
+class _ProjectEntry:
+    ts: float  # wall-clock time the compute started
+    computed: Any  # [(full, {slug: MetricResult | None})]
+    degraded: bool  # a backend failed during compute
+
+
+# Wall-clock (not monotonic) so persisted entries keep their age across a
+# restart. Bounded LRU; concurrent cold requests for one key compute once.
+_PROJECT_CACHE = TTLCache(
+    ttl=max(_PROJECT_CACHE_TTL, 0.0), maxsize=256, clock=time.time
+)
 
 # Tier 2 — persist each cache entry under the host-mounted /data/hub so the
 # cache survives a hub container recreate/redeploy (the in-process dict alone is
-# lost on restart). One pickle per key: load-all on import, write-one on each
-# compute. Best-effort — any pickle error (e.g. after a MetricResult schema
-# change) is swallowed and that entry is simply recomputed. Override the dir
-# with CHAOSS_PROJECT_CACHE_DIR.
+# lost on restart). One pickle per key: load the unexpired ones on import,
+# write-one on each healthy compute. Best-effort — any pickle error (e.g. after
+# a MetricResult schema change) is swallowed and that entry is simply
+# recomputed. Override the dir with CHAOSS_PROJECT_CACHE_DIR.
 _PROJECT_CACHE_DIR = Path(
     os.environ.get("CHAOSS_PROJECT_CACHE_DIR", "/data/hub/chaoss-cache")
 )
 _PROJECT_CACHE_LOCK = threading.Lock()
+
+
+def _project_degraded(computed: list[tuple[str, dict]]) -> bool:
+    """True when any metric of any repo came back ``unavailable``."""
+    return any(
+        getattr(result, "unavailable", False)
+        for _, by_slug in computed
+        for result in by_slug.values()
+    )
 
 
 def _cache_file(key: tuple) -> Path:
@@ -884,20 +931,43 @@ def _persist_cache_entry(key: tuple, ts: float, computed: Any) -> None:
 
 
 def _load_persisted_cache() -> None:
-    """Repopulate the in-memory cache from disk on startup (best-effort)."""
-    if not _PROJECT_CACHE_DIR.exists():
+    """Repopulate the in-memory cache from disk on startup (best-effort).
+
+    Expired entries are skipped — by file mtime first, so a stale snapshot is
+    never even unpickled, let alone held in RAM — as are degraded ones (older
+    hub versions persisted whatever they computed).
+    """
+    if _PROJECT_CACHE_TTL <= 0 or not _PROJECT_CACHE_DIR.exists():
         return
-    loaded = 0
+    now = time.time()
+    loaded = skipped = 0
     for path in _PROJECT_CACHE_DIR.glob("*.pkl"):
         try:
+            if path.stat().st_mtime + _PROJECT_CACHE_TTL <= now:
+                skipped += 1
+                continue
             with open(path, "rb") as fh:
                 blob = pickle.load(fh)
-            _PROJECT_CACHE[tuple(blob["key"])] = (blob["ts"], blob["computed"])
+            ts = float(blob["ts"])
+            remaining = ts + _PROJECT_CACHE_TTL - now
+            if remaining <= 0 or _project_degraded(blob["computed"]):
+                skipped += 1
+                continue
+            _PROJECT_CACHE.set(
+                tuple(blob["key"]),
+                _ProjectEntry(ts, blob["computed"], False),
+                ttl=remaining,
+            )
             loaded += 1
         except Exception:  # noqa: BLE001 — skip a stale/corrupt entry
             continue
-    if loaded:
-        log.info("chaoss project cache: loaded %d persisted entr(ies)", loaded)
+    if loaded or skipped:
+        log.info(
+            "chaoss project cache: loaded %d persisted entr(ies), skipped %d "
+            "expired/degraded",
+            loaded,
+            skipped,
+        )
 
 
 _load_persisted_cache()
@@ -908,27 +978,56 @@ def _compute_project_cached(
 ) -> tuple[list[tuple[str, dict]], str | None]:
     """``_compute_project`` behind a TTL cache (persisted to disk). Returns
     ``(computed, cached_at)`` — ``cached_at`` is the cache timestamp on a hit,
-    else ``None``."""
+    else ``None``.
+
+    Concurrent cold requests for the same key compute once (single-flight).
+    A degraded compute is cached only briefly and never persisted — see
+    ``_PROJECT_CACHE_DEGRADED_TTL``.
+    """
     if _PROJECT_CACHE_TTL <= 0:
         return _compute_project(window, repos, specs), None
     key = (project, window, tuple(s.slug for s in specs))
-    now = time.time()
-    hit = _PROJECT_CACHE.get(key)
-    if hit and not refresh and hit[0] + _PROJECT_CACHE_TTL > now:
-        return hit[1], datetime.fromtimestamp(hit[0], timezone.utc).isoformat(
+    started = time.time()
+
+    def _fill() -> _ProjectEntry:
+        ts = time.time()
+        computed = _compute_project(window, repos, specs)
+        degraded = _project_degraded(computed)
+        if degraded:
+            log.warning(
+                "chaoss project cache: %s (window=%s) computed with unavailable "
+                "metrics — keeping it for %.0fs only",
+                project,
+                window,
+                _PROJECT_CACHE_DEGRADED_TTL,
+            )
+        # Only persist the full dashboard set (the slow, all-metrics request
+        # the UI loads). Single-metric drill-downs are cheap to recompute and
+        # would otherwise spawn thousands of tiny pkl files (one per
+        # project×window×slug).
+        elif len(specs) >= len(metrics_mod.REGISTRY):
+            _persist_cache_entry(key, ts, computed)
+        return _ProjectEntry(ts, computed, degraded)
+
+    def _may_store(entry: _ProjectEntry) -> bool:
+        if not entry.degraded:
+            return True
+        # Never let a degraded result displace a live healthy one.
+        current = _PROJECT_CACHE.get(key)
+        return current is None or current.degraded
+
+    entry = _PROJECT_CACHE.get_or_compute(
+        key,
+        _fill,
+        cache_if=_may_store,
+        ttl=lambda e: _PROJECT_CACHE_DEGRADED_TTL if e.degraded else _PROJECT_CACHE_TTL,
+        force=refresh,
+    )
+    if entry.ts < started:  # served from cache (computed before this call)
+        return entry.computed, datetime.fromtimestamp(entry.ts, timezone.utc).isoformat(
             timespec="seconds"
         )
-    computed = _compute_project(window, repos, specs)
-    _PROJECT_CACHE[key] = (now, computed)
-    # Only persist the full dashboard set (the slow, all-metrics request the UI
-    # loads). Single-metric drill-downs are cheap to recompute and would
-    # otherwise spawn thousands of tiny pkl files (one per project×window×slug).
-    if len(specs) >= len(metrics_mod.REGISTRY):
-        _persist_cache_entry(key, now, computed)
-    if len(_PROJECT_CACHE) > 256:  # crude size bound — evict the oldest
-        for k, _ in sorted(_PROJECT_CACHE.items(), key=lambda kv: kv[1][0])[:64]:
-            _PROJECT_CACHE.pop(k, None)
-    return computed, None
+    return entry.computed, None
 
 
 @router.get(

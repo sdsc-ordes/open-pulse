@@ -12,6 +12,17 @@
   </div>
   <div class="grid-stats">
     {% for m in metrics %}
+      {% if m.unavailable %}
+      {# A backing store failed while this metric was computed: show that,
+         never a zero. Not cached server-side, so a reload retries. #}
+      <div class="card tone-warn" title="{{ m.error }}">
+        <div class="card-meta" style="text-transform: uppercase; letter-spacing: .05em; font-size: 10px;">{{ m.category }}</div>
+        <div class="card-title" style="font-size: 12.5px; margin: 1px 0 4px;">{{ m.name }}</div>
+        <div class="stat-value" style="font-size: 21px; line-height: 1.1; opacity: .55;">—</div>
+        <div class="card-meta" style="margin-top: 3px;">⚠ unavailable</div>
+        <div class="card-meta" style="opacity: .8;">{{ m.error }} · reload to retry</div>
+      </div>
+      {% else %}
       <div class="card {{ TONE.get(m.tone, 'tone-info') }}">
         <div class="card-meta" style="text-transform: uppercase; letter-spacing: .05em; font-size: 10px;">{{ m.category }}</div>
         <div class="card-title" style="font-size: 12.5px; margin: 1px 0 4px;">{{ m.name }}</div>
@@ -19,6 +30,7 @@
         {% if m.label %}<div class="card-meta" style="margin-top: 3px;">{{ m.label }}</div>{% endif %}
         {% if m.secondary %}<div class="card-meta" style="opacity: .8;">{{ m.secondary }}</div>{% endif %}
       </div>
+      {% endif %}
     {% endfor %}
   </div>
   <div style="margin-top: 12px;">
