@@ -50,6 +50,7 @@ def _metric_test_coverage(
         "        gme:test_coverage ?coverage .\n"
         "} LIMIT 1"
     )
+    title = f"GME test-coverage triple for {full}"
     try:
         rows = stores.sparql_select(sparql)
         if rows:
@@ -57,7 +58,7 @@ def _metric_test_coverage(
             source = "graph"
         traces.append(
             _sparql_trace(
-                f"GME test-coverage triple for {full}",
+                title,
                 sparql,
                 pct
                 if pct
@@ -65,9 +66,7 @@ def _metric_test_coverage(
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _sparql_error(f"GME test-coverage triple for {full}", sparql, exc)
-        )
+        traces.append(_sparql_error(title, sparql, exc))
 
     # 2) Fallback — re-parse the README card with the GME's own rule.
     if pct is None:

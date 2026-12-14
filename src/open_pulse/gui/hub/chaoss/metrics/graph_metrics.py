@@ -55,17 +55,14 @@ def _metric_technical_fork(
         f"MATCH (fork:Repo)-[:FORK_OF]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
         "RETURN count(DISTINCT fork) AS observed_forks"
     )
+    title = f"Forks observed in graph for {full}"
     try:
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("observed_forks") or 0) if rows else 0
         values["neo4j"] = n
-        traces.append(
-            _cypher_trace(
-                f"Forks observed in graph for {full}", cypher, f"{n} forks in graph"
-            )
-        )
+        traces.append(_cypher_trace(title, cypher, f"{n} forks in graph"))
     except Exception as exc:  # noqa: BLE001
-        traces.append(_cypher_error(f"Forks observed in graph for {full}", cypher, exc))
+        traces.append(_cypher_error(title, cypher, exc))
 
     # ── SPARQL — what GitHub said the fork count was at crawl time ──
     sparql = (
@@ -79,30 +76,17 @@ def _metric_technical_fork(
         "        pulse:githubRepoForks ?forks .\n"
         "}"
     )
+    title = f"GitHub-reported fork count for {full}"
     try:
         rows = stores.sparql_select(sparql)
         if rows:
             n = int(rows[0]["forks"]["value"])
             values["sparql"] = n
-            traces.append(
-                _sparql_trace(
-                    f"GitHub-reported fork count for {full}",
-                    sparql,
-                    f"{n} forks (GitHub)",
-                )
-            )
+            traces.append(_sparql_trace(title, sparql, f"{n} forks (GitHub)"))
         else:
-            traces.append(
-                _sparql_trace(
-                    f"GitHub-reported fork count for {full}",
-                    sparql,
-                    "no triple matched",
-                )
-            )
+            traces.append(_sparql_trace(title, sparql, "no triple matched"))
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _sparql_error(f"GitHub-reported fork count for {full}", sparql, exc)
-        )
+        traces.append(_sparql_error(title, sparql, exc))
 
     headline = next(
         (values[k] for k in ("sparql", "neo4j") if values[k] is not None), None
@@ -175,21 +159,20 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
         "}"
     )
     licenses: list[str] = []
+    title = f"License IRIs / strings declared for {full}"
     try:
         rows = stores.sparql_select(sparql)
         licenses = [r["license"]["value"] for r in rows]
         traces.append(
             _sparql_trace(
-                f"License IRIs / strings declared for {full}",
+                title,
                 sparql,
                 f"{len(licenses)} declared license"
                 + ("s" if len(licenses) != 1 else ""),
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _sparql_error(f"License IRIs / strings declared for {full}", sparql, exc)
-        )
+        traces.append(_sparql_error(title, sparql, exc))
 
     if not licenses:
         return _no_data(
@@ -269,26 +252,19 @@ def _metric_project_popularity(
         "  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n"
         "}"
     )
+    title = f"Stars + fork count for {full}"
     try:
         rows = stores.sparql_select(sparql)
         if rows:
             stars = int(rows[0]["stars"]["value"]) if rows[0].get("stars") else None
             forks = int(rows[0]["forks"]["value"]) if rows[0].get("forks") else None
             traces.append(
-                _sparql_trace(
-                    f"Stars + fork count for {full}",
-                    sparql,
-                    f"{stars or 0} stars · {forks or 0} forks",
-                )
+                _sparql_trace(title, sparql, f"{stars or 0} stars · {forks or 0} forks")
             )
         else:
-            traces.append(
-                _sparql_trace(
-                    f"Stars + fork count for {full}", sparql, "repo not in graph"
-                )
-            )
+            traces.append(_sparql_trace(title, sparql, "repo not in graph"))
     except Exception as exc:  # noqa: BLE001
-        traces.append(_sparql_error(f"Stars + fork count for {full}", sparql, exc))
+        traces.append(_sparql_error(title, sparql, exc))
 
     # ── Neo4j — DEPENDS_ON dependents ────────────────────────────────
     cypher = (
@@ -301,6 +277,7 @@ def _metric_project_popularity(
         "ORDER BY dependent\n"
         "LIMIT 20"
     )
+    title = f"Top-20 dependents of {full}"
     try:
         rows = _neo4j_repo_run(cypher, full)
         # ``dep.full_name`` arrives URL-prefixed; strip back to the bare
@@ -318,14 +295,10 @@ def _metric_project_popularity(
         count_rows = _neo4j_repo_run(count_cypher, full)
         dependents = int(count_rows[0].get("n") or 0) if count_rows else 0
         traces.append(
-            _cypher_trace(
-                f"Top-20 dependents of {full}",
-                cypher,
-                f"{dependents} total dependents in graph",
-            )
+            _cypher_trace(title, cypher, f"{dependents} total dependents in graph")
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(_cypher_error(f"Top-20 dependents of {full}", cypher, exc))
+        traces.append(_cypher_error(title, cypher, exc))
 
     # Headline: stars when known (universally recognised), else the
     # dependent count, else forks.
@@ -445,20 +418,19 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
         "}\n"
         "ORDER BY ?lang"
     )
+    title = f"Programming languages declared for {full}"
     try:
         rows = stores.sparql_select(sparql)
         languages = [r["lang"]["value"] for r in rows]
         traces.append(
             _sparql_trace(
-                f"Programming languages declared for {full}",
+                title,
                 sparql,
                 f"{len(languages)} language" + ("s" if len(languages) != 1 else ""),
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _sparql_error(f"Programming languages declared for {full}", sparql, exc)
-        )
+        traces.append(_sparql_error(title, sparql, exc))
 
     if not languages:
         return _no_data(
@@ -545,6 +517,7 @@ def _metric_org_diversity(
         "GROUP BY ?orgName\n"
         "ORDER BY DESC(?n) ?orgName"
     )
+    title = f"Distinct ownership orgs reachable from {full} contributors"
     try:
         rows = stores.sparql_select(sparql)
         # rows look like [{"orgName": {"value": "..."}, "n": {"value": "..."}}, …]
@@ -552,19 +525,13 @@ def _metric_org_diversity(
         org_count = len(org_names)
         traces.append(
             _sparql_trace(
-                f"Distinct ownership orgs reachable from {full} contributors",
+                title,
                 sparql,
                 f"{org_count} distinct organisation" + ("s" if org_count != 1 else ""),
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _sparql_error(
-                f"Distinct ownership orgs reachable from {full} contributors",
-                sparql,
-                exc,
-            )
-        )
+        traces.append(_sparql_error(title, sparql, exc))
 
     if org_count == 0:
         return _no_data(
@@ -667,21 +634,16 @@ def _metric_academic_impact(
         "ORDER BY DESC(?datePublished)"
     )
     rows: list[dict[str, Any]] = []
+    title = f"Scholarly articles authored by contributors of {full}"
     try:
         rows = stores.sparql_select(sparql) or []
         traces.append(
             _sparql_trace(
-                f"Scholarly articles authored by contributors of {full}",
-                sparql,
-                f"{len(rows)} article" + ("s" if len(rows) != 1 else ""),
+                title, sparql, f"{len(rows)} article" + ("s" if len(rows) != 1 else "")
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _sparql_error(
-                f"Scholarly articles authored by contributors of {full}", sparql, exc
-            )
-        )
+        traces.append(_sparql_error(title, sparql, exc))
 
     if not rows:
         return _no_data(
@@ -789,16 +751,11 @@ def _metric_upstream_dependencies(
     )
     n = 0
     tops: list[str] = []
+    title = f"Direct upstream dependencies of {full}"
     try:
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("direct_dependencies") or 0) if rows else 0
-        traces.append(
-            _cypher_trace(
-                f"Direct upstream dependencies of {full}",
-                cypher,
-                f"{n} direct dependencies",
-            )
-        )
+        traces.append(_cypher_trace(title, cypher, f"{n} direct dependencies"))
         if n:
             rows2 = _neo4j_repo_run(top_cypher, full)
             tops = [_from_gh_url(r.get("dep")) for r in rows2 if r.get("dep")]
@@ -810,9 +767,7 @@ def _metric_upstream_dependencies(
                 )
             )
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _cypher_error(f"Direct upstream dependencies of {full}", cypher, exc)
-        )
+        traces.append(_cypher_error(title, cypher, exc))
         return _no_data(
             "upstream_dependencies",
             "no dependency data",
@@ -869,6 +824,7 @@ def _metric_release_frequency(
     count: int | None = None
     first = latest = None
     traces: list[QueryTrace] = []
+    title = f"GME release scalars for {full}"
     try:
         rows = stores.sparql_select(sparql)
         if rows:
@@ -879,7 +835,7 @@ def _metric_release_frequency(
             latest = (r.get("latest") or {}).get("value") or None
         traces.append(
             _sparql_trace(
-                f"GME release scalars for {full}",
+                title,
                 sparql,
                 f"{count} releases"
                 if count is not None
@@ -887,7 +843,7 @@ def _metric_release_frequency(
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(_sparql_error(f"GME release scalars for {full}", sparql, exc))
+        traces.append(_sparql_error(title, sparql, exc))
         return _no_data(
             "release_frequency",
             "query error",

@@ -77,23 +77,14 @@ def _metric_contributors(
         f"MATCH (u:User)-[:CONTRIBUTES_TO]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
         f"RETURN count(DISTINCT u) AS contributors"
     )
+    title = "All-time distinct contributors in the community graph"
     try:
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("contributors") or 0) if rows else 0
         values["neo4j"] = n
-        traces.append(
-            _cypher_trace(
-                "All-time distinct contributors in the community graph",
-                cypher,
-                f"{n} distinct users",
-            )
-        )
+        traces.append(_cypher_trace(title, cypher, f"{n} distinct users"))
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _cypher_error(
-                "All-time distinct contributors in the community graph", cypher, exc
-            )
-        )
+        traces.append(_cypher_error(title, cypher, exc))
 
     # ── SPARQL — distinct contributors active in the window ──────────
     sparql = (
@@ -111,23 +102,14 @@ def _metric_contributors(
         f"  FILTER(?last >= {_xsd_datetime(cutoff)})\n"
         "}"
     )
+    title = f"Contributors with activity since {cutoff_iso[:10]}"
     try:
         rows = stores.sparql_select(sparql)
         n = int(rows[0]["n"]["value"]) if rows else 0
         values["sparql"] = n
-        traces.append(
-            _sparql_trace(
-                f"Contributors with activity since {cutoff_iso[:10]}",
-                sparql,
-                f"{n} distinct persons",
-            )
-        )
+        traces.append(_sparql_trace(title, sparql, f"{n} distinct persons"))
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _sparql_error(
-                f"Contributors with activity since {cutoff_iso[:10]}", sparql, exc
-            )
-        )
+        traces.append(_sparql_error(title, sparql, exc))
 
     # ── OpenSearch — distinct git authors in the window + monthly
     # trend so the card can render a sparkline. One round-trip; the
@@ -280,6 +262,7 @@ def _metric_new_contributors(
         "}\n"
         "ORDER BY ?first"
     )
+    title = f"Persons whose first contribution is after {cutoff_iso[:10]}"
     try:
         rows = stores.sparql_select(sparql)
         values["sparql"] = len(rows)
@@ -291,21 +274,9 @@ def _metric_new_contributors(
             }
             for r in rows[:8]
         )
-        traces.append(
-            _sparql_trace(
-                f"Persons whose first contribution is after {cutoff_iso[:10]}",
-                sparql,
-                f"{len(rows)} new contributors",
-            )
-        )
+        traces.append(_sparql_trace(title, sparql, f"{len(rows)} new contributors"))
     except Exception as exc:  # noqa: BLE001
-        traces.append(
-            _sparql_error(
-                f"Persons whose first contribution is after {cutoff_iso[:10]}",
-                sparql,
-                exc,
-            )
-        )
+        traces.append(_sparql_error(title, sparql, exc))
 
     # ── OpenSearch — per-author min(date), filter in Python ──────────
     # Paginated composite agg (every author, not a top-N): new authors
