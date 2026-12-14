@@ -74,13 +74,15 @@ open-pulse/
   src/
     open_pulse/                     # THE package (the only thing that ships)
       cli.py                        # Typer entry point
-      orchestrator.py  tasks.py  registry.py   # sequential runner, checkpoints
+      orchestrator.py  tasks.py     # sequential runner, checkpoints
       commands/                     # CLI groups: deploy, quest, services,
                                     #   gui, activity, health
       pipeline/                     # quest steps + runner + pydantic config
+                                    #   (_common.py: helpers shared by steps)
       services/                     # clients: crawler, extractor, neo4j,
                                     #   sparql_store, health probes, container
-      utils/grimoire/               # SPARQL → projects.json, applier client
+      utils/grimoire/               # sparql_config.py (SPARQL → projects.json),
+                                    #   applier_client.py (shared by CLI + hub)
       gui/
         grimoire_streamlit.py       # legacy Streamlit UI
         hub/                        # FastAPI Hub (section 7)
@@ -142,9 +144,7 @@ open-pulse/
 | `open-pulse quest start --config <yaml> [--resume]` | Run the quest pipeline with checkpoints in `.quest-checkpoints/`. |
 | `open-pulse quest run-step <step> --config <yaml>` | Run one step, no checkpoint. |
 | `open-pulse quest list-steps` | List the steps. |
-| `open-pulse services grimoire prepare-config` | SPARQL → `projects.json` file. |
 | `open-pulse services grimoire apply` | SPARQL → `projects.json` → POST to the applier sidecar, which writes it and restarts mordred. |
-| `open-pulse services grimoire install-watcher` | Cron-based config watcher (Linux/macOS). |
 | `open-pulse gui hub serve` | Run the Hub (`--host`, `--port`, `--reload`). |
 | `open-pulse gui grimoire` | Legacy Streamlit UI. |
 | `open-pulse activity sync` | Poll GitHub push activity into weekly JSONL. |
