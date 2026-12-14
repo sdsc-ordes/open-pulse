@@ -151,24 +151,28 @@ _T = TypeVar("_T")
 
 
 def carry_failures(fn: Callable[..., _T]) -> Callable[..., _T]:
-    """Bind the caller's active failure collectors to ``fn`` so it still
-    reports to them when run on another thread::
+    """Bind the caller's failure collectors and named-graph ceiling to ``fn``
+    so both still apply when it runs on another thread::
 
         pool.submit(stores.carry_failures(work), arg)
         pool.map(stores.carry_failures(work), items)
 
-    Only the failure collectors are carried — deliberately *not* the whole
-    context, so this never changes which named graphs a worker queries.
-    Call it in the submitting thread (that is when the collectors are read).
+    Pool workers do not inherit context variables, so without this a scoped
+    reader token's graph restriction would be dropped inside the worker and
+    the query would read the whole store. Call it in the submitting thread
+    (that is when both values are read).
     """
     logs = _failure_logs.get()
+    scope = _scope_graphs.get()
 
     @functools.wraps(fn)
     def _carried(*args: Any, **kwargs: Any) -> _T:
         token = _failure_logs.set(logs)
+        scope_token = _scope_graphs.set(scope)
         try:
             return fn(*args, **kwargs)
         finally:
+            _scope_graphs.reset(scope_token)
             _failure_logs.reset(token)
 
     return _carried

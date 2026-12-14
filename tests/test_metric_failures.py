@@ -15,6 +15,7 @@ can't take a page down. These tests pin the other half of that contract:
 
 from __future__ import annotations
 
+import contextvars
 import os
 import pickle
 import sys
@@ -634,7 +635,7 @@ def test_degraded_project_entry_is_short_lived_and_never_persisted(
     # Make this one-metric request count as "the full dashboard set" so the
     # persistence branch is exercised.
     monkeypatch.setattr(metrics, "REGISTRY", specs)
-    key = (routes._PROJECT_CACHE_GENERATION, "p", 365, ("academic_impact",))
+    key = (routes._PROJECT_CACHE_GENERATION, "p", 365, ("academic_impact",), ())
 
     backends.sparql = "down"
     routes._compute_project_cached("p", 365, [REPO], specs)
@@ -751,7 +752,7 @@ def test_expired_and_degraded_pickles_are_skipped_at_load(
     ) -> tuple:
         key = (name, 365, ("academic_impact",))
         if not legacy:
-            key = (gen, *key)
+            key = (gen, *key, ())
         path = routes._cache_file(key)
         with open(path, "wb") as fh:
             pickle.dump({"key": key, "ts": ts, "computed": [(REPO, {"a": res})]}, fh)
@@ -792,3 +793,60 @@ def test_expired_and_degraded_pickles_are_skipped_at_load(
     )
     assert cached_at is not None and computed[0][0] == REPO
     assert backends.calls["sparql"] == 0
+
+
+def test_carry_failures_also_carries_the_graph_ceiling() -> None:
+    """A pool worker must query under the submitting caller's named-graph
+    ceiling — otherwise a scoped reader token reads the whole store."""
+    from open_pulse.gui.hub.knowledge import stores
+
+    def run() -> list[tuple[str, ...]]:
+        stores.set_scope_graphs(["https://example.org/g/one"])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            bare = pool.submit(stores.get_scope_graphs).result()
+            carried = pool.submit(
+                stores.carry_failures(stores.get_scope_graphs)
+            ).result()
+            after = pool.submit(stores.get_scope_graphs).result()
+        return [bare, carried, after]
+
+    bare, carried, after = contextvars.copy_context().run(run)
+    assert bare == ()
+    assert carried == ("https://example.org/g/one",)
+    assert after == ()  # the worker's context is clean again
+
+
+def test_project_cache_is_keyed_by_graph_ceiling(
+    backends: Backends, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A scoped caller is not served the unrestricted snapshot (or vice
+    versa), and its snapshot is not written to disk."""
+    from open_pulse.gui.hub.chaoss import routes
+    from open_pulse.gui.hub.knowledge import stores
+
+    seen: list[tuple[str, ...]] = []
+    persisted: list[tuple] = []
+
+    def fake_compute(window: int, repos: list[str], specs: list) -> list:
+        seen.append(stores.get_scope_graphs())
+        return [(REPO, {})]
+
+    monkeypatch.setattr(routes, "_compute_project", fake_compute)
+    monkeypatch.setattr(
+        routes, "_persist_cache_entry", lambda key, ts, computed: persisted.append(key)
+    )
+    monkeypatch.setattr(routes.metrics_mod, "REGISTRY", [])
+    routes._PROJECT_CACHE.clear()
+
+    def call(scope: list[str]) -> None:
+        stores.set_scope_graphs(scope)
+        routes._compute_project_cached("p", 365, [REPO], [])
+
+    ctx = contextvars.copy_context()
+    ctx.run(call, [])
+    ctx.run(call, ["https://example.org/g/one"])
+    ctx.run(call, ["https://example.org/g/one"])
+    ctx.run(call, [])
+
+    assert seen == [(), ("https://example.org/g/one",)]
+    assert len(persisted) == 1 and persisted[0][-1] == ()
