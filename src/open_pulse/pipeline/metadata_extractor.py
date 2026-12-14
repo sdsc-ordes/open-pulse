@@ -13,29 +13,20 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
-from open_pulse.services.container import ServiceContainer
 from open_pulse.services.sparql_store import (
     DEFAULT_RUNTIME_PUBLISHES_TO_DEFAULT,
     derive_monthly_graph_uri,
 )
 
+from ._common import atomic_write_json, services_from_context
+
 logger = logging.getLogger(__name__)
-
-
-def _services_from_context(context: dict[str, object]) -> ServiceContainer:
-    services = context.get("services")
-    if not isinstance(services, ServiceContainer):
-        raise RuntimeError(
-            "Pipeline context missing ServiceContainer under 'services'."
-        )
-    return services
 
 
 def _safe_filename(full_name: str) -> str:
@@ -44,16 +35,9 @@ def _safe_filename(full_name: str) -> str:
     return f"{safe}.json"
 
 
-def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def run_metadata_extractor(context: dict[str, object]) -> None:
     """Fetch JSON-LD from the metadata extractor for each repo in the crawler graph."""
-    services = _services_from_context(context)
+    services = services_from_context(context)
     step_cfg = context.get("step_config", {})
     if not isinstance(step_cfg, dict):
         raise RuntimeError("Pipeline context 'step_config' must be a dict.")
@@ -175,7 +159,7 @@ def run_metadata_extractor(context: dict[str, object]) -> None:
     streamed = 0
     stream_failed = 0
     # Worker threads update ``success`` / ``failed`` so the writes need to
-    # be serialised. ``_atomic_write_json`` already targets a unique
+    # be serialised. ``atomic_write_json`` already targets a unique
     # per-repo path so concurrent writes don't clash on disk.
     counters_lock = threading.Lock()
     # `max_repos = 0` is an explicit "no limit" sentinel: it would be silly
@@ -215,7 +199,7 @@ def run_metadata_extractor(context: dict[str, object]) -> None:
                 payload = services.metadata_extractor.fetch_repo_jsonld(
                     full_name, force_refresh=force_refresh
                 )
-            _atomic_write_json(out_path, payload)
+            atomic_write_json(out_path, payload)
             with counters_lock:
                 success += 1
             logger.info(
