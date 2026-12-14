@@ -1,6 +1,7 @@
 # Hub Catalog — design
 
 ## Goal
+
 A new **Catalog** section in the hub: a visual, browsable catalog of the data
 plane's items/entities. Two parts:
 
@@ -16,6 +17,7 @@ Approach **C (hybrid)**: featured from the graph (Neo4j), grid from the
 browsable DuckDB stores. **Reuse as much existing machinery as possible.**
 
 ## What we reuse (no new data infra)
+
 - `knowledge/duckdb_browser.py` `_BACKING` / `_build_auto_backing` / `_connect`
   — the registry of browsable stores, the `.ro.duckdb` snapshot preference, and
   per-store column/stat detection. The catalog enumerates and reads stores
@@ -31,6 +33,7 @@ browsable DuckDB stores. **Reuse as much existing machinery as possible.**
   themed scrollbars, pill badges. Cover art is pure CSS/SVG.
 
 ## Data: `CatalogItem` (one uniform shape)
+
 ```
 {
   id:          str   # stable key (also the cover-art seed)
@@ -46,6 +49,7 @@ browsable DuckDB stores. **Reuse as much existing machinery as possible.**
 ```
 
 ## Backend
+
 `knowledge/catalog.py`:
 - `SOURCES` — a small ordered list of catalog-worthy collections (github_repos,
   zenodo_records, openalex works, huggingface_models, infoscience, ror, …),
@@ -66,6 +70,7 @@ browsable DuckDB stores. **Reuse as much existing machinery as possible.**
 - `GET /api/hub/catalog/featured` → the curated row.
 
 ## Frontend (`templates/hub/catalog.html`)
+
 - Header: title + search box + result count.
 - Featured: horizontally-scrollable hero cards (lazy-fetched).
 - Filters: facet chips — **type** + **source** (cheap, from the registry);
@@ -80,6 +85,7 @@ browsable DuckDB stores. **Reuse as much existing machinery as possible.**
   `nav_explore`.
 
 ## Scope (v1) / YAGNI
+
 - **In:** featured row + filterable grid; type+source facets; generated cover +
   logo + a few badges; pagination; the ~6–8 stores already browsable.
 - **Out (later):** language/license/discipline facets, saved views, per-card
@@ -87,6 +93,7 @@ browsable DuckDB stores. **Reuse as much existing machinery as possible.**
 - No new ingestion, no new store, no entity-detail rewrite.
 
 ## Risks / notes
+
 - Stores have uneven columns → the generic adapter + explicit overrides for the
   few high-value stores (github_repos, zenodo, openalex) keep cards sensible.
 - "Interleave + paginate across stores" is approximate (per-store paging, not a

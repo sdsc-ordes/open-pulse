@@ -68,9 +68,7 @@ _scope_graphs: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
 def set_scope_graphs(graphs: tuple[str, ...] | list[str] | None) -> None:
     """Restrict every SPARQL read in this context to these named graphs
     (endpoint-enforced). Empty/None clears the ceiling (full access)."""
-    _scope_graphs.set(
-        tuple(g for g in (graphs or ()) if g and _GRAPH_IRI_RE.match(g))
-    )
+    _scope_graphs.set(tuple(g for g in (graphs or ()) if g and _GRAPH_IRI_RE.match(g)))
 
 
 def get_scope_graphs() -> tuple[str, ...]:
@@ -88,6 +86,7 @@ def _graph_scoped(inner: str) -> str:
         return f"GRAPH <{graphs[0]}> {{ {inner} }}"
     vals = ", ".join(f"<{g}>" for g in graphs)
     return f"GRAPH ?g {{ {inner} }} FILTER(?g IN ({vals}))"
+
 
 # Neo4j 5.x emits a notification for every property name in a WHERE
 # clause that no node in the database carries. Our defensive OR-filter
@@ -130,7 +129,7 @@ def _from_gh_url(value: str | None) -> str:
     if not value:
         return ""
     if value.startswith(_GH_URL_PREFIX):
-        return value[len(_GH_URL_PREFIX):]
+        return value[len(_GH_URL_PREFIX) :]
     return value
 
 
