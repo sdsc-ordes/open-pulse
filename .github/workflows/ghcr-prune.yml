@@ -201,7 +201,9 @@ jobs:
             const keptTags = keep.flatMap(tagsOf).filter(t => !/^sha256-/.test(t)).sort();
             console.log(`\nKept tags: ${keptTags.join(', ') || '(none)'}`);
             console.log(`In-use untagged manifests (children of kept images): ${inUse}`);
-            if (resolveFailed > 0) core.warning(`${resolveFailed} kept manifest(s) could not be resolved — untagged versions were left alone.`);
+            if (resolveFailed > 0) {
+              core.warning(`${resolveFailed} kept manifest(s) could not be resolved — untagged versions were left alone.`);
+            }
 
             await core.summary
               .addHeading(`GHCR prune summary — ${packageName}`)

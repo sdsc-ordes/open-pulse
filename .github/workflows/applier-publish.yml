@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up QEMU (multi-arch emulation)
         if: github.event_name != 'pull_request'
@@ -97,7 +97,10 @@ jobs:
         with:
           scan-type: image
           # Published digest on pushes; the locally loaded pr-<n> tag on PRs.
-          image-ref: ${{ github.event_name == 'pull_request' && steps.meta.outputs.tags || format('{0}/{1}@{2}', env.REGISTRY, env.IMAGE_NAME, steps.build.outputs.digest) }}
+          image-ref: >-
+            ${{ github.event_name == 'pull_request'
+                && steps.meta.outputs.tags
+                || format('{0}/{1}@{2}', env.REGISTRY, env.IMAGE_NAME, steps.build.outputs.digest) }}
           format: table
           severity: CRITICAL
           ignore-unfixed: true
@@ -108,7 +111,7 @@ jobs:
 
       - name: Generate SBOM (SPDX)
         if: github.event_name != 'pull_request'
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610  # v0.24.0
+        uses: anchore/sbom-action@3ad7283483fc7af8ff2b4ea19663c2d5ca935e26  # v0.24.2
         with:
           image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
           format: spdx-json
