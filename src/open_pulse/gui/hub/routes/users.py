@@ -37,7 +37,9 @@ def create_user(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[st
     if not label:
         raise HTTPException(status_code=400, detail="label is required")
     graphs = payload.get("graphs")
-    graphs = [g for g in graphs if isinstance(g, str)] if isinstance(graphs, list) else None
+    graphs = (
+        [g for g in graphs if isinstance(g, str)] if isinstance(graphs, list) else None
+    )
     return tokens.create_token(label, graphs=graphs)
 
 
@@ -47,7 +49,9 @@ def set_scope(
 ) -> dict[str, Any]:
     """Set a token's named-graph ceiling. ``graphs=[]`` → full access."""
     graphs = payload.get("graphs")
-    graphs = [g for g in graphs if isinstance(g, str)] if isinstance(graphs, list) else None
+    graphs = (
+        [g for g in graphs if isinstance(g, str)] if isinstance(graphs, list) else None
+    )
     if not tokens.set_scope(token_id, graphs):
         raise HTTPException(status_code=404, detail="token not found")
     return {"id": token_id, "graphs": graphs or []}

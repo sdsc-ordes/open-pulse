@@ -43,11 +43,36 @@ _TOP_N = 12
 #   iri_qid     — Wikidata entity IRI; label resolved via the Wikidata API
 #   iri_doi     — a DOI/URL IRI; label is the human path (e.g. 10.5334/x)
 _SPARQL_FACETS: list[tuple[str, str, str, str]] = [
-    ("language", "Language", "https://openpulse.science/git-metadata-extractor#primary_language", "language"),
-    ("license", "License", "https://openpulse.science/git-metadata-extractor#license_name", "literal"),
-    ("repository_type", "Repository type", "https://open-pulse.epfl.ch/ontology#repositoryType", "iri_local"),
-    ("owner", "Owner / org", "https://open-pulse.epfl.ch/ontology#ownedBy", "iri_owner"),
-    ("discipline", "Discipline", "https://open-pulse.epfl.ch/ontology#discipline", "iri_qid"),
+    (
+        "language",
+        "Language",
+        "https://openpulse.science/git-metadata-extractor#primary_language",
+        "language",
+    ),
+    (
+        "license",
+        "License",
+        "https://openpulse.science/git-metadata-extractor#license_name",
+        "literal",
+    ),
+    (
+        "repository_type",
+        "Repository type",
+        "https://open-pulse.epfl.ch/ontology#repositoryType",
+        "iri_local",
+    ),
+    (
+        "owner",
+        "Owner / org",
+        "https://open-pulse.epfl.ch/ontology#ownedBy",
+        "iri_owner",
+    ),
+    (
+        "discipline",
+        "Discipline",
+        "https://open-pulse.epfl.ch/ontology#discipline",
+        "iri_qid",
+    ),
     ("citation", "Cited works", "http://schema.org/citation", "iri_doi"),
 ]
 
@@ -83,7 +108,11 @@ def _pretty_local(iri: str) -> str:
 def _get_json(url: str, *, accept: str = "application/json", timeout: int = 6) -> Any:
     """GET ``url`` and parse JSON. Raises on any failure (callers catch)."""
     req = urllib.request.Request(
-        url, headers={"User-Agent": "open-pulse-hub/1.0 (mailto:ops@epfl.ch)", "Accept": accept}
+        url,
+        headers={
+            "User-Agent": "open-pulse-hub/1.0 (mailto:ops@epfl.ch)",
+            "Accept": accept,
+        },
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
         return json.load(r)
@@ -147,7 +176,9 @@ _ORCID_NAMES: dict[str, str] = {}
 _MAX_API_CALLS = 14
 
 
-def _store_map(collection: str, key_col: str, val_col: str, keys: list[str]) -> dict[str, str]:
+def _store_map(
+    collection: str, key_col: str, val_col: str, keys: list[str]
+) -> dict[str, str]:
     """``{lower(key): val}`` for the rows of ``collection`` whose ``key_col``
     matches one of ``keys`` (case-insensitive). Empty when unavailable."""
     keys = [k for k in dict.fromkeys(keys) if k]
@@ -209,7 +240,11 @@ def _orcid_name(orcid: str) -> str:
         n = data.get("name") or {}
         given = (n.get("given-names") or {}).get("value") or ""
         family = (n.get("family-name") or {}).get("value") or ""
-        name = (f"{given} {family}").strip() or (n.get("credit-name") or {}).get("value") or ""
+        name = (
+            (f"{given} {family}").strip()
+            or (n.get("credit-name") or {}).get("value")
+            or ""
+        )
     except Exception as exc:  # noqa: BLE001
         log.info("orcid name failed (%s): %s", orcid, exc)
     _ORCID_NAMES[orcid] = name
@@ -240,7 +275,8 @@ def _enrich_owner(values: list[dict[str, Any]]) -> list[dict[str, Any]]:
     orcid_iris = [v["value"] for v in values if "orcid.org/" in v["value"]]
     gh_logins = [
         _strip_scheme(v["value"]).rsplit("/", 1)[-1]
-        for v in values if "github.com/" in v["value"]
+        for v in values
+        if "github.com/" in v["value"]
     ]
     authors = _store_map("authors", "orcid", "display_name", orcid_iris)
     gh_users = _store_map("github_users", "login", "name", gh_logins)
@@ -326,13 +362,15 @@ def gather(refresh: bool = False) -> list[dict[str, Any]]:
                 log.info("facet %s failed: %s", key, exc)
                 values = []
             if values:
-                facets.append({
-                    "key": key,
-                    "label": label,
-                    "kind": kind,
-                    "mode": "column" if key in _COLUMN_FACETS else "graph",
-                    "values": values,
-                })
+                facets.append(
+                    {
+                        "key": key,
+                        "label": label,
+                        "kind": kind,
+                        "mode": "column" if key in _COLUMN_FACETS else "graph",
+                        "values": values,
+                    }
+                )
         return facets
 
     # Cache key bumped to v3 — values gained a resolved human ``label`` +
@@ -397,7 +435,8 @@ def graph_repo_page(
     # bound, so ``xsd:integer(…)`` would 400.
     order_key = (
         "<http://www.w3.org/2001/XMLSchema#integer>(?k)"
-        if sort_pred == _STARS_PRED else "?k"
+        if sort_pred == _STARS_PRED
+        else "?k"
     )
     direction = f"DESC({order_key})" if desc else f"ASC({order_key})"
 
@@ -405,7 +444,9 @@ def graph_repo_page(
         total_rows = stores.sparql_select(
             f"SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE {{ {where} }}"
         )
-        total = int((total_rows[0].get("n", {}) if total_rows else {}).get("value") or 0)
+        total = int(
+            (total_rows[0].get("n", {}) if total_rows else {}).get("value") or 0
+        )
     except Exception as exc:  # noqa: BLE001
         log.info("graph facet count failed: %s", exc)
         return {"refs": [], "total": 0}
@@ -424,7 +465,7 @@ def graph_repo_page(
     for r in rows:
         s = r.get("s", {}).get("value", "")
         if s.startswith(_REPO_PREFIX):
-            ref = s[len(_REPO_PREFIX):].rstrip("/")
+            ref = s[len(_REPO_PREFIX) :].rstrip("/")
             if ref:
                 refs.append(ref)
     return {"refs": refs, "total": total}

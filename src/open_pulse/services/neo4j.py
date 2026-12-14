@@ -304,7 +304,11 @@ def _repo_row(key: str, r: dict[str, Any]) -> dict[str, Any]:
     full_name = _gh_url(r.get("url") or key)
     owner = r.get("owner", "") or ""
     if not owner:
-        bare = full_name[len(_GH_URL_PREFIX):] if full_name.startswith(_GH_URL_PREFIX) else full_name
+        bare = (
+            full_name[len(_GH_URL_PREFIX) :]
+            if full_name.startswith(_GH_URL_PREFIX)
+            else full_name
+        )
         if "/" in bare:
             owner = bare.split("/", 1)[0]
     return {
@@ -333,15 +337,23 @@ def _owner_edges(
     for key, u in users.items():
         login = _gh_url(u.get("url") or key)
         for repo in u.get("authored_repositories") or []:
-            rows.append({"owner_login": login, "owner_label": "User", "repo": _gh_url(repo)})
+            rows.append(
+                {"owner_login": login, "owner_label": "User", "repo": _gh_url(repo)}
+            )
         for repo in u.get("forked_repositories") or []:
-            rows.append({"owner_login": login, "owner_label": "User", "repo": _gh_url(repo)})
+            rows.append(
+                {"owner_login": login, "owner_label": "User", "repo": _gh_url(repo)}
+            )
     for key, o in orgs.items():
         login = _gh_url(o.get("url") or key)
         for repo in o.get("authored_repositories") or []:
-            rows.append({"owner_login": login, "owner_label": "Org", "repo": _gh_url(repo)})
+            rows.append(
+                {"owner_login": login, "owner_label": "Org", "repo": _gh_url(repo)}
+            )
         for repo in o.get("forked_repositories") or []:
-            rows.append({"owner_login": login, "owner_label": "Org", "repo": _gh_url(repo)})
+            rows.append(
+                {"owner_login": login, "owner_label": "Org", "repo": _gh_url(repo)}
+            )
     return rows
 
 
