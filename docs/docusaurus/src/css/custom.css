@@ -1,0 +1,577 @@
+/*
+ * Open Pulse docs theme — SDSC UI kit.
+ *
+ * Source of truth: the sdsc-ui-kit skill in the SDSC documentation repo
+ * (docs.datascience.ch/design-guidelines). One blue scale, two fonts
+ * (Space Grotesk headings, Switzer everything else), a 4px radius, lots of
+ * white space. Only palette colours; semantic colours only for status
+ * (admonitions); no green accent.
+ *
+ * Tokens are declared once below and mapped onto Infima's --ifm-* variables;
+ * component rules after that only reference tokens.
+ */
+
+/* ── Tokens ──────────────────────────────────────────────────────────── */
+
+:root {
+  --sdsc-font-heading: "Space Grotesk", system-ui, sans-serif;
+  --sdsc-font-body: "Switzer", system-ui, sans-serif;
+  --sdsc-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Core brand colours */
+  --sdsc-primary-blue: #26235c;   /* dark sections, banners, hover of filled buttons */
+  --sdsc-secondary-blue: #5561a6; /* buttons, links, focus, interactive accents */
+  --sdsc-surface-blue: #f3f2f7;
+  --sdsc-white: #ffffff;
+  --sdsc-black: #000000;
+  --sdsc-grey: #858585;
+
+  /* Extended blue scale, dark → light (3, 6, 12 are the core colours) */
+  --sdsc-blue-1: #12102f;  --sdsc-blue-2: #1c1948;  --sdsc-blue-3: #26235c;
+  --sdsc-blue-4: #34346e;  --sdsc-blue-5: #444a86;  --sdsc-blue-6: #5561a6;
+  --sdsc-blue-7: #7283c3;  --sdsc-blue-8: #94a3dc;  --sdsc-blue-9: #b5c0e9;
+  --sdsc-blue-10: #d3d8f0; --sdsc-blue-11: #e8e8f5; --sdsc-blue-12: #f3f2f7;
+
+  /* Grayscale */
+  --sdsc-gray-50: #fafafa;  --sdsc-gray-100: #f5f5f5; --sdsc-gray-200: #e5e5e5;
+  --sdsc-gray-300: #d4d4d4; --sdsc-gray-400: #a3a3a3; --sdsc-gray-500: #737373;
+  --sdsc-gray-600: #525252; --sdsc-gray-700: #404040; --sdsc-gray-800: #262626;
+  --sdsc-gray-900: #171717;
+
+  /* Semantic — status and feedback only */
+  --sdsc-success: #10b981; --sdsc-warning: #f59e0b;
+  --sdsc-error: #ef4444;   --sdsc-info: #3b82f6;
+
+  --sdsc-radius: 4px;
+
+  /* Roles — light */
+  --sdsc-bg: var(--sdsc-white);
+  --sdsc-surface: var(--sdsc-surface-blue);
+  --sdsc-text: var(--sdsc-black);
+  --sdsc-text-muted: var(--sdsc-grey);
+  --sdsc-text-secondary: var(--sdsc-gray-600);
+  --sdsc-link: var(--sdsc-secondary-blue);
+  --sdsc-link-hover: var(--sdsc-primary-blue);
+  --sdsc-accent: var(--sdsc-secondary-blue);
+  --sdsc-border: var(--sdsc-gray-300);
+  --sdsc-focus-ring: 2px solid var(--sdsc-accent);
+  --op-nav-bg: var(--sdsc-white);
+  --op-footer-bg: var(--sdsc-primary-blue);
+  --op-active-bg: var(--sdsc-blue-11);
+  --op-active-fg: var(--sdsc-primary-blue);
+  --op-code-inline-bg: var(--sdsc-blue-11);
+  --op-code-block-bg: var(--sdsc-surface-blue);
+
+  /* Infima mapping */
+  --ifm-color-primary: #5561a6;
+  --ifm-color-primary-dark: #4d5795;
+  --ifm-color-primary-darker: #48528d;
+  --ifm-color-primary-darkest: #3b4474;
+  --ifm-color-primary-light: #6670b0;
+  --ifm-color-primary-lighter: #6f78b4;
+  --ifm-color-primary-lightest: #8a92c3;
+
+  --ifm-color-success: var(--sdsc-success);
+  --ifm-color-info: var(--sdsc-info);
+  --ifm-color-warning: var(--sdsc-warning);
+  --ifm-color-danger: var(--sdsc-error);
+
+  --ifm-font-family-base: var(--sdsc-font-body);
+  --ifm-heading-font-family: var(--sdsc-font-heading);
+  --ifm-font-family-monospace: var(--sdsc-font-mono);
+  --ifm-font-size-base: 16px;
+  --ifm-line-height-base: 1.6;
+  --ifm-heading-font-weight: 700;
+  --ifm-heading-line-height: 1.25;
+  --ifm-heading-color: var(--sdsc-black);
+  --ifm-h1-font-size: 2.5rem;
+  --ifm-h2-font-size: 2rem;
+  --ifm-h3-font-size: 1.5rem;
+  --ifm-h4-font-size: 1.125rem;
+
+  --ifm-background-color: var(--sdsc-bg);
+  --ifm-background-surface-color: var(--sdsc-surface);
+  --ifm-color-content: var(--sdsc-text);
+  --ifm-color-content-secondary: var(--sdsc-text-secondary);
+  --ifm-link-color: var(--sdsc-link);
+  --ifm-link-hover-color: var(--sdsc-link-hover);
+  --ifm-link-hover-decoration: underline;
+
+  --ifm-global-radius: var(--sdsc-radius);
+  --ifm-button-border-radius: var(--sdsc-radius);
+  --ifm-code-border-radius: var(--sdsc-radius);
+  --ifm-code-background: var(--op-code-inline-bg);
+  --ifm-code-font-size: 88%;
+  --ifm-code-padding-horizontal: 0.35em;
+  --ifm-code-padding-vertical: 0.1em;
+  --ifm-pre-background: var(--op-code-block-bg);
+  --ifm-pre-padding: 1rem 1.25rem;
+
+  --ifm-navbar-height: 4.5rem;
+  --ifm-navbar-background-color: var(--op-nav-bg);
+  --ifm-navbar-shadow: none;
+  --ifm-navbar-link-color: var(--sdsc-text-secondary);
+  --ifm-navbar-link-hover-color: var(--sdsc-link);
+
+  --ifm-menu-color: var(--sdsc-text-secondary);
+  --ifm-menu-color-active: var(--op-active-fg);
+  --ifm-menu-color-background-active: var(--op-active-bg);
+  --ifm-menu-color-background-hover: var(--sdsc-surface);
+  --ifm-menu-link-padding-vertical: 0.45rem;
+  --ifm-menu-link-padding-horizontal: 0.75rem;
+
+  --ifm-toc-border-color: var(--sdsc-border);
+  --ifm-hr-border-color: var(--sdsc-border);
+  --ifm-table-border-color: var(--sdsc-border);
+  --ifm-table-head-background: var(--sdsc-surface);
+  --ifm-table-stripe-background: transparent;
+
+  --ifm-footer-background-color: var(--op-footer-bg);
+  --ifm-footer-color: var(--sdsc-blue-10);
+  --ifm-footer-link-color: var(--sdsc-white);
+  --ifm-footer-link-hover-color: var(--sdsc-blue-9);
+  --ifm-footer-title-color: var(--sdsc-white);
+
+  --docusaurus-highlighted-code-line-bg: rgba(85, 97, 166, 0.12);
+}
+
+html[data-theme="dark"] {
+  --sdsc-bg: #1a1a1a;
+  --sdsc-surface: var(--sdsc-gray-800);
+  --sdsc-text: var(--sdsc-white);
+  --sdsc-text-muted: var(--sdsc-gray-300);
+  --sdsc-text-secondary: var(--sdsc-gray-300);
+  --sdsc-link: var(--sdsc-blue-9);
+  --sdsc-link-hover: var(--sdsc-white);
+  --sdsc-accent: var(--sdsc-blue-8);
+  --sdsc-border: var(--sdsc-gray-700);
+  --op-nav-bg: var(--sdsc-blue-2);
+  --op-footer-bg: var(--sdsc-blue-1);
+  --op-active-bg: var(--sdsc-blue-4);
+  --op-active-fg: var(--sdsc-white);
+  --op-code-inline-bg: rgba(148, 163, 220, 0.16);
+  --op-code-block-bg: var(--sdsc-blue-1);
+
+  /* Dark mode: accent moves to Blue 8 so it stays visible. */
+  --ifm-color-primary: #94a3dc;
+  --ifm-color-primary-dark: #7f91d5;
+  --ifm-color-primary-darker: #7488d1;
+  --ifm-color-primary-darkest: #536dc5;
+  --ifm-color-primary-light: #a9b5e3;
+  --ifm-color-primary-lighter: #b4bee6;
+  --ifm-color-primary-lightest: #d4daf0;
+
+  --ifm-heading-color: var(--sdsc-white);
+  --docusaurus-highlighted-code-line-bg: rgba(148, 163, 220, 0.16);
+}
+
+/* ── Base ────────────────────────────────────────────────────────────── */
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: var(--sdsc-focus-ring);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  letter-spacing: -0.02em;
+}
+
+/* ── Navbar: white, thin bottom border, one filled CTA on the right ─── */
+
+.navbar {
+  border-bottom: 1px solid var(--sdsc-border);
+}
+
+.navbar__brand {
+  margin-right: 2rem;
+}
+
+.navbar__logo {
+  height: 28px;
+}
+
+.navbar__title {
+  font-family: var(--sdsc-font-heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--sdsc-text);
+  letter-spacing: -0.01em;
+}
+
+.navbar__link {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.navbar__link--active {
+  color: var(--sdsc-link);
+}
+
+/* Primary button in the navbar (SDSC header signature). */
+.navbar__item.navbar__cta {
+  margin-left: 0.75rem;
+  padding: 12px 24px;
+  border: 1px solid var(--sdsc-secondary-blue);
+  border-radius: var(--sdsc-radius);
+  background: var(--sdsc-secondary-blue);
+  color: var(--sdsc-white);
+  font-size: 14px;
+  line-height: 1;
+  text-transform: uppercase;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.navbar__item.navbar__cta:hover {
+  background: var(--sdsc-primary-blue);
+  border-color: var(--sdsc-primary-blue);
+  color: var(--sdsc-white);
+  text-decoration: none;
+}
+
+html[data-theme="dark"] .navbar__item.navbar__cta:hover {
+  background: var(--sdsc-blue-5);
+  border-color: var(--sdsc-blue-5);
+}
+
+/* Round dark-mode toggle — the only circular control in the system. */
+.navbar [class*="colorModeToggle"] button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--sdsc-border);
+  border-radius: 50%;
+  color: var(--sdsc-link);
+}
+
+.navbar [class*="colorModeToggle"] button:hover {
+  border-color: var(--sdsc-secondary-blue);
+  background: transparent;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────── */
+
+.theme-doc-sidebar-container {
+  background: var(--sdsc-surface);
+  border-right: 0 !important;
+}
+
+.menu {
+  padding: 1.5rem 0.75rem !important;
+  font-size: 0.9375rem;
+}
+
+.menu__link {
+  border-radius: var(--sdsc-radius);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.menu__link:hover {
+  color: var(--sdsc-text);
+}
+
+html:not([data-theme="dark"]) .menu__link:hover {
+  background: var(--sdsc-white);
+}
+
+.menu__link--active:not(.menu__link--sublist) {
+  font-weight: 500;
+}
+
+/* Category headings read like the SDSC label: uppercase, Medium, grey. */
+.menu__list-item-collapsible > .menu__link--sublist,
+.menu__caret {
+  color: var(--sdsc-text-secondary);
+}
+
+.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* ── Doc content ─────────────────────────────────────────────────────── */
+
+.theme-doc-markdown {
+  max-width: 48rem;
+}
+
+.markdown h1:first-child {
+  --ifm-h1-font-size: clamp(2rem, 5vw, 2.5rem);
+  margin-bottom: 1.5rem;
+}
+
+.markdown h2 {
+  --ifm-h2-font-size: clamp(1.5rem, 4vw, 2rem);
+  margin-top: 3rem;
+}
+
+.markdown h3 {
+  font-weight: 600;
+  margin-top: 2rem;
+}
+
+.markdown h4 {
+  font-weight: 600;
+}
+
+.markdown > p,
+.markdown li {
+  max-width: 72ch;
+}
+
+.markdown a {
+  text-underline-offset: 3px;
+}
+
+.markdown hr {
+  margin: 3rem 0;
+}
+
+/* Breadcrumbs as the SDSC section label: uppercase, Medium, grey. */
+.breadcrumbs {
+  margin-bottom: 1rem;
+}
+
+.breadcrumbs__item:not(:last-child)::after {
+  opacity: 0.5;
+}
+
+.breadcrumbs__link {
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--sdsc-radius);
+  background: transparent;
+  color: var(--sdsc-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.breadcrumbs__item--active .breadcrumbs__link {
+  background: transparent;
+  color: var(--sdsc-text-secondary);
+}
+
+.breadcrumbs__link:hover {
+  background: var(--sdsc-surface);
+  color: var(--sdsc-link);
+}
+
+/* ── Code ────────────────────────────────────────────────────────────── */
+
+.markdown code:not(pre code) {
+  border: 0;
+  color: var(--sdsc-text);
+}
+
+.theme-code-block {
+  border-radius: var(--sdsc-radius);
+  box-shadow: none !important;
+}
+
+.prism-code,
+.theme-code-block pre {
+  background-color: var(--op-code-block-bg) !important;
+  font-size: 0.875rem;
+}
+
+[class*="codeBlockTitle"] {
+  background: var(--sdsc-blue-11) !important;
+  border-bottom: 0 !important;
+  font-family: var(--sdsc-font-mono);
+  font-size: 0.8125rem;
+}
+
+html[data-theme="dark"] [class*="codeBlockTitle"] {
+  background: var(--sdsc-blue-2) !important;
+}
+
+/* ── Tables ──────────────────────────────────────────────────────────── */
+
+.markdown table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.markdown table thead tr {
+  border-bottom: 1px solid var(--sdsc-border);
+}
+
+.markdown table th {
+  font-weight: 500;
+  text-align: left;
+}
+
+.markdown table th,
+.markdown table td {
+  border: 0;
+  border-bottom: 1px solid var(--sdsc-border);
+  padding: 0.625rem 0.875rem;
+}
+
+.markdown table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ── Admonitions: semantic colours carry status meaning only ────────── */
+
+.alert {
+  border: 0;
+  border-left: 4px solid var(--ifm-alert-border-color);
+  border-radius: var(--sdsc-radius);
+  box-shadow: none;
+  --ifm-alert-padding-vertical: 1rem;
+  --ifm-alert-padding-horizontal: 1.25rem;
+}
+
+/* "note" and "secondary" are neutral: use the blue scale, not a status hue. */
+.alert--secondary {
+  --ifm-alert-background-color: var(--sdsc-surface);
+  --ifm-alert-background-color-highlight: rgba(85, 97, 166, 0.12);
+  --ifm-alert-foreground-color: var(--sdsc-text);
+  --ifm-alert-border-color: var(--sdsc-accent);
+}
+
+/* ── Buttons (used in MDX: className="button button--primary") ──────── */
+
+.button {
+  padding: 12px 24px;
+  border-radius: var(--sdsc-radius);
+  font-family: var(--sdsc-font-body);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.button--primary {
+  --ifm-button-background-color: var(--sdsc-secondary-blue);
+  --ifm-button-border-color: var(--sdsc-secondary-blue);
+  --ifm-button-color: var(--sdsc-white);
+}
+
+.button--primary:hover {
+  --ifm-button-background-color: var(--sdsc-primary-blue);
+  --ifm-button-border-color: var(--sdsc-primary-blue);
+  color: var(--sdsc-white);
+}
+
+html[data-theme="dark"] .button--primary:hover {
+  --ifm-button-background-color: var(--sdsc-blue-5);
+  --ifm-button-border-color: var(--sdsc-blue-5);
+}
+
+.button--outline.button--primary,
+.button--secondary {
+  --ifm-button-background-color: transparent;
+  --ifm-button-border-color: var(--sdsc-accent);
+  --ifm-button-color: var(--sdsc-text);
+}
+
+/* ── Pagination & cards: borderless, fill contrast, shadow on hover ─── */
+
+.pagination-nav {
+  gap: 1.5rem;
+}
+
+.pagination-nav__link {
+  border: 0;
+  background: var(--sdsc-surface);
+  padding: 1.25rem 1.5rem;
+  transition: box-shadow 200ms ease;
+}
+
+.pagination-nav__link:hover {
+  box-shadow: 0 8px 24px rgba(38, 35, 92, 0.12);
+}
+
+.pagination-nav__sublabel {
+  color: var(--sdsc-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.pagination-nav__label {
+  font-family: var(--sdsc-font-heading);
+  font-weight: 600;
+  color: var(--sdsc-text);
+}
+
+.card {
+  border: 0;
+  background: var(--sdsc-surface);
+  box-shadow: none;
+}
+
+/* ── Table of contents ───────────────────────────────────────────────── */
+
+.table-of-contents {
+  font-size: 0.875rem;
+}
+
+.table-of-contents__link {
+  color: var(--sdsc-text-secondary);
+}
+
+.table-of-contents__link:hover,
+.table-of-contents__link--active {
+  color: var(--sdsc-link);
+}
+
+.table-of-contents__link--active {
+  font-weight: 500;
+}
+
+/* ── Footer: Primary blue (Blue 1 in dark mode), white text ──────────── */
+
+.footer {
+  padding: 3rem 0 2rem;
+  font-size: 0.875rem;
+}
+
+.footer__title {
+  font-family: var(--sdsc-font-body);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--sdsc-blue-9);
+}
+
+.footer__link-item {
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+  text-underline-offset: 3px;
+}
+
+.footer__copyright {
+  margin-top: 1.5rem;
+  color: var(--sdsc-blue-10);
+}
+
+.footer :focus-visible {
+  outline-color: var(--sdsc-blue-8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

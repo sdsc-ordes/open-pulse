@@ -113,8 +113,11 @@ open-pulse/
     tasks/                    # Task lists per plan
     advise/                   # Long-form advisories
 
-  docs/                       # Legacy static docs landing
-  docs-site/                  # Docusaurus documentation site
+  docs/                       # Everything published to GitHub Pages / openpulse.science
+    landing/                  # Static landing + env-wizard / node-builder tools (no build)
+    docusaurus/               # Docusaurus docs site (SDSC theme in src/css/custom.css)
+      content/                # Docs overview (new guides go here)
+      epfl-docs/              # EPFL deployment docs (Markdown)
   .devcontainer/              # VS Code/Cursor devcontainer config (Python + uv)
   .github/workflows/          # ci.yml · docker-validate.yml · release.yml · docs-*
 ```
@@ -318,7 +321,7 @@ read-only at `/data` inside the hub so DuckDB can read other services' files.
   - `src/**`, `tests/**`, `pyproject.toml`, `uv.lock` → Python CI
   - `tools/images/**`, `.devcontainer/**`, `pyproject.toml`, `uv.lock`,
     `infra/open-pulse-stack/docker-compose*.yml` → Docker validation
-  - `docs-site/**` → docs build
+  - `docs/**` → docs build
 - **Pre-commit**: `.pre-commit-config.yaml`, Ruff scoped to `src/`
 
 ## Dependencies
@@ -326,7 +329,7 @@ read-only at `/data` inside the hub so DuckDB can read other services' files.
 - Python ≥ 3.11
 - uv
 - Docker + Docker Compose
-- pnpm + Node 20 (docs-site only)
+- pnpm + Node 20 (docs/docusaurus/ only)
 
 ### Optional dependency groups
 

@@ -1,0 +1,60 @@
+/* SDSC cards: no outline, separated by fill and spacing, soft shadow on hover. */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1.5rem;
+  margin: 2rem 0 3rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  border-radius: var(--sdsc-radius);
+  background: var(--sdsc-surface);
+  color: var(--sdsc-text);
+  transition: box-shadow 200ms ease;
+}
+
+.card:hover {
+  color: var(--sdsc-text);
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(38, 35, 92, 0.12);
+}
+
+.label {
+  color: var(--sdsc-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.title {
+  font-family: var(--sdsc-font-heading);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.description {
+  flex: 1;
+  color: var(--sdsc-text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  color: var(--sdsc-link);
+  font-size: 0.875rem;
+}
+
+.card:hover .more {
+  color: var(--sdsc-link-hover);
+}

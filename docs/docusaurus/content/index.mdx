@@ -1,0 +1,66 @@
+---
+title: Open Pulse documentation
+sidebar_label: Overview
+slug: /
+hide_table_of_contents: true
+---
+
+import DocCards from "@site/src/components/DocCards";
+
+# Open Pulse documentation
+
+Open Pulse maps, connects and valorizes the open-source software ecosystems
+that grow out of research institutions. It captures development activity,
+community structure and semantic metadata beyond traditional publication
+metrics.
+
+## EPFL deployment
+
+The documentation for the platform as it runs at EPFL: how to deploy it, how
+the pieces fit together and how to operate a node.
+
+<DocCards
+  items={[
+    {
+      label: "Start here",
+      title: "What's inside",
+      description: "A plain-language tour of the software, datasets, people and funding Open Pulse brings together.",
+      to: "/epfl-docs/whats-inside"
+    },
+    {
+      label: "Set up",
+      title: "Getting started",
+      description: "Prerequisites, installation and bringing up the stack.",
+      to: "/epfl-docs/getting-started"
+    },
+    {
+      label: "Understand",
+      title: "Architecture",
+      description: "Services, data flow and how the graph and semantic stores relate.",
+      to: "/epfl-docs/architecture"
+    },
+    {
+      label: "Use",
+      title: "Hub",
+      description: "The control-plane dashboard: services, pipeline, projects and query consoles.",
+      to: "/epfl-docs/hub"
+    },
+    {
+      label: "Operate",
+      title: "Deployment",
+      description: "Running Open Pulse in production, activity tracking and releases.",
+      to: "/epfl-docs/operations/deployment"
+    },
+    {
+      label: "Contribute",
+      title: "Register a node",
+      description: "List your own hosted instance on the Open Pulse landing page.",
+      to: "/epfl-docs/operations/register-a-node"
+    }
+  ]}
+/>
+
+:::note More documentation is on its way
+New guides will be added to this section. Until then, the EPFL deployment
+docs above are the complete reference.
+:::

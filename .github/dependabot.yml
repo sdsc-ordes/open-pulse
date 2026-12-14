@@ -91,7 +91,7 @@ updates:
   # Docusaurus site dependencies.
   - package-ecosystem: npm
     target-branch: develop
-    directory: "/docs-site"
+    directory: "/docs/docusaurus"
     schedule:
       interval: weekly
       day: monday

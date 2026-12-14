@@ -1,6 +1,6 @@
 name: org-site-publish
 
-# Mirrors the landing page (docs/) plus the built Docusaurus site to the
+# Mirrors the landing page (docs/landing/) plus the built Docusaurus site (docs/docusaurus/) to the
 # organization Pages repo, which serves https://openpulse.science:
 #   the-open-pulse-organization/the-open-pulse-organization.github.io
 #
@@ -21,7 +21,6 @@ on:
       - main
     paths:
       - "docs/**"
-      - "docs-site/**"
       - "nodes/**"
       - "scripts/build-nodes.mjs"
       - ".github/workflows/org-site-publish.yml"
@@ -70,17 +69,17 @@ jobs:
         with:
           node-version: "24"
           cache: pnpm
-          cache-dependency-path: docs-site/pnpm-lock.yaml
+          cache-dependency-path: docs/docusaurus/pnpm-lock.yaml
 
       - name: Install docs dependencies
-        working-directory: docs-site
+        working-directory: docs/docusaurus
         run: pnpm install --frozen-lockfile
 
       - name: Regenerate hosted-nodes manifest from nodes/*.yaml
         run: node scripts/build-nodes.mjs
 
       - name: Build Docusaurus for the domain root
-        working-directory: docs-site
+        working-directory: docs/docusaurus
         env:
           CI: "true"
           DOCS_BASE_URL: "/docs/"
@@ -89,16 +88,10 @@ jobs:
 
       - name: Assemble site
         run: |
-          mkdir -p site
-          # Landing: everything under docs/ except repo-internal material.
-          rsync -a \
-            --exclude '/README.md' \
-            --exclude '/docs/' \
-            --exclude '/reference/' \
-            --exclude '/superpowers/' \
-            docs/ site/
           mkdir -p site/docs
-          cp -R docs-site/build/. site/docs/
+          # Landing + browser tools at the root, Docusaurus under docs/.
+          cp -R docs/landing/. site/
+          cp -R docs/docusaurus/build/. site/docs/
           # Plain static files — skip the Jekyll build on the legacy Pages source.
           touch site/.nojekyll
 
