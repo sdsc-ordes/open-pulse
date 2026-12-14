@@ -850,7 +850,7 @@ _PROJECT_CACHE_LOCK = threading.Lock()
 # Bumped whenever a change alters what the metrics compute, so a snapshot
 # taken by an older hub is recomputed instead of served for the rest of its
 # TTL. Part of the cache key, and therefore of the persisted file name.
-_PROJECT_CACHE_GENERATION = 2
+_PROJECT_CACHE_GENERATION = 3
 
 
 def _project_degraded(computed: list[tuple[str, dict]]) -> bool:
