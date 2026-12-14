@@ -1,12 +1,18 @@
 services:
   mariadb:
-    image: mariadb:11.8
+    image: mariadb:13.1
     restart: unless-stopped
     expose:
       - "3306"
     env_file:
       - path: ../.env
         required: false
+    environment:
+      # Run mariadb-upgrade on start when the datadir was written by an older
+      # major (e.g. 11.8 → 13.1). Without it the server starts but the system
+      # tables keep the old layout ("Column count of mysql.proc is wrong").
+      # The entrypoint backs up the system database first; no-op otherwise.
+      MARIADB_AUTO_UPGRADE: "1"
     healthcheck:
       test: ["CMD", "/usr/local/bin/healthcheck.sh", "--su=root", "--connect", "--innodb_initialized"]
       retries: 5
