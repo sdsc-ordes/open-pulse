@@ -835,7 +835,7 @@
      "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
-     "result_summary": "4 responses, no percentile available",
+     "result_summary": "4 responses · P50 6.8 h · no P90",
      "store": "OpenSearch",
      "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17"
     }

@@ -683,7 +683,7 @@
      "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"track_total_hits\": true,\n  \"aggs\": {\n    \"median_days\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_days\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
-     "result_summary": "5 closed issues, no percentile",
+     "result_summary": "5 closed issues · P50 3.4 d · no P90",
      "store": "OpenSearch",
      "title": "Issue close duration on https://github.com/acme-labs/widget.py since 2026-03-17"
     }

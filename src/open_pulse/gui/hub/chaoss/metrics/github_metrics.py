@@ -17,6 +17,7 @@ from .backends import (
     _monthly_series,
     _now_minus_days,
     _percentile,
+    _percentiles_text,
     _since,
     _ttfa_aggs,
     _ttfa_read,
@@ -216,13 +217,14 @@ def _metric_first_response(
 
     aggs = raw.get("aggregations") or {}
     n, p50, p90 = _ttfa_read(aggs)
+    percentiles = _percentiles_text(p50, p90, "h")
 
     traces.append(
         _os_trace(
             f"P50/P90 time to first response on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{n} responses · P50 {p50:.1f} h · P90 {p90:.1f} h"
-            if p50 is not None and p90 is not None
+            f"{n} responses · {percentiles}"
+            if percentiles
             else f"{n} responses, no percentile available",
             index="github_*_enriched",
         )
@@ -318,13 +320,14 @@ def _metric_issue_resolution(
     aggs = raw.get("aggregations") or {}
     p50 = _percentile(aggs, "median_days", "50.0")
     p90 = _percentile(aggs, "p90_days", "90.0")
+    percentiles = _percentiles_text(p50, p90, "d")
 
     traces.append(
         _os_trace(
             f"Issue close duration on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} closed issues · P50 {p50:.1f} d · P90 {p90:.1f} d"
-            if p50 is not None and p90 is not None
+            f"{total} closed issues · {percentiles}"
+            if percentiles
             else f"{total} closed issues, no percentile",
             index="github_*_enriched",
         )
@@ -908,13 +911,14 @@ def _pr_percentile_metric(
     aggs = raw.get("aggregations") or {}
     p50 = _percentile(aggs, "p50", "50.0")
     p90 = _percentile(aggs, "p90", "90.0")
+    percentiles = _percentiles_text(p50, p90, unit)
 
     traces.append(
         _os_trace(
             f"P50/P90 {label} on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} PRs · P50 {p50:.1f} {unit} · P90 {p90:.1f} {unit}"
-            if p50 is not None and p90 is not None
+            f"{total} PRs · {percentiles}"
+            if percentiles
             else f"{total} PRs · no percentile",
             index=index,
         )
@@ -1053,12 +1057,13 @@ def _metric_issue_response_time(
 
     aggs = raw.get("aggregations") or {}
     n, p50, p90 = _ttfa_read(aggs)
+    percentiles = _percentiles_text(p50, p90, "h")
     traces.append(
         _os_trace(
             f"P50/P90 issue response time on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{n} answered issues · P50 {p50:.1f} h · P90 {p90:.1f} h"
-            if p50 is not None and p90 is not None
+            f"{n} answered issues · {percentiles}"
+            if percentiles
             else f"{n} answered issues, no percentile available",
             index="github_*_enriched",
         )

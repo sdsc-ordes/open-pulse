@@ -658,3 +658,47 @@ def test_lower_first_word(text: str, expected: str) -> None:
     from open_pulse.gui.hub.chaoss.metrics.model import _lower_first_word
 
     assert _lower_first_word(text) == expected
+
+
+# ── Trace summaries say which percentile is missing ──────────────────────
+
+
+@pytest.mark.parametrize(
+    "slug",
+    [
+        "first_response",
+        "issue_resolution",
+        "cr_duration",
+        "pr_time_to_close",
+        "issue_response_time",
+    ],
+)
+def test_summary_does_not_deny_the_percentile_in_the_headline(
+    slug: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``sparse`` has a P50 but no P90. The trace summary read "no
+    percentile" right under a P50 headline."""
+    result = _run(slug, "sparse", monkeypatch, tmp_path)
+    summary = result.queries[-1].result_summary
+    assert "no percentile" not in summary
+    assert summary.endswith(f"P50 {result.value} · no P90")
+
+    full = _run(slug, "data", monkeypatch, tmp_path)
+    assert f"· P50 {full.value} · P90 " in full.queries[-1].result_summary
+
+
+def test_percentiles_text() -> None:
+    from open_pulse.gui.hub.chaoss.metrics.backends import _percentiles_text
+
+    assert _percentiles_text(1.25, 9.0, "h") == "P50 1.2 h · P90 9.0 h"
+    assert _percentiles_text(1.25, None, "h") == "P50 1.2 h · no P90"
+    assert _percentiles_text(None, 9.0, "d") == "no P50 · P90 9.0 d"
+    assert _percentiles_text(None, None, "d") is None
+
+
+@pytest.mark.parametrize("slug", ["first_response", "issue_resolution", "cr_duration"])
+def test_summary_without_any_percentile_still_says_so(
+    slug: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    result = _run(slug, "empty", monkeypatch, tmp_path)
+    assert "no percentile" in result.queries[-1].result_summary
