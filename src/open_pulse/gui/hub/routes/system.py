@@ -19,7 +19,14 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request, Response
 
 from .. import tokens
-from ..auth import _match_credential, require_admin, require_auth
+from ..auth import (
+    _match_credential,
+    forwarded_client_ip,
+    require_admin,
+    require_auth,
+    throttle_record_failure,
+    throttle_retry_after,
+)
 from ..deprecation import LEGACY_MAP, SUNSET, hits
 
 router = APIRouter(prefix="/api/v1/system", tags=["system"])
@@ -58,9 +65,27 @@ def store_auth(request: Request) -> Response:
     reader, admin, or any DB reader token) OR one of the store's own passwords;
     ``401`` otherwise. Full store access — per-token named-graph scope is only
     enforced on the hub's own ``/api/v1/query`` path, by design. A DB token's
-    direct-proxy use is logged to its activity like any hub call."""
+    direct-proxy use is logged to its activity like any hub call.
+
+    Wrong credentials are throttled per *original* client (the proxy relays
+    it in ``X-Forwarded-For`` — see :func:`auth.forwarded_client_ip`), never
+    per proxy IP, so one abusive client can't lock out every SPARQL reader.
+    A request with no credential (the browser's first, pre-challenge hit) is
+    not counted. Successes never count, so a caller presenting a correct
+    credential is never throttled by its own traffic; while a client key *is*
+    locked out, DB reader tokens (256-bit random — not guessable) are still
+    honoured, so a token user sharing a NAT address with an abuser keeps
+    working. Everything else gets ``429`` until the window passes."""
     pw = _basic_password(request.headers.get("authorization"))
     if pw:
+        key = "store-auth|" + forwarded_client_ip(request)
+        retry_after = throttle_retry_after(key)
+        if retry_after:
+            token_id = tokens.match_token(pw)
+            if token_id is None:
+                return Response(
+                    status_code=429, headers={"Retry-After": str(retry_after)}
+                )
         matched = _match_credential(pw)
         if matched is not None:
             _role, token_id = matched
@@ -71,6 +96,7 @@ def store_auth(request: Request) -> Response:
             return Response(status_code=204)
         if pw in _store_passwords():
             return Response(status_code=204)
+        throttle_record_failure(key)
     return Response(
         status_code=401, headers={"WWW-Authenticate": 'Basic realm="sparql"'}
     )

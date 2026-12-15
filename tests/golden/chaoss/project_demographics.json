@@ -1,0 +1,1113 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        },
+        "last": {
+         "max": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "project_demographics",
+   "unavailable": true,
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        },
+        "last": {
+         "max": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "total contributors (all-time, OpenSearch)",
+   "notes": "Demographics rolled up from the same git_*_enriched index that powers the activity sparkline. 'Core' uses CHAOSS's 80 % threshold (vs the bus-factor's 50 %); 'recent' marks first-time contributors in the last 90 days; 'dormant' marks people whose last commit on this repo predates the last 180 days.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "8 contributors · core 3 · recent 2 · dormant 3",
+     "store": "OpenSearch",
+     "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'project_demographics' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          },\n          \"last\": {\n            \"max\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r1\"; page_body=\"$body1\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\nheadline=$(echo \"$authors\" | jq 'length')\necho \"project_demographics = $headline\"",
+    "js": "// Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            },\n            \"last\": {\n              \"max\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}, \"last\": {\"max\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r1;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const headline = authors.length;\n  console.log(`project_demographics = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    },\n                    \"last\": {\n                        \"max\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r1\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body1['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body1)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\nheadline = len(authors)\nprint(f\"project_demographics = {headline}\")"
+   },
+   "secondary": "core 3 (80 % of 937 commits) · recent arrivals 2 (last 90 d) · dormant 3 (no commit in 180 d)",
+   "series": [],
+   "series_unit": "events",
+   "slug": "project_demographics",
+   "unavailable": false,
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+   "value": "8",
+   "visual": {
+    "kind": "stacked_bar",
+    "segments": [
+     {
+      "label": "core",
+      "tone": "good",
+      "value": 3
+     },
+     {
+      "label": "active",
+      "tone": "info",
+      "value": 1
+     },
+     {
+      "label": "recent",
+      "tone": "warn",
+      "value": 2
+     },
+     {
+      "label": "dormant",
+      "tone": "danger",
+      "value": 2
+     }
+    ]
+   }
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        },
+        "last": {
+         "max": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "total contributors (all-time, OpenSearch)",
+   "notes": "Demographics rolled up from the same git_*_enriched index that powers the activity sparkline. 'Core' uses CHAOSS's 80 % threshold (vs the bus-factor's 50 %); 'recent' marks first-time contributors in the last 90 days; 'dormant' marks people whose last commit on this repo predates the last 180 days.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "8 contributors · core 3 · recent 2 · dormant 3",
+     "store": "OpenSearch",
+     "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'project_demographics' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          },\n          \"last\": {\n            \"max\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r1\"; page_body=\"$body1\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\nheadline=$(echo \"$authors\" | jq 'length')\necho \"project_demographics = $headline\"",
+    "js": "// Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            },\n            \"last\": {\n              \"max\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}, \"last\": {\"max\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r1;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const headline = authors.length;\n  console.log(`project_demographics = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    },\n                    \"last\": {\n                        \"max\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r1\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body1['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body1)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\nheadline = len(authors)\nprint(f\"project_demographics = {headline}\")"
+   },
+   "secondary": "core 3 (80 % of 937 commits) · recent arrivals 2 (last 90 d) · dormant 3 (no commit in 180 d)",
+   "series": [],
+   "series_unit": "events",
+   "slug": "project_demographics",
+   "unavailable": false,
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+   "value": "8",
+   "visual": {
+    "kind": "stacked_bar",
+    "segments": [
+     {
+      "label": "core",
+      "tone": "good",
+      "value": 3
+     },
+     {
+      "label": "active",
+      "tone": "info",
+      "value": 1
+     },
+     {
+      "label": "recent",
+      "tone": "warn",
+      "value": 2
+     },
+     {
+      "label": "dormant",
+      "tone": "danger",
+      "value": 2
+     }
+    ]
+   }
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        },
+        "last": {
+         "max": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no contributors",
+   "notes": "No commits indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 contributors",
+     "store": "OpenSearch",
+     "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "project_demographics",
+   "unavailable": false,
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        },
+        "last": {
+         "max": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "total contributors (all-time, OpenSearch)",
+   "notes": "Demographics rolled up from the same git_*_enriched index that powers the activity sparkline. 'Core' uses CHAOSS's 80 % threshold (vs the bus-factor's 50 %); 'recent' marks first-time contributors in the last 90 days; 'dormant' marks people whose last commit on this repo predates the last 180 days.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "12 contributors · core 10 · recent 0 · dormant 0",
+     "store": "OpenSearch",
+     "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'project_demographics' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          },\n          \"last\": {\n            \"max\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r1\"; page_body=\"$body1\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\nheadline=$(echo \"$authors\" | jq 'length')\necho \"project_demographics = $headline\"",
+    "js": "// Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            },\n            \"last\": {\n              \"max\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}, \"last\": {\"max\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r1;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const headline = authors.length;\n  console.log(`project_demographics = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    },\n                    \"last\": {\n                        \"max\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r1\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body1['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body1)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\nheadline = len(authors)\nprint(f\"project_demographics = {headline}\")"
+   },
+   "secondary": "core 10 (80 % of 120 commits) · recent arrivals 0 (last 90 d) · dormant 0 (no commit in 180 d)",
+   "series": [],
+   "series_unit": "events",
+   "slug": "project_demographics",
+   "unavailable": false,
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+   "value": "12",
+   "visual": {
+    "kind": "stacked_bar",
+    "segments": [
+     {
+      "label": "core",
+      "tone": "good",
+      "value": 10
+     },
+     {
+      "label": "active",
+      "tone": "info",
+      "value": 2
+     },
+     {
+      "label": "recent",
+      "tone": "warn",
+      "value": 0
+     },
+     {
+      "label": "dormant",
+      "tone": "danger",
+      "value": 0
+     }
+    ]
+   }
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        },
+        "last": {
+         "max": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "project_demographics",
+   "unavailable": false,
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        },
+        "last": {
+         "max": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "project_demographics",
+   "unavailable": false,
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        },
+        "last": {
+         "max": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "total contributors (all-time, OpenSearch)",
+   "notes": "Demographics rolled up from the same git_*_enriched index that powers the activity sparkline. 'Core' uses CHAOSS's 80 % threshold (vs the bus-factor's 50 %); 'recent' marks first-time contributors in the last 90 days; 'dormant' marks people whose last commit on this repo predates the last 180 days.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "1 contributor · core 1 · recent 1 · dormant 0",
+     "store": "OpenSearch",
+     "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'project_demographics' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          },\n          \"last\": {\n            \"max\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r1\"; page_body=\"$body1\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\nheadline=$(echo \"$authors\" | jq 'length')\necho \"project_demographics = $headline\"",
+    "js": "// Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            },\n            \"last\": {\n              \"max\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}, \"last\": {\"max\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r1;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const headline = authors.length;\n  console.log(`project_demographics = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    },\n                    \"last\": {\n                        \"max\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r1\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body1['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body1)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\nheadline = len(authors)\nprint(f\"project_demographics = {headline}\")"
+   },
+   "secondary": "core 1 (80 % of 3 commits) · recent arrivals 1 (last 90 d) · dormant 0 (no commit in 180 d)",
+   "series": [],
+   "series_unit": "events",
+   "slug": "project_demographics",
+   "unavailable": false,
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+   "value": "1",
+   "visual": {
+    "kind": "stacked_bar",
+    "segments": [
+     {
+      "label": "core",
+      "tone": "good",
+      "value": 1
+     },
+     {
+      "label": "active",
+      "tone": "info",
+      "value": 0
+     },
+     {
+      "label": "recent",
+      "tone": "warn",
+      "value": 0
+     },
+     {
+      "label": "dormant",
+      "tone": "danger",
+      "value": 0
+     }
+    ]
+   }
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        },
+        "last": {
+         "max": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "total contributors (all-time, OpenSearch)",
+   "notes": "Demographics rolled up from the same git_*_enriched index that powers the activity sparkline. 'Core' uses CHAOSS's 80 % threshold (vs the bus-factor's 50 %); 'recent' marks first-time contributors in the last 90 days; 'dormant' marks people whose last commit on this repo predates the last 180 days.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "8 contributors · core 3 · recent 2 · dormant 3",
+     "store": "OpenSearch",
+     "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'project_demographics' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          },\n          \"last\": {\n            \"max\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r1\"; page_body=\"$body1\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\nheadline=$(echo \"$authors\" | jq 'length')\necho \"project_demographics = $headline\"",
+    "js": "// Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            },\n            \"last\": {\n              \"max\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}, \"last\": {\"max\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r1;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const headline = authors.length;\n  console.log(`project_demographics = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'project_demographics' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Per-author first/last commit + count on https://github.com/acme-labs/widget.py ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    },\n                    \"last\": {\n                        \"max\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r1\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body1['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body1)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\nheadline = len(authors)\nprint(f\"project_demographics = {headline}\")"
+   },
+   "secondary": "core 3 (80 % of 937 commits) · recent arrivals 2 (last 90 d) · dormant 3 (no commit in 180 d)",
+   "series": [],
+   "series_unit": "events",
+   "slug": "project_demographics",
+   "unavailable": false,
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
+   "value": "8",
+   "visual": {
+    "kind": "stacked_bar",
+    "segments": [
+     {
+      "label": "core",
+      "tone": "good",
+      "value": 3
+     },
+     {
+      "label": "active",
+      "tone": "info",
+      "value": 1
+     },
+     {
+      "label": "recent",
+      "tone": "warn",
+      "value": 2
+     },
+     {
+      "label": "dormant",
+      "tone": "danger",
+      "value": 2
+     }
+    ]
+   }
+  }
+ }
+}

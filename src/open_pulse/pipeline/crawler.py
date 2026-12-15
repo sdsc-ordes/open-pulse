@@ -16,12 +16,10 @@ previously-failed jobs.
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 from pathlib import Path
 
-from open_pulse.services.container import ServiceContainer
+from ._common import atomic_write_json, services_from_context
 
 logger = logging.getLogger(__name__)
 
@@ -45,15 +43,6 @@ _BODY_FIELDS = (
 )
 
 
-def _services_from_context(context: dict[str, object]) -> ServiceContainer:
-    services = context.get("services")
-    if not isinstance(services, ServiceContainer):
-        raise RuntimeError(
-            "Pipeline context missing ServiceContainer under 'services'."
-        )
-    return services
-
-
 def _build_request(step_cfg: dict[str, object]) -> dict[str, object]:
     body: dict[str, object] = {}
     for field in _BODY_FIELDS:
@@ -62,16 +51,9 @@ def _build_request(step_cfg: dict[str, object]) -> dict[str, object]:
     return body
 
 
-def _atomic_write_json(path: Path, payload: dict[str, object]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def run_crawler(context: dict[str, object]) -> None:
     """Submit a crawl job, wait for it, and persist the result graph."""
-    services = _services_from_context(context)
+    services = services_from_context(context)
     step_cfg = context.get("step_config", {})
     if not isinstance(step_cfg, dict):
         raise RuntimeError("Pipeline context 'step_config' must be a dict.")
@@ -122,6 +104,6 @@ def run_crawler(context: dict[str, object]) -> None:
     output_dir = Path(str(step_cfg.get("output_dir", ".quest-artifacts/crawler-json")))
     output_filename = str(step_cfg.get("output_filename", "crawler-graph.json"))
     output_path = output_dir / output_filename
-    _atomic_write_json(output_path, graph)
+    atomic_write_json(output_path, graph)
 
     logger.info("crawler: wrote graph to %s", output_path)

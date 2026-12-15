@@ -274,9 +274,9 @@ def test_run_sparql_upload_publishes_hybrid_to_default(tmp_path: Path) -> None:
     run_sparql_upload(ctx)
 
     # hybrid is in DEFAULT_RUNTIME_PUBLISHES_TO_DEFAULT, so the named
-    # graph should be COPYd to the default after upload.
-    sparql_store.copy_to_default.assert_called_once()
-    (called_graph,), _ = sparql_store.copy_to_default.call_args
+    # graph should be ADDed to the default after upload.
+    sparql_store.add_to_default.assert_called_once()
+    (called_graph,), _ = sparql_store.add_to_default.call_args
     assert called_graph.endswith("/hybrid")
 
 
@@ -298,7 +298,7 @@ def test_run_sparql_upload_skips_publish_for_non_hybrid(tmp_path: Path) -> None:
 
     run_sparql_upload(ctx)
 
-    sparql_store.copy_to_default.assert_not_called()
+    sparql_store.add_to_default.assert_not_called()
 
 
 def test_run_sparql_upload_publish_to_default_explicit_override(
@@ -322,7 +322,155 @@ def test_run_sparql_upload_publish_to_default_explicit_override(
 
     run_sparql_upload(ctx)
 
-    sparql_store.copy_to_default.assert_called_once()
+    sparql_store.add_to_default.assert_called_once()
+
+
+def test_run_sparql_upload_skips_publish_when_any_file_failed(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A partial upload must never be promoted to the default graph."""
+    metadata_dir = tmp_path / "metadata-json"
+    _seed_metadata_dir(
+        metadata_dir,
+        {"bad": _gimie_payload(), "good": _gimie_payload()},
+    )
+
+    sparql_store = MagicMock(spec=SparqlStoreService)
+    sparql_store.upload.side_effect = [RuntimeError("HTTP 500"), 3]
+    services = _make_container(sparql_store)
+    ctx = {
+        "services": services,
+        "step_config": {
+            "input_dir": str(metadata_dir),
+            "auto_named_graph": True,
+            "runtime": "hybrid",
+            "max_failure_ratio": 0.5,
+        },
+    }
+
+    with caplog.at_level("WARNING", logger="open_pulse.pipeline.sparql_upload"):
+        run_sparql_upload(ctx)
+
+    sparql_store.add_to_default.assert_not_called()
+    sparql_store.copy_to_default.assert_not_called()
+    assert any(
+        "NOT publishing" in r.getMessage() and "1 of 2 files failed" in r.getMessage()
+        for r in caplog.records
+    )
+
+
+def test_run_sparql_upload_skips_publish_on_failure_even_when_explicit(
+    tmp_path: Path,
+) -> None:
+    metadata_dir = tmp_path / "metadata-json"
+    _seed_metadata_dir(
+        metadata_dir,
+        {"bad": _gimie_payload(), "good": _gimie_payload()},
+    )
+
+    sparql_store = MagicMock(spec=SparqlStoreService)
+    sparql_store.upload.side_effect = [3, RuntimeError("HTTP 500")]
+    services = _make_container(sparql_store)
+    ctx = {
+        "services": services,
+        "step_config": {
+            "input_dir": str(metadata_dir),
+            "named_graph": "https://example.org/g",
+            "publish_to_default": True,
+            "max_failure_ratio": 0.5,
+        },
+    }
+
+    run_sparql_upload(ctx)
+
+    sparql_store.add_to_default.assert_not_called()
+
+
+# -- SparqlStoreService.add_to_default ----------------------------------------
+
+
+def test_add_to_default_issues_additive_add_not_copy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TEST_SPARQL_AUTH", "pipeline/secret")
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["url"] = str(request.url)
+        captured["content_type"] = request.headers.get("content-type")
+        captured["auth"] = request.headers.get("authorization")
+        captured["body"] = request.content.decode("utf-8")
+        return httpx.Response(204)
+
+    svc = _service(httpx.MockTransport(handler))
+    svc.add_to_default("https://open-pulse.epfl.ch/graph/2026-05/hybrid")
+
+    assert captured["url"].endswith("/update")
+    assert captured["content_type"] == "application/sparql-update"
+    assert captured["auth"].startswith("Basic ")
+    assert captured["body"] == (
+        "ADD <https://open-pulse.epfl.ch/graph/2026-05/hybrid> TO DEFAULT"
+    )
+    # COPY / MOVE would drop the existing default graph first.
+    assert "COPY" not in captured["body"]
+    assert "MOVE" not in captured["body"]
+
+
+def test_copy_to_default_alias_is_additive(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The legacy name survives for callers, but must not issue COPY."""
+    monkeypatch.setenv("TEST_SPARQL_AUTH", "pipeline/secret")
+    bodies: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(request.content.decode("utf-8"))
+        return httpx.Response(204)
+
+    svc = _service(httpx.MockTransport(handler))
+    svc.copy_to_default("https://example.org/g")
+
+    assert bodies == ["ADD <https://example.org/g> TO DEFAULT"]
+
+
+@pytest.mark.parametrize(
+    "bad_iri",
+    [
+        "",
+        "https://example.org/a b",
+        "https://example.org/a\tb",
+        "https://example.org/a\nb",
+        "https://example.org/g> TO DEFAULT ; DROP ALL ; ADD <x",
+        "https://example.org/<g",
+        'https://example.org/"g',
+        "https://example.org/{g",
+        "https://example.org/g}",
+        "https://example.org/a|b",
+        "https://example.org/a^b",
+        "https://example.org/a`b",
+        "https://example.org/a\\b",
+        "https://example.org/a\x00b",
+    ],
+)
+def test_add_to_default_rejects_unsafe_graph_iri(
+    monkeypatch: pytest.MonkeyPatch, bad_iri: str
+) -> None:
+    monkeypatch.setenv("TEST_SPARQL_AUTH", "pipeline/secret")
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(204)
+
+    svc = _service(httpx.MockTransport(handler))
+    with pytest.raises(ValueError):
+        svc.add_to_default(bad_iri)
+    assert calls == []  # nothing reached the store
+
+
+def test_add_to_default_raises_on_http_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TEST_SPARQL_AUTH", "pipeline/secret")
+    svc = _service(httpx.MockTransport(lambda r: httpx.Response(500, text="boom")))
+    with pytest.raises(RuntimeError, match="HTTP 500"):
+        svc.add_to_default("https://example.org/g")
 
 
 def test_run_sparql_upload_continues_past_individual_failures(
@@ -339,10 +487,10 @@ def test_run_sparql_upload_continues_past_individual_failures(
     services = _make_container(sparql_store)
     ctx = {
         "services": services,
-        "step_config": {"input_dir": str(metadata_dir)},
+        "step_config": {"input_dir": str(metadata_dir), "max_failure_ratio": 0.5},
     }
 
-    # 1 of 2 succeeds — should not raise.
+    # 1 of 2 succeeds — within the configured tolerance, should not raise.
     run_sparql_upload(ctx)
 
 
@@ -361,7 +509,7 @@ def test_run_sparql_upload_raises_when_all_fail(tmp_path: Path) -> None:
         "step_config": {"input_dir": str(metadata_dir)},
     }
 
-    with pytest.raises(RuntimeError, match="all 2 files failed"):
+    with pytest.raises(RuntimeError, match="2 of 2 items failed"):
         run_sparql_upload(ctx)
 
 

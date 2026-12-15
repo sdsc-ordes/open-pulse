@@ -8,6 +8,8 @@ the trigger surface; the orchestration logic stays in one place.
 from __future__ import annotations
 
 import base64
+import json
+import posixpath
 import re
 import shlex
 import uuid
@@ -24,7 +26,7 @@ import zipfile
 
 from fastapi.responses import FileResponse
 
-from ..auth import get_settings, require_auth, require_writable
+from ..auth import get_settings, require_admin, require_auth, require_writable
 
 router = APIRouter(prefix="/api/pipeline", tags=["pipeline"])
 
@@ -59,6 +61,42 @@ def _quests_dir(cli) -> str:
 
 
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+
+# Run IDs are ``uuid4().hex[:12]`` (see ``run_quest``). They are spliced into a
+# glob over the runs dir, so anything else (``/``, ``..``, wildcards) is refused.
+_RUN_ID_RE = re.compile(r"^[A-Za-z0-9]{1,64}$")
+# A single path segment for user-supplied filenames read in the cli container.
+_FILENAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,254}$")
+# Bounds for hub-triggered reads of cli-container files (frontier preview).
+_CLI_READ_MAX_BYTES = 64 * 1024 * 1024
+_CLI_READ_TIMEOUT_SECONDS = 15
+
+
+def _check_run_id(run_id: str) -> str:
+    if not _RUN_ID_RE.fullmatch(run_id or ""):
+        raise HTTPException(status_code=400, detail="run_id has unexpected shape")
+    return run_id
+
+
+def _confine(path: str, roots: tuple[str, ...], *, base: str) -> str:
+    """Normalise ``path`` (relative → under ``base``) and require the result
+    to sit strictly inside one of ``roots``. ``..`` segments are collapsed
+    *before* the check, so they can't be used to climb out. 400 otherwise."""
+    raw = (path or "").strip()
+    if not raw or "\x00" in raw:
+        raise HTTPException(status_code=400, detail="invalid path")
+    norm = posixpath.normpath(raw if raw.startswith("/") else f"{base}/{raw}")
+    # normpath keeps a leading "//" (POSIX quirk) — fold it.
+    norm = "/" + norm.lstrip("/")
+    for root in roots:
+        root = root.rstrip("/")
+        if norm.startswith(root + "/"):
+            return norm
+    raise HTTPException(
+        status_code=400,
+        detail="path must be inside " + " or ".join(r.rstrip("/") for r in roots),
+    )
+
 
 # Pipeline steps in their canonical order — matches StepsConfig in
 # open_pulse.pipeline.config and the runner's STEP_REGISTRY. The hub uses
@@ -389,6 +427,42 @@ def _read_file_in_cli(cli, path: str) -> str:
     return (out or b"").decode("utf-8", "replace")
 
 
+def _read_file_in_cli_bounded(
+    cli,
+    path: str,
+    *,
+    max_bytes: int = _CLI_READ_MAX_BYTES,
+    timeout_seconds: int = _CLI_READ_TIMEOUT_SECONDS,
+) -> str:
+    """Like :func:`_read_file_in_cli` for caller-influenced paths: regular
+    files only (no devices / FIFOs), at most ``max_bytes``, and killed after
+    ``timeout_seconds`` — so the request can't hang the hub or balloon its
+    memory. 404 when unreadable, 413 when over the cap."""
+    rc, out = cli.exec_run(
+        cmd=[
+            "timeout",
+            str(int(timeout_seconds)),
+            "sh",
+            "-c",
+            'test -f "$1" && head -c "$2" -- "$1"',
+            "sh",
+            path,
+            str(int(max_bytes) + 1),
+        ],
+        stdout=True,
+        stderr=False,
+        demux=False,
+    )
+    if rc not in (0, None):
+        raise HTTPException(status_code=404, detail=f"cannot read {path}")
+    data = out or b""
+    if len(data) > max_bytes:
+        raise HTTPException(
+            status_code=413, detail=f"{path} is larger than {max_bytes} bytes"
+        )
+    return data.decode("utf-8", "replace")
+
+
 def _summarize_yaml(text: str) -> dict[str, Any]:
     """Pull the human-readable bits out of a quest YAML.
 
@@ -422,7 +496,7 @@ def _summarize_yaml(text: str) -> dict[str, Any]:
     }
 
 
-@router.get("/quests", dependencies=[Depends(require_auth)])
+@router.get("/quests", dependencies=[Depends(require_auth), Depends(require_admin)])
 def list_quests() -> dict[str, Any]:
     """List quest YAMLs with a one-line summary for each.
 
@@ -474,7 +548,7 @@ def list_quests() -> dict[str, Any]:
     return {"quests": quests}
 
 
-@router.get("/quest", dependencies=[Depends(require_auth)])
+@router.get("/quest", dependencies=[Depends(require_auth), Depends(require_admin)])
 def read_quest(
     path: str = Query(
         ..., description="Path of the quest YAML inside the cli container."
@@ -483,12 +557,16 @@ def read_quest(
     """Return the full text of a quest YAML plus its parsed summary.
 
     Restricted to ``*.yml`` / ``*.yaml`` to keep this endpoint from being a
-    generic file-read tool. The file is read inside the cli container via
+    generic file-read tool, and confined to the quests directory
+    (``data/quests/`` — the paths ``GET /quests`` returns); a relative path is
+    resolved against it. The file is read inside the cli container via
     ``cat`` over the docker socket.
     """
     if not path.endswith((".yml", ".yaml")):
         raise HTTPException(status_code=400, detail="path must end in .yml or .yaml")
     cli = _cli_container()
+    quests_dir = _quests_dir(cli)
+    path = _confine(path, (quests_dir,), base=quests_dir)
     text = _read_file_in_cli(cli, path)
     return {
         "path": path,
@@ -568,7 +646,7 @@ def run_quest(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str,
     }
 
 
-@router.get("/run-status", dependencies=[Depends(require_auth)])
+@router.get("/run-status", dependencies=[Depends(require_auth), Depends(require_admin)])
 def run_status(
     run_id: str = Query(
         ..., description="Run ID returned by POST /run with detach=true."
@@ -584,6 +662,7 @@ def run_status(
     """
     if tail <= 0 or tail > 5000:
         raise HTTPException(status_code=400, detail="tail must be in 1..5000")
+    _check_run_id(run_id)
     runs = _runs_dir()
     matches = sorted(runs.glob(f"*__{run_id}.log"))
     if not matches:
@@ -620,7 +699,7 @@ def run_status(
     }
 
 
-@router.get("/runs", dependencies=[Depends(require_auth)])
+@router.get("/runs", dependencies=[Depends(require_auth), Depends(require_admin)])
 def list_runs(limit: int = Query(50, ge=1, le=500)) -> dict[str, Any]:
     """List the detached run logs sitting in ``data/hub/runs/``.
 
@@ -657,7 +736,7 @@ def list_runs(limit: int = Query(50, ge=1, le=500)) -> dict[str, Any]:
     return {"runs": out, "total": len(files)}
 
 
-@router.get("/run-by-job", dependencies=[Depends(require_auth)])
+@router.get("/run-by-job", dependencies=[Depends(require_auth), Depends(require_admin)])
 def run_by_job(
     job_id: str = Query(..., description="Crawler job UUID to correlate."),
     tail: int = Query(80, ge=1, le=5000),
@@ -700,7 +779,9 @@ def run_by_job(
     return {"found": False, "job_id": job_id}
 
 
-@router.get("/frontier-preview", dependencies=[Depends(require_auth)])
+@router.get(
+    "/frontier-preview", dependencies=[Depends(require_auth), Depends(require_admin)]
+)
 def frontier_preview(
     input_dir: str = Query(
         ".quest-artifacts/crawler-json",
@@ -717,23 +798,32 @@ def frontier_preview(
     but runs hub-side over the cli container's filesystem. Lets the form
     show "you'd seed N repos" before launching, so the user isn't
     operating blind.
+
+    ``input_dir`` must resolve (relative to the cli container's cwd) inside
+    the quest artifact / data roots, ``input_filename`` must be a plain file
+    name, and the read is size- and time-bounded.
     """
+    if not _FILENAME_RE.fullmatch(input_filename or ""):
+        raise HTTPException(
+            status_code=400, detail="input_filename must be a plain file name"
+        )
     cli = _cli_container()
-    workspace = cli.attrs.get("Config", {}).get("WorkingDir") or "/workspace"
-    # Resolve relative inputs against the cli container's cwd. Strip a
-    # leading "./" if present, but preserve a leading "." that's part of
-    # the directory name (e.g. ".quest-artifacts").
-    raw = input_dir.strip()
-    if raw.startswith("./"):
-        raw = raw[2:]
-    if raw.startswith("/"):
-        base = raw.rstrip("/")
-    else:
-        base = f"{workspace.rstrip('/')}/{raw.rstrip('/')}"
-    path = f"{base}/{input_filename}"
+    workspace = (cli.attrs.get("Config", {}).get("WorkingDir") or "/workspace").rstrip(
+        "/"
+    )
+    # Resolve relative inputs against the cli container's cwd, then confine:
+    # the crawler graph only ever lives under the quest artifacts dir or a
+    # data dir, never elsewhere on the container's filesystem.
+    path = _confine(
+        f"{input_dir.strip().rstrip('/')}/{input_filename}",
+        (f"{workspace}/.quest-artifacts", f"{workspace}/data", "/data"),
+        base=workspace,
+    )
     try:
-        text = _read_file_in_cli(cli, path)
-    except HTTPException:
+        text = _read_file_in_cli_bounded(cli, path)
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
         return {
             "path": path,
             "exists": False,
@@ -741,7 +831,11 @@ def frontier_preview(
             "frontier_sample": [],
         }
     try:
-        graph = yaml.safe_load(text)  # JSON is a subset of YAML; reuse loader
+        try:
+            graph = json.loads(text)
+        except ValueError:
+            # Tolerate YAML-ish graphs; JSON is a subset of YAML.
+            graph = yaml.safe_load(text)
     except Exception:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=f"could not parse graph at {path}")
     if not isinstance(graph, dict):
@@ -772,16 +866,6 @@ def frontier_preview(
         "frontier_size": len(frontier),
         "frontier_sample": frontier[:sample] if sample > 0 else [],
     }
-
-
-_VALID_STEPS = (
-    "crawler",
-    "frontier_extend",
-    "neo4j_upload",
-    "metadata_extractor",
-    "sparql_upload",
-    "apply_grimoire_projects",
-)
 
 
 def _build_quest_yaml(payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -1001,7 +1085,15 @@ def run_stop(
     doesn't ship a standalone ``kill`` binary, but bash's builtin works).
     A small grace period after TERM is the user's job — call again with
     ``force=true`` if the process refuses to exit.
+
+    PIDs get reused, so the PID file alone is not trusted: before
+    signalling we check (in the same exec) that the process is still *this*
+    quest run — its command line is ``open-pulse quest start`` and its
+    stdout is this run's log file. A stale PID file (process gone, or the
+    PID now belongs to something else) is removed and nothing is signalled;
+    the file is also removed once the runner has exited.
     """
+    _check_run_id(run_id)
     runs = _runs_dir()
     matches = sorted(runs.glob(f"*__{run_id}.pid"))
     if not matches:
@@ -1015,23 +1107,66 @@ def run_stop(
         pid = pid_file.read_text(encoding="utf-8").strip()
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
-    if not pid.isdigit():
+    if not pid.isdigit() or int(pid) <= 1:
         raise HTTPException(status_code=500, detail=f"unreadable pid: {pid!r}")
 
     sig = "KILL" if force else "TERM"
+    # Same path ``run_quest`` redirected the runner's output to.
+    log_path_in_cli = f"/data/hub/runs/{pid_file.stem}.log"
     cli = _cli_container()
     rc, out = cli.exec_run(
-        cmd=["bash", "-lc", f"kill -{sig} {pid}"],
+        cmd=["bash", "-lc", _stop_script(pid, sig, log_path_in_cli)],
         stdout=True,
         stderr=True,
     )
+    output = (out or b"").decode("utf-8", "replace").strip()
+    # 0 = signalled and exited, 3 = already gone, 4 = PID belongs to another
+    # process: in all three the PID file no longer names a live quest run.
+    # 5 = signalled but still alive → keep it so force=true can follow up.
+    pid_file_removed = False
+    if rc in (0, 3, 4):
+        try:
+            pid_file.unlink(missing_ok=True)
+            pid_file_removed = True
+        except OSError:
+            # Best effort: the response reports pid_file_removed=False and
+            # the next stop request retries the unlink.
+            pass
     return {
         "run_id": run_id,
         "pid": int(pid),
-        "signal": sig,
+        "signal": sig if rc in (0, 5) else None,
+        "signalled": rc in (0, 5),
         "exit_code": rc,
-        "output": (out or b"").decode("utf-8", "replace").strip(),
+        "output": output,
+        "pid_file_removed": pid_file_removed,
     }
+
+
+def _stop_script(pid: str, sig: str, log_path: str) -> str:
+    """Bash for ``run_stop``: verify ``pid`` is the quest runner writing to
+    ``log_path``, signal it, wait briefly for it to exit.
+
+    Exit codes: 0 signalled + exited, 3 no such process, 4 a different
+    process owns the PID (nothing signalled), 5 signalled but still running.
+    """
+    return (
+        f"pid={int(pid)}; want={shlex.quote(log_path)}; "
+        '[ -r "/proc/$pid/cmdline" ] || { echo "process $pid is not running"; exit 3; }; '
+        "cmd=$(tr '\\0' ' ' < \"/proc/$pid/cmdline\"); "
+        'case "$cmd" in *open[-_]pulse*quest*start*) ;; '
+        '*) echo "pid $pid is not a quest run; not signalling"; exit 4 ;; esac; '
+        'out=$(readlink "/proc/$pid/fd/1" 2>/dev/null || true); '
+        'if [ -n "$out" ] && [ "$out" != "$want" ]; then '
+        'echo "pid $pid belongs to a different run; not signalling"; exit 4; fi; '
+        f'kill -{sig} "$pid" || exit 3; '
+        "for _ in 1 2 3 4 5 6 7 8 9 10; do "
+        '[ -d "/proc/$pid" ] || exit 0; '
+        # A killed-but-unreaped runner (zombie) is gone for our purposes.
+        'grep -q "^State:[[:space:]]*Z" "/proc/$pid/status" 2>/dev/null && exit 0; '
+        "sleep 0.2; done; "
+        'echo "signal sent; process $pid still running"; exit 5'
+    )
 
 
 # ── Archives ────────────────────────────────────────────────────────────────
@@ -1073,7 +1208,7 @@ def _safe_archive_name(name: str) -> str:
     return name
 
 
-@router.get("/archives", dependencies=[Depends(require_auth)])
+@router.get("/archives", dependencies=[Depends(require_auth), Depends(require_admin)])
 def list_archives() -> dict[str, Any]:
     """List every ``.zip`` in the archives directory, newest first.
 
@@ -1105,7 +1240,10 @@ def list_archives() -> dict[str, Any]:
     return {"archives": out, "total": len(out)}
 
 
-@router.get("/archives/{name}/download", dependencies=[Depends(require_auth)])
+@router.get(
+    "/archives/{name}/download",
+    dependencies=[Depends(require_auth), Depends(require_admin)],
+)
 def download_archive(name: str) -> FileResponse:
     """Stream the named zip as a download.
 

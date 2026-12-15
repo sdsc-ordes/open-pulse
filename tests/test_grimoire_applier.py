@@ -257,3 +257,27 @@ def test_cli_apply_rejects_query_and_query_file_together(tmp_path: Path) -> None
         ],
     )
     assert result.exit_code == 2
+
+
+def test_cli_apply_sends_reader_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A gated sparql-proxy needs Basic auth on /query: the CLI sends the
+    reader credential when configured, else the admin one."""
+    monkeypatch.setenv("SPARQL_AUTH", "admin/secret")
+    monkeypatch.setenv("SPARQL_READER_AUTH", "reader/readonly")
+
+    with patch(
+        "open_pulse.utils.grimoire.applier_client.query_sparql_for_repos",
+        return_value=[],
+    ) as mock_query:
+        result = runner.invoke(app, ["services", "grimoire", "apply", "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert mock_query.call_args.kwargs["auth"] == ("reader", "readonly")
+
+    monkeypatch.delenv("SPARQL_READER_AUTH")
+    with patch(
+        "open_pulse.utils.grimoire.applier_client.query_sparql_for_repos",
+        return_value=[],
+    ) as mock_query:
+        result = runner.invoke(app, ["services", "grimoire", "apply", "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert mock_query.call_args.kwargs["auth"] == ("admin", "secret")

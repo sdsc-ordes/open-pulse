@@ -1,5 +1,15 @@
+# Log rotation for every service. Docker's default json-file driver keeps
+# container logs forever; cap each container at 5 × 20 MB. (YAML anchors are
+# per file, so this block is repeated in each compose file.)
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   neo4j:
+    logging: *default-logging
     image: neo4j:2026.11.0
     container_name: neo4j-open-pulse
     restart: unless-stopped
@@ -37,6 +47,7 @@ services:
     cpus: ${NEO4J_CPUS:-2.0}
 
   grimoirelab-db:
+    logging: *default-logging
     image: postgres:16-alpine
     container_name: grimoirelab-db
     profiles:
@@ -62,6 +73,7 @@ services:
     cpus: ${GRIMOIRELAB_DB_CPUS:-1.0}
 
   grimoirelab-worker:
+    logging: *default-logging
     image: alpine:3.20
     container_name: grimoirelab-worker
     profiles:
@@ -74,6 +86,7 @@ services:
     cpus: ${GRIMOIRELAB_WORKER_CPUS:-0.5}
 
   portainer:
+    logging: *default-logging
     image: portainer/portainer-ce
     container_name: portainer
     profiles:
@@ -89,6 +102,7 @@ services:
     cpus: ${PORTAINER_CPUS:-0.5}
 
   crawler:
+    logging: *default-logging
     image: ${CRAWLER_IMAGE:-ghcr.io/sdsc-ordes/open-pulse-crawler:latest}
     container_name: open-pulse-crawler
     profiles:
@@ -149,6 +163,7 @@ services:
     cpus: ${CRAWLER_CPUS:-1.0}
 
   git-metadata-extractor:
+    logging: *default-logging
     image: ${EXTRACTOR_IMAGE:-ghcr.io/imaging-plaza/git-metadata-extractor:latest}
     container_name: git-metadata-extractor
     profiles:
@@ -280,6 +295,7 @@ services:
   # recreate the extractor. Until then the extractor stays on an image that
   # still bundles gimie.
   gme-gimie-api:
+    logging: *default-logging
     image: ${GIMIE_API_IMAGE:-ghcr.io/sdsc-ordes/gimie-api:latest}
     container_name: gme-gimie-api
     profiles:
@@ -312,7 +328,10 @@ services:
   # the extractor expects. Bind-mount layout matches the gme repo's own
   # devcontainer compose so on-disk Qdrant data is portable between the two.
   gme-qdrant:
-    image: qdrant/qdrant:latest
+    logging: *default-logging
+    # Pinned to what was running on 2026-12-14 (was :latest): image label
+    # org.opencontainers.image.version=v1.18.0, same digest as the tag.
+    image: qdrant/qdrant:v1.18.0
     container_name: gme-qdrant
     profiles:
       - extractor
@@ -337,7 +356,10 @@ services:
     cpus: ${QDRANT_CPUS:-1.0}
 
   selenium:
-    image: selenium/standalone-chromium:latest
+    logging: *default-logging
+    # Pinned to what was running on 2026-12-14 (was :latest): Selenium
+    # 4.43.0 per the image build history, same digest as the tag.
+    image: selenium/standalone-chromium:4.43.0
     container_name: open-pulse-selenium
     profiles:
       - extractor
@@ -358,6 +380,7 @@ services:
     cpus: ${SELENIUM_CPUS:-1.0}
 
   oxigraph:
+    logging: *default-logging
     image: ghcr.io/oxigraph/oxigraph:0.5.14
     container_name: oxigraph-open-pulse
     profiles:
@@ -380,6 +403,7 @@ services:
     cpus: ${OXIGRAPH_CPUS:-1.0}
 
   sparql-proxy:
+    logging: *default-logging
     image: caddy:2.8-alpine
     container_name: sparql-proxy-open-pulse
     profiles:
@@ -397,7 +421,7 @@ services:
       # (``SPARQL_AUTH``) — or a reader credential when
       # ``SPARQL_READER_AUTH`` is set. Override to ``__off__`` in
       # ``infra/.env`` to expose reads anonymously (matches no path).
-      SPARQL_READ_AUTH_PATHS: "${SPARQL_READ_AUTH_PATHS:-/ /query /query/*}"
+      SPARQL_READ_AUTH_PATHS: "${SPARQL_READ_AUTH_PATHS:-/ /query /query/* /store /store/*}"
     volumes:
       - ../services/sparql-proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ../services/sparql-proxy/users:/etc/caddy/users:ro
@@ -420,6 +444,7 @@ services:
   # tools/images/Dockerfile-open-pulse. The hub role is selected by overriding
   # `command:` to `gui hub serve …`. Pin a tag via OPEN_PULSE_IMAGE.
   hub:
+    logging: *default-logging
     image: "${OPEN_PULSE_IMAGE:-ghcr.io/sdsc-ordes/open-pulse:latest}"
     command: ["gui", "hub", "serve", "--host", "0.0.0.0", "--port", "8000"]
     container_name: open-pulse-hub
@@ -524,6 +549,7 @@ services:
   # Profile: `edge`. Bring up alongside the rest with
   # `docker compose --profile edge --profile hub --profile crawler … up -d`.
   edge-proxy:
+    logging: *default-logging
     image: caddy:2.8-alpine
     container_name: openpulse-edge-proxy
     profiles:

@@ -36,13 +36,17 @@ from typing import Any
 import httpx
 
 from ..auth import get_settings
+from ..knowledge import sparql
 
 log = logging.getLogger(__name__)
 
 # Scratch space for files attached in the Agent chat. Lives in /tmp by
 # default (ephemeral — wiped on host reboot). ``read_file`` / ``list_files``
-# are confined to this directory; path traversal out of it is rejected, so
-# nothing else on the host filesystem is reachable through the tools.
+# are confined to this directory (path traversal out of it is rejected).
+# ``run_duckdb`` is the other tool with filesystem reach: its connection is
+# sandboxed by :func:`sandboxed_duckdb` (external access disabled + config
+# locked), so besides the index stores attached read-only it can only touch
+# files under this directory — not the rest of the host filesystem.
 AGENT_FILES_DIR = Path(os.environ.get("HUB_AGENT_FILES_DIR", "/tmp/op-agent-files"))
 FILE_READ_CAP = 20_000  # bytes returned to the model per read_file call
 
@@ -372,8 +376,44 @@ _CYPHER_WRITE_RE = re.compile(
 )
 
 
+# Tools that change state (kick off jobs). ``run_tool`` only runs these for an
+# admin caller on a hub that is not in HUB_READONLY mode.
+ACTION_TOOLS: frozenset[str] = frozenset({"extract_metadata", "run_crawler"})
+
+# OpenSearch index expression spliced into the URL path — keep it to index-name
+# characters so it can't address another API (``_plugins/…``, ``../``).
+_OS_INDEX_RE = re.compile(r"^[A-Za-z0-9_*,.\-]+$")
+
+
 class ToolError(RuntimeError):
     """Raised by ``run_tool`` for any condition the LLM should retry."""
+
+
+def can_run_actions(role: str | None) -> bool:
+    """True when ``role`` may run :data:`ACTION_TOOLS` — admin only, and never
+    while the hub is in HUB_READONLY mode (mirrors ``auth.require_writable``)."""
+    return role == "admin" and not get_settings().read_only
+
+
+def valid_opensearch_index(index: Any) -> bool:
+    """True when ``index`` is a plain index expression (names, wildcards,
+    comma lists) that is safe to interpolate into ``/{index}/_search``."""
+    if not isinstance(index, str) or not _OS_INDEX_RE.match(index):
+        return False
+    return all(
+        part and part[0] not in "_-" and part.strip(".") for part in index.split(",")
+    )
+
+
+def sparql_scope_params(
+    query: str, graphs: tuple[str, ...] | list[str] | None
+) -> dict[str, list[str]]:
+    """Extra SPARQL-protocol params that pin a raw query to a reader token's
+    named-graph ceiling — the same endpoint-side dataset restriction
+    ``knowledge.stores.sparql_select`` applies. ``{}`` when the caller is
+    unscoped. Raises ``ValueError`` for a scoped query that uses ``SERVICE``
+    (federation would escape the restriction)."""
+    return sparql.raw_query_scope_params(query, graphs)
 
 
 def _truncate_rows(rows: list[Any]) -> tuple[list[Any], bool]:
@@ -383,44 +423,44 @@ def _truncate_rows(rows: list[Any]) -> tuple[list[Any], bool]:
     return rows, False
 
 
-def _run_sparql(query: str) -> dict[str, Any]:
+def _run_sparql(
+    query: str, scope_graphs: tuple[str, ...] | list[str] | None = None
+) -> dict[str, Any]:
     if _SPARQL_WRITE_RE.search(query or ""):
         raise ToolError(
             "Rejected: SPARQL write keywords (INSERT / DELETE / CLEAR / DROP / "
             "COPY / MOVE / ADD / LOAD / CREATE) are not allowed via the tool "
             "interface. Use a SELECT / ASK / DESCRIBE / CONSTRUCT form."
         )
+    try:
+        graphs = sparql.guard_raw_query(query, scope_graphs)
+    except ValueError as exc:
+        raise ToolError(f"Rejected: {exc}") from exc
     settings = get_settings()
-    base = settings.sparql_url.rstrip("/")
-    if not base.endswith("/query"):
-        base += "/query"
-    auth = None
-    if settings.sparql_user and settings.sparql_password:
-        auth = httpx.BasicAuth(settings.sparql_user, settings.sparql_password)
-    t0 = time.monotonic()
-    resp = httpx.get(
-        base,
-        params={"query": query},
-        headers={"Accept": "application/sparql-results+json"},
-        auth=auth,
+    req = sparql.build_request(
+        settings.sparql_url,
+        query,
+        graphs=graphs,
+        auth=sparql.store_auth(settings),
         timeout=TOOL_TIMEOUT_SECONDS,
     )
-    elapsed_ms = int((time.monotonic() - t0) * 1000)
-    if resp.status_code != 200:
-        raise ToolError(f"SPARQL HTTP {resp.status_code}: {resp.text[:300]}")
+    t0 = time.monotonic()
     try:
-        body = resp.json()
-    except ValueError as exc:
-        raise ToolError(f"SPARQL endpoint returned non-JSON: {exc}") from exc
+        body = sparql.run(req)
+    except sparql.SparqlError as exc:
+        if exc.kind == "http":
+            raise ToolError(f"SPARQL HTTP {exc.status}: {exc.body[:300]}") from exc
+        if exc.kind == "invalid_response":
+            raise ToolError(f"SPARQL endpoint returned non-JSON: {exc}") from exc
+        # Transport errors keep escaping as the httpx exception they were.
+        exc.reraise_cause()
+        raise
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
     # SELECT path: ``{"head": {"vars": […]}, "results": {"bindings": […]}}``.
     # We flatten bindings to records so the LLM sees row-shaped JSON.
-    head = (body.get("head") or {}).get("vars") or []
-    bindings = (body.get("results") or {}).get("bindings") or []
-    if bindings or head:
-        records = [
-            {v: ((row.get(v) or {}).get("value")) for v in head} for row in bindings
-        ]
-        records, truncated = _truncate_rows(records)
+    head = sparql.head_vars(body)
+    if sparql.bindings(body) or head:
+        records, truncated = _truncate_rows(sparql.records(body))
         return {
             "engine": "sparql",
             "columns": head,
@@ -454,9 +494,17 @@ def _run_cypher(query: str) -> dict[str, Any]:
     if not settings.neo4j_password:
         raise ToolError("Neo4j is not configured on this hub deployment.")
     try:
-        from neo4j import GraphDatabase
+        from neo4j import GraphDatabase, unit_of_work
     except ImportError as exc:
         raise ToolError(f"Neo4j driver missing: {exc}") from exc
+
+    # The keyword regex above is only a fast, friendly rejection. The real
+    # guarantee is the READ transaction: Neo4j itself refuses any write made
+    # through it, and the server aborts it after the tool timeout.
+    @unit_of_work(timeout=TOOL_TIMEOUT_SECONDS)
+    def _read_tx(tx: Any) -> tuple[list[str], list[Any]]:
+        res = tx.run(query)
+        return list(res.keys()), res.fetch(TOOL_ROW_CAP + 1)
 
     t0 = time.monotonic()
     driver = GraphDatabase.driver(
@@ -465,9 +513,9 @@ def _run_cypher(query: str) -> dict[str, Any]:
     )
     try:
         with driver.session() as session:
-            result = session.run(query)
-            keys = list(result.keys())
-            raw_rows = list(result)
+            keys, raw_rows = session.execute_read(_read_tx)
+    except Exception as exc:  # surface to the model, don't 500
+        raise ToolError(f"Cypher error: {exc}") from exc
     finally:
         driver.close()
     elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -503,9 +551,11 @@ def _run_cypher(query: str) -> dict[str, Any]:
 
 
 # DuckDB: forbid anything that isn't a pure read. We do the ATTACHes
-# ourselves, so the agent never needs ATTACH/INSTALL/LOAD/COPY/PRAGMA —
-# blocking them also closes the obvious filesystem / extension escape
-# hatches.
+# ourselves, so the agent never needs ATTACH/INSTALL/LOAD/COPY/PRAGMA.
+# This regex is NOT the security boundary (table functions such as
+# ``read_text('/proc/self/environ')`` sail straight through it) — it only
+# gives the model a clear early error. The boundary is the sandboxed
+# connection from :func:`sandboxed_duckdb`.
 _DUCKDB_WRITE_RE = re.compile(
     r"\b(INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|ATTACH|DETACH|COPY|REPLACE|"
     r"TRUNCATE|INSTALL|LOAD|PRAGMA|EXPORT|IMPORT|CALL)\b",
@@ -539,7 +589,17 @@ def _run_opensearch(query: str, mode: str = "sql") -> dict[str, Any]:
             import json as _json
 
             doc = _json.loads(cleaned)
-            index = doc.pop("index", "_all")
+            if not isinstance(doc, dict):
+                raise ToolError("DSL query must be a JSON object.")
+            index = doc.pop("index", None)
+            if index is None:
+                index = "_all"
+            elif not valid_opensearch_index(index):
+                raise ToolError(
+                    "Invalid ``index``: use index names / wildcards / a comma "
+                    "list only (letters, digits, ``_ - . * ,``; no leading "
+                    "``_`` or ``-``, no slashes)."
+                )
             resp = httpx.post(
                 f"{base}/{index}/_search",
                 json=doc,
@@ -631,15 +691,23 @@ def opensearch_data_indices() -> list[str]:
     return names
 
 
-def runtime_tools_spec(allow: set[str] | None = None) -> list[dict[str, Any]]:
+def runtime_tools_spec(
+    allow: set[str] | None = None, *, exclude_actions: bool = False
+) -> list[dict[str, Any]]:
     """TOOLS_SPEC filtered to ``allow`` (all when None), with live context
     folded into the descriptions — currently the real OpenSearch index list,
-    so the model queries names that actually exist instead of inventing them."""
+    so the model queries names that actually exist instead of inventing them.
+
+    ``exclude_actions=True`` drops :data:`ACTION_TOOLS` so a caller who can't
+    run them (see :func:`can_run_actions`) isn't offered them. Cosmetic only —
+    ``run_tool`` enforces the rule regardless."""
     out: list[dict[str, Any]] = []
     indices: list[str] | None = None
     for t in TOOLS_SPEC:
         name = t["function"]["name"]
         if allow is not None and name not in allow:
+            continue
+        if exclude_actions and name in ACTION_TOOLS:
             continue
         spec = copy.deepcopy(t)
         if name == "run_opensearch":
@@ -692,6 +760,40 @@ def _duckdb_cell(v: Any) -> Any:
     return str(v)
 
 
+def sandboxed_duckdb(allowed_dirs: tuple[str, ...] = ()) -> tuple[Any, list[str]]:
+    """Open the locked-down DuckDB connection untrusted SQL runs on.
+
+    In-memory database with every index store ATTACHed ``READ_ONLY``; then
+    ``enable_external_access=false`` (no file / network access: ``read_text``,
+    ``read_csv``, ``COPY … TO``, ``ATTACH``, ``INSTALL`` all fail) and
+    ``lock_configuration=true`` so the query can't switch it back on. Only
+    ``allowed_dirs`` stay reachable on the filesystem. Returns
+    ``(connection, attached_aliases)`` — the caller closes the connection.
+    """
+    import duckdb
+
+    con = duckdb.connect(":memory:")
+    attached: list[str] = []
+    try:
+        for alias, path in _duckdb_stores():
+            quoted_path = path.replace("'", "''")
+            quoted_alias = alias.replace('"', '""')
+            try:
+                con.execute(f"ATTACH '{quoted_path}' AS \"{quoted_alias}\" (READ_ONLY)")
+            except Exception:  # noqa: BLE001 — skip a locked / unreadable store
+                continue
+            attached.append(alias)
+        if allowed_dirs:
+            dirs = ", ".join("'" + d.replace("'", "''") + "'" for d in allowed_dirs)
+            con.execute(f"SET allowed_directories=[{dirs}]")
+        con.execute("SET enable_external_access=false")
+        con.execute("SET lock_configuration=true")
+    except Exception:
+        con.close()
+        raise
+    return con, attached
+
+
 def _run_duckdb(sql: str) -> dict[str, Any]:
     if _DUCKDB_WRITE_RE.search(sql or ""):
         raise ToolError(
@@ -699,20 +801,16 @@ def _run_duckdb(sql: str) -> dict[str, Any]:
             "INSERT/UPDATE/DELETE/DROP/CREATE/ALTER/ATTACH/COPY/PRAGMA/INSTALL/"
             "LOAD/CALL)."
         )
+    t0 = time.monotonic()
     try:
-        import duckdb
+        # Attached chat files (list_files paths) stay readable via read_csv /
+        # read_parquet / read_json; nothing else on the filesystem is.
+        con, stores = sandboxed_duckdb((str(AGENT_FILES_DIR.resolve()),))
     except ImportError as exc:
         raise ToolError(f"duckdb is not available: {exc}") from exc
-
-    stores = _duckdb_stores()
-    t0 = time.monotonic()
-    con = duckdb.connect(":memory:")
+    except Exception as exc:  # surface to the model, don't 500
+        raise ToolError(f"DuckDB error: {exc}") from exc
     try:
-        for alias, path in stores:
-            try:
-                con.execute(f"ATTACH '{path}' AS \"{alias}\" (READ_ONLY)")
-            except Exception:  # noqa: BLE001 — skip a locked / unreadable store
-                continue
         cur = con.execute(sql)
         cols = [c[0] for c in (cur.description or [])]
         raw = cur.fetchmany(TOOL_ROW_CAP + 1)
@@ -730,7 +828,7 @@ def _run_duckdb(sql: str) -> dict[str, Any]:
         "row_count": len(rows),
         "truncated": truncated,
         "elapsed_ms": elapsed_ms,
-        "attached_stores": [a for a, _ in stores],
+        "attached_stores": stores,
     }
 
 
@@ -973,20 +1071,50 @@ def _run_chaoss(
         "series_unit": res.series_unit,
         "series": series,
         "notes": res.notes,
+        # True → a backing store failed; ``value`` is "—", not a measurement.
+        "unavailable": bool(res.unavailable),
+        "error": res.error,
     }
 
 
-def run_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+def run_tool(
+    name: str,
+    arguments: dict[str, Any],
+    *,
+    allow: set[str] | None = None,
+    role: str | None = None,
+    scope_graphs: tuple[str, ...] | list[str] | None = None,
+) -> dict[str, Any]:
     """Dispatch to the named tool. Always returns a dict; raises ``ToolError``
     only for conditions the model should see (write-guard rejection,
     upstream HTTP error, missing driver, etc.) — they get serialised
     into the tool message so the next turn can adapt.
+
+    Authorisation is enforced here, not by what the model was offered (tool
+    names come back from the LLM and can be anything):
+
+    * ``allow`` — the tool allow-list for this request (the same set given to
+      :func:`runtime_tools_spec`). A name outside it is refused. ``None`` = no
+      per-request restriction.
+    * ``role`` — the caller's hub role (``request.state.user_role``).
+      :data:`ACTION_TOOLS` run only for ``"admin"`` on a writable hub; the
+      default ``None`` therefore denies them.
+    * ``scope_graphs`` — the caller's reader-token named-graph ceiling
+      (``tokens.token_scope_graphs(request.state.token_id)``), applied to
+      ``run_sparql``.
     """
+    if allow is not None and name not in allow:
+        raise ToolError(f"Tool {name!r} is not enabled for this request.")
+    if name in ACTION_TOOLS and not can_run_actions(role):
+        raise ToolError(
+            f"Tool {name!r} starts a job and is restricted to admin sessions "
+            "on a writable hub (reader session, or HUB_READONLY=true)."
+        )
     if name == "run_sparql":
         query = (arguments or {}).get("query") or ""
         if not query.strip():
             raise ToolError("``query`` argument is empty.")
-        return _run_sparql(query)
+        return _run_sparql(query, scope_graphs)
     if name == "run_cypher":
         query = (arguments or {}).get("query") or ""
         if not query.strip():

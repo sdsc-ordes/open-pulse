@@ -8,6 +8,8 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
+from open_pulse.orchestrator import OrchestrationError
+from open_pulse.pipeline._common import StepFailedError
 from open_pulse.pipeline.runner import (
     STEP_NAMES,
     run_pipeline,
@@ -41,6 +43,27 @@ def _resolve_quest_config(config: Path) -> Path:
     return quest_dir / name
 
 
+def _report_step_failure(step: str, cause: BaseException | None) -> None:
+    """Print a step failure as a short error block instead of a traceback."""
+    console.print(f"[red bold]Error:[/red bold] step '{step}' failed.")
+    if isinstance(cause, StepFailedError):
+        ratio = cause.failed / cause.total if cause.total else 0.0
+        console.print(
+            f"  {cause.failed} of {cause.total} items failed ({ratio:.1%}); "
+            f"the step's max_failure_ratio allows {cause.max_failure_ratio:.1%}.",
+            highlight=False,
+        )
+        console.print(
+            f"  Failed items: {cause.failed_items_path}",
+            highlight=False,
+            soft_wrap=True,
+        )
+    elif cause is not None:
+        console.print(
+            f"  {type(cause).__name__}: {cause}", highlight=False, markup=False
+        )
+
+
 @app.command()
 def start(
     config: Path = typer.Option(
@@ -67,6 +90,23 @@ def start(
     except FileNotFoundError as exc:
         console.print(f"[red bold]Error:[/red bold] {exc}")
         raise typer.Exit(code=1) from exc
+    except OrchestrationError as exc:
+        _report_step_failure(exc.failed_task, exc.__cause__)
+        done = ", ".join(exc.completed_tasks) or "none"
+        console.print(f"  Steps completed before the failure: {done}", highlight=False)
+        console.print(
+            "  Fix the cause, then re-run with [bold]--resume[/bold] to continue "
+            "from this step (completed steps are skipped).",
+            highlight=False,
+        )
+        raise typer.Exit(code=1) from exc
+    if resume and not getattr(completed, "executed", completed):
+        console.print(
+            "[yellow]Nothing to resume:[/yellow] every step is already recorded as "
+            f"complete ({', '.join(completed) or 'no steps enabled'}). "
+            "Run without --resume to start a new run."
+        )
+        return
     console.print(
         f"[green]Pipeline finished.[/green] "
         f"Completed {len(completed)} step(s): {', '.join(completed)}"
@@ -90,6 +130,10 @@ def run_step(
     config = _resolve_quest_config(config)
     try:
         run_single_step(config, step)
+    except StepFailedError as exc:
+        _report_step_failure(step, exc)
+        console.print("  Fix the cause, then run the step again.", highlight=False)
+        raise typer.Exit(code=1) from exc
     except (ValueError, FileNotFoundError) as exc:
         console.print(f"[red bold]Error:[/red bold] {exc}")
         raise typer.Exit(code=1) from exc

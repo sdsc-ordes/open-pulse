@@ -23,6 +23,7 @@ from typing import Any
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from . import appdb
 from .config import load_settings
 
 _SETTINGS = load_settings()
@@ -51,10 +52,7 @@ def _canonical_for(path: str) -> str | None:
     return None
 
 
-def _db() -> sqlite3.Connection:
-    _SETTINGS.data_dir.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(_SETTINGS.data_dir / "app.db"))
-    conn.row_factory = sqlite3.Row
+def _ensure_schema(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE TABLE IF NOT EXISTS api_deprecation_hits ("
         "  path       TEXT PRIMARY KEY,"
@@ -64,7 +62,13 @@ def _db() -> sqlite3.Connection:
         "  last_seen  TEXT NOT NULL DEFAULT (datetime('now'))"
         ")"
     )
-    return conn
+
+
+appdb.register_schema("deprecation", _ensure_schema)
+
+
+def _db() -> sqlite3.Connection:
+    return appdb.connect(_SETTINGS.data_dir, row_factory=sqlite3.Row)
 
 
 def record_hit(path: str, canonical: str) -> None:

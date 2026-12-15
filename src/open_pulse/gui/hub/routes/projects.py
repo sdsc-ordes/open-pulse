@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-import re
 import time
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from ..auth import get_settings, require_auth, require_writable
 from ..queries import (
@@ -17,60 +16,17 @@ from ..queries import (
     builtin_query_dicts,
 )
 
-# Reuse the pipeline step's builder so the hub button + the quest step
-# return the exact same projects.json shape — they're literally the same
-# function, just with different triggers.
-from open_pulse.pipeline.apply_grimoire_projects import (
-    build_owner_grouped_projects,
-    post_to_applier as _post_to_applier_sidecar,
-)
+# One shared client for the SPARQL → projects.json → applier flow, so the hub
+# buttons, the CLI and the quest step build the same shape under the same keys.
+from open_pulse.utils.grimoire import applier_client as ac
+
+from ..knowledge import sparql, stores
+from .databases import console_sparql_auth, request_scope_graphs, resolve_endpoint
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
-_DEFAULT_QUERY = """\
-PREFIX schema: <http://schema.org/>
-SELECT ?repo WHERE {
-  ?repo a schema:SoftwareSourceCode .
-}
-ORDER BY ?repo
-"""
 
-
-def _slugify(s: str) -> str:
-    s = (s or "").strip().lower()
-    s = re.sub(r"\s+", "_", s)
-    s = re.sub(r"[^a-z0-9_]", "", s)
-    return s or "open_pulse_sparql"
-
-
-# Numeric XSD datatypes the SPARQL store returns. Cast cells with these
-# datatypes back to int/float so the tree-table renderer can sort them
-# numerically and the column-type 'auto' detection picks the right
-# shape. Everything else stays as a string (URIs, dates, plain literals).
-_XSD_INT_TYPES = frozenset(
-    {
-        "http://www.w3.org/2001/XMLSchema#integer",
-        "http://www.w3.org/2001/XMLSchema#int",
-        "http://www.w3.org/2001/XMLSchema#long",
-        "http://www.w3.org/2001/XMLSchema#nonNegativeInteger",
-    }
-)
-_XSD_FLOAT_TYPES = frozenset(
-    {
-        "http://www.w3.org/2001/XMLSchema#decimal",
-        "http://www.w3.org/2001/XMLSchema#double",
-        "http://www.w3.org/2001/XMLSchema#float",
-    }
-)
-# Columns we treat as "the repo URL" when present. First match wins.
-# Lets the GrimoireLab Apply → workflow keep accepting both the
-# canonical ``?repo`` and a few common synonyms users write by hand.
-_REPO_COL_CANDIDATES = ("repo", "repository", "project", "url")
-
-
-def _parse_bindings_to_table(
-    head_vars: list[str], bindings: list[dict[str, Any]]
-) -> dict[str, Any]:
+def _parse_bindings_to_table(body: dict[str, Any]) -> dict[str, Any]:
     """Turn a SPARQL SELECT response into the tree-table contract.
 
     Returns ``{columns, rows, repos, repo_column, row_count}``:
@@ -79,38 +35,18 @@ def _parse_bindings_to_table(
       rows         list of value lists (one per binding); numeric XSD
                    types cast to int/float, everything else as string
       repos        flat list of repo URLs, derived from whichever
-                   _REPO_COL_CANDIDATES var is present (back-compat
+                   ac.REPO_COLUMN_CANDIDATES var is present (back-compat
                    with the Apply → workflow)
       repo_column  which var supplied the repos list (or None if no
                    recognisable column exists in this query)
       row_count    len(rows) — the table size, distinct from
                    len(repos) which is the post-dedup URL count
     """
-    rows: list[list[Any]] = []
-    for b in bindings:
-        row: list[Any] = []
-        for v in head_vars:
-            cell = b.get(v)
-            if cell is None:
-                row.append(None)
-                continue
-            val = cell.get("value")
-            t = cell.get("datatype") or ""
-            if t in _XSD_INT_TYPES:
-                try:
-                    val = int(val)
-                except (TypeError, ValueError):
-                    pass
-            elif t in _XSD_FLOAT_TYPES:
-                try:
-                    val = float(val)
-                except (TypeError, ValueError):
-                    pass
-            row.append(val)
-        rows.append(row)
+    head_vars = sparql.head_vars(body)
+    rows = sparql.rows(body, typed=True)
 
     repo_col: str | None = None
-    for candidate in _REPO_COL_CANDIDATES:
+    for candidate in ac.REPO_COLUMN_CANDIDATES:
         if candidate in head_vars:
             repo_col = candidate
             break
@@ -136,6 +72,7 @@ def _parse_bindings_to_table(
 
 @router.post("/sparql/query", dependencies=[Depends(require_auth)])
 async def run_sparql(
+    request: Request,
     payload: dict[str, Any] = Body(default_factory=dict),
 ) -> dict[str, Any]:
     """Run a SELECT against the SPARQL endpoint and return the bindings.
@@ -146,37 +83,39 @@ async def run_sparql(
       auth_user / auth_password: optional Basic credentials
     """
     settings = get_settings()
-    endpoint = (payload.get("endpoint") or settings.sparql_url).rstrip("/")
-    if not endpoint.endswith("/query"):
-        endpoint += "/query"
-    query = payload.get("query") or _DEFAULT_QUERY
+    # A non-default endpoint is admin-only and never gets the server creds.
+    base, is_default = resolve_endpoint(
+        request, payload.get("endpoint"), settings.sparql_url, suffix="/query"
+    )
+    query = payload.get("query") or ac.DEFAULT_QUERY
+    # A graph-scoped reader token only ever sees its allowed named graphs.
+    try:
+        graphs = sparql.guard_raw_query(query, request_scope_graphs(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     # Per-request auth wins; otherwise fall back to the server-side
-    # SPARQL_AUTH (parsed into user / password by the settings loader).
-    user = (payload.get("auth_user") or "").strip() or settings.sparql_user
-    pw = payload.get("auth_password")
-    if pw is None or pw == "":
-        pw = settings.sparql_password
-    auth = (user, pw) if user and pw else None
-
-    headers = {"Accept": "application/sparql-results+json"}
-    async with httpx.AsyncClient(timeout=30.0) as c:
-        resp = await c.get(
-            endpoint,
-            params={"query": query},
-            headers=headers,
-            auth=auth,
-        )
-    if resp.status_code != 200:
+    # SPARQL_AUTH (parsed into user / password by the settings loader) —
+    # only when querying the configured store.
+    req = sparql.build_request(
+        base + "/query",
+        query,
+        graphs=graphs,
+        auth=console_sparql_auth(payload, settings, is_default=is_default),
+        timeout=30.0,
+    )
+    try:
+        body = await sparql.arun(req)
+    except sparql.SparqlError as exc:
+        if exc.kind != "http":
+            # Unchanged: a transport error / non-JSON body is not caught here.
+            exc.reraise_cause()
+            raise
         raise HTTPException(
             status_code=502,
-            detail=f"SPARQL endpoint returned HTTP {resp.status_code}: {resp.text[:200]}",
-        )
-    body = resp.json()
-    table = _parse_bindings_to_table(
-        (body.get("head") or {}).get("vars") or [],
-        (body.get("results") or {}).get("bindings") or [],
-    )
+            detail=f"SPARQL endpoint returned HTTP {exc.status}: {exc.body[:200]}",
+        ) from exc
+    table = _parse_bindings_to_table(body)
     # ``count`` retained for back-compat with the marquee/status line —
     # it's the number of repo URLs the Apply → workflow would push, not
     # the row count of the result set.
@@ -187,9 +126,8 @@ async def run_sparql(
 def build(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
     """Wrap a repo list in the GrimoireLab projects.json envelope (no I/O)."""
     repos = list(payload.get("repos") or [])
-    title = payload.get("title") or "Open Pulse SPARQL"
-    slug = _slugify(title)
-    return {slug: {"meta": {"title": title}, "git": repos}}
+    title = payload.get("title") or ac.DEFAULT_GROUP_TITLE
+    return ac.build_projects_json(repos, title)
 
 
 @router.post("/apply", dependencies=[Depends(require_auth), Depends(require_writable)])
@@ -205,7 +143,13 @@ async def apply(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[st
     # Per-request token (from the Settings page → localStorage) wins;
     # otherwise we fall back to the server-side APPLIER_AUTH the hub
     # container was started with. Only fail if neither is set.
-    token = (payload.get("applier_token") or "").strip() or settings.applier_auth
+    # The server-side token is only ever sent to the configured applier — a
+    # caller-supplied ``applier_url`` must bring its own token.
+    custom_url = (payload.get("applier_url") or "").strip().rstrip("/")
+    is_default = not custom_url or custom_url == settings.applier_url.rstrip("/")
+    token = (payload.get("applier_token") or "").strip()
+    if not token and is_default:
+        token = settings.applier_auth
     if not token:
         raise HTTPException(
             status_code=400,
@@ -218,16 +162,15 @@ async def apply(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[st
         raise HTTPException(
             status_code=400, detail="projects_json must be a non-empty object"
         )
-    url = (payload.get("applier_url") or settings.applier_url).rstrip("/") + "/apply"
-    headers = {"Authorization": f"Bearer {token}"}
-    async with httpx.AsyncClient(timeout=60.0) as c:
-        resp = await c.post(url, json=projects_json, headers=headers)
-    if resp.status_code != 200:
-        raise HTTPException(
-            status_code=502,
-            detail=f"applier returned HTTP {resp.status_code}: {resp.text[:200]}",
+    try:
+        return await asyncio.to_thread(
+            ac.post_to_applier,
+            custom_url or settings.applier_url,
+            token,
+            projects_json,
         )
-    return resp.json()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 # ── Templates + facets ──────────────────────────────────────────────────────
@@ -239,7 +182,9 @@ def list_templates() -> dict[str, Any]:
     return {"templates": builtin_query_dicts()}
 
 
-_FACETS_CACHE: dict[str, Any] = {"at": 0.0, "data": None, "endpoint": ""}
+# One slot, valid only for the (endpoint, named-graph ceiling) it was built
+# for: facet values of the whole store must never be served to a scoped reader.
+_FACETS_CACHE: dict[str, Any] = {"at": 0.0, "data": None, "endpoint": "", "graphs": ()}
 _FACETS_TTL = (
     30.0  # seconds — cheap enough to refresh, expensive enough to skip on every nav
 )
@@ -250,20 +195,21 @@ async def _run_sparql(
     endpoint: str,
     query: str,
     auth: tuple[str, str] | None = None,
+    *,
+    graphs: tuple[str, ...],
 ) -> dict[str, Any]:
-    url = endpoint.rstrip("/")
-    if not url.endswith("/query"):
-        url += "/query"
-    resp = await client.get(
-        url,
-        params={"query": query},
-        headers={"Accept": "application/sparql-results+json"},
-        auth=auth,
-        timeout=30.0,
-    )
-    if resp.status_code != 200:
-        raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
-    return resp.json()
+    """Run a hub-built query on a shared client → the results document.
+    ``graphs`` is the caller's named-graph ceiling (``()`` = unrestricted).
+    Raises (callers report ``str(exc)``): ``RuntimeError`` on a non-200, else
+    the underlying httpx / JSON error."""
+    req = sparql.build_request(endpoint, query, graphs=graphs, auth=auth, timeout=30.0)
+    try:
+        return await sparql.arun(req, client=client)
+    except sparql.SparqlError as exc:
+        if exc.kind == "http":
+            raise RuntimeError(f"HTTP {exc.status}: {exc.body[:200]}") from exc
+        exc.reraise_cause()
+        raise
 
 
 @router.get("/facets", dependencies=[Depends(require_auth)])
@@ -281,21 +227,24 @@ async def facets(refresh: bool = False) -> dict[str, Any]:
     # parsed in the settings loader) and thread them into every per-facet
     # query — without this the proxy returns 401 and every facet card
     # shows "⚠ HTTP 401".
-    auth: tuple[str, str] | None = None
-    if settings.sparql_user and settings.sparql_password:
-        auth = (settings.sparql_user, settings.sparql_password)
+    auth = sparql.store_auth(settings)
+    # A graph-scoped reader token only ever sees its allowed named graphs.
+    graphs = stores.get_scope_graphs()
     now = time.time()
     if (
         not refresh
         and _FACETS_CACHE["data"] is not None
         and _FACETS_CACHE["endpoint"] == endpoint
+        and _FACETS_CACHE["graphs"] == graphs
         and now - _FACETS_CACHE["at"] < _FACETS_TTL
     ):
         return _FACETS_CACHE["data"]
 
     async def _facet_values(client: httpx.AsyncClient, facet) -> dict[str, Any]:
         try:
-            body = await _run_sparql(client, endpoint, facet.values_query, auth=auth)
+            body = await _run_sparql(
+                client, endpoint, facet.values_query, auth=auth, graphs=graphs
+            )
         except Exception as exc:  # noqa: BLE001 — surface the error per facet
             return {
                 "key": facet.key,
@@ -346,6 +295,7 @@ async def facets(refresh: bool = False) -> dict[str, Any]:
     _FACETS_CACHE["data"] = payload
     _FACETS_CACHE["at"] = now
     _FACETS_CACHE["endpoint"] = endpoint
+    _FACETS_CACHE["graphs"] = graphs
     return payload
 
 
@@ -431,6 +381,7 @@ async def _decorate_wikidata_labels(
     dependencies=[Depends(require_auth), Depends(require_writable)],
 )
 async def build_from_filters(
+    request: Request,
     payload: dict[str, Any] = Body(default_factory=dict),
 ) -> dict[str, Any]:
     """Compose a SPARQL query from a facet-selection map and run it.
@@ -456,25 +407,24 @@ async def build_from_filters(
         cleaned[str(key)] = [str(v) for v in values if isinstance(v, (str, int, float))]
 
     query = build_filtered_query(cleaned)
-    endpoint = (payload.get("endpoint") or settings.sparql_url).rstrip("/")
+    endpoint, is_default = resolve_endpoint(
+        request, payload.get("endpoint"), settings.sparql_url, suffix="/query"
+    )
     # Same fallback rule as /sparql/query — body wins, otherwise pull
-    # the credentials the hub container was started with (SPARQL_AUTH).
-    user = (payload.get("auth_user") or "").strip() or settings.sparql_user
-    pw = payload.get("auth_password")
-    if pw is None or pw == "":
-        pw = settings.sparql_password
-    auth = (user, pw) if user and pw else None
+    # the credentials the hub container was started with (SPARQL_AUTH),
+    # only when querying the configured store.
+    auth = console_sparql_auth(payload, settings, is_default=is_default)
 
     try:
         async with httpx.AsyncClient() as client:
-            body = await _run_sparql(client, endpoint, query, auth=auth)
+            # Admin-only today (never scoped); the ceiling is applied all the same.
+            body = await _run_sparql(
+                client, endpoint, query, auth=auth, graphs=stores.get_scope_graphs()
+            )
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    table = _parse_bindings_to_table(
-        (body.get("head") or {}).get("vars") or [],
-        (body.get("results") or {}).get("bindings") or [],
-    )
+    table = _parse_bindings_to_table(body)
     return {
         "query": query,
         "selections": cleaned,
@@ -523,7 +473,7 @@ def build_by_owner(
     do_apply = bool(payload.get("apply", False))
 
     try:
-        projects, total = build_owner_grouped_projects(
+        projects, total = ac.build_owner_grouped_projects(
             neo4j_endpoint=settings.neo4j_url,
             neo4j_auth=("neo4j", pw),
             include_unexplored=include_unexplored,
@@ -551,7 +501,7 @@ def build_by_owner(
                 "and no override was provided.",
             )
         try:
-            applier_resp = _post_to_applier_sidecar(
+            applier_resp = ac.post_to_applier(
                 applier_url=settings.applier_url,
                 bearer_token=token,
                 payload=projects,

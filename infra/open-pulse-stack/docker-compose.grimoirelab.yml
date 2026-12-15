@@ -1,5 +1,15 @@
+# Log rotation for every service. Docker's default json-file driver keeps
+# container logs forever; cap each container at 5 × 20 MB. (YAML anchors are
+# per file, so this block is repeated in each compose file.)
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   mariadb:
+    logging: *default-logging
     image: mariadb:13.1
     restart: unless-stopped
     expose:
@@ -18,10 +28,18 @@ services:
       retries: 5
     volumes:
       - ${GRIMOIRE_DATA_DIR:-${OPEN_PULSE_DATA_DIR:-./data}/grimoirelab}/mariadb:/var/lib/mysql
-    mem_limit: ${MARIADB_MEM_LIMIT:-512m}
+    # InnoDB buffer pool: the image default (128 MB) was smaller than the
+    # SortingHat data set (~225 MB), so every identity query hit disk and the
+    # container sat at its CPU limit. Keep the pool at roughly half of
+    # mem_limit — the rest is per-connection buffers and server overhead.
+    command:
+      - mariadbd
+      - --innodb-buffer-pool-size=${MARIADB_INNODB_BUFFER_POOL:-512m}
+    mem_limit: ${MARIADB_MEM_LIMIT:-1g}
     cpus: ${MARIADB_CPUS:-1.0}
 
   valkey:
+    logging: *default-logging
     image: valkey/valkey:9
     restart: unless-stopped
     # SortingHat (server + worker) authenticate with SORTINGHAT_REDIS_PASSWORD,
@@ -38,10 +56,15 @@ services:
       retries: 5
     volumes:
       - ${GRIMOIRE_DATA_DIR:-${OPEN_PULSE_DATA_DIR:-./data}/grimoirelab}/valkey:/data
-    mem_limit: ${VALKEY_MEM_LIMIT:-256m}
+    # 1g: the fork that writes an RDB snapshot (up to ~370 MB here) was
+    # OOM-killed under the old 256m limit and the container crash-looped.
+    # Deliberately NO maxmemory/eviction policy: Valkey backs SortingHat's
+    # job queue, and evicting keys would silently drop jobs.
+    mem_limit: ${VALKEY_MEM_LIMIT:-1g}
     cpus: ${VALKEY_CPUS:-0.5}
 
   opensearch-node1:
+    logging: *default-logging
     image: opensearchproject/opensearch:3
     restart: unless-stopped
     env_file:
@@ -53,9 +76,10 @@ services:
       - discovery.type=single-node
       - bootstrap.memory_lock=true  # along with the memlock settings below, disables swapping
       # JVM heap. Production guidance: set heap to ~50% of mem_limit, never above 31g.
-      # Default below pairs `-Xms1g -Xmx1g` (in .env) with `mem_limit: 2g` to leave
-      # ~1g for off-heap (Lucene buffers, native memory). Bump both together.
-      - OPENSEARCH_JAVA_OPTS=${OPENSEARCH_JAVA_OPTS}
+      # Default below pairs `-Xms2g -Xmx2g` with `mem_limit: 4g` (heap = 50%)
+      # to leave ~2g for off-heap (Lucene buffers, native memory). Bump both
+      # together: OPENSEARCH_JAVA_OPTS and OPENSEARCH_MEM_LIMIT in .env.
+      - OPENSEARCH_JAVA_OPTS=${OPENSEARCH_JAVA_OPTS:--Xms2g -Xmx2g}
     ulimits:
       memlock:
         soft: -1
@@ -69,8 +93,9 @@ services:
     volumes:
       - ${GRIMOIRE_DATA_DIR:-${OPEN_PULSE_DATA_DIR:-./data}/grimoirelab}/opensearch-data:/usr/share/opensearch/data
     healthcheck:
-      # Cluster `yellow` is fine for a single-node deploy (replicas can't be
-      # allocated without a 2nd node); only `red` is unhealthy.
+      # `yellow` is accepted as healthy: on a single node, replicas can't be
+      # allocated. prepare-opensearch (tune_opensearch.sh) sets replicas to 0
+      # so indices normally go green; only `red` is unhealthy.
       test:
         - CMD-SHELL
         - >-
@@ -81,10 +106,11 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
-    mem_limit: ${OPENSEARCH_MEM_LIMIT:-2g}
+    mem_limit: ${OPENSEARCH_MEM_LIMIT:-4g}
     cpus: ${OPENSEARCH_CPUS:-2.0}
 
   opensearch-dashboards:
+    logging: *default-logging
     image: opensearchproject/opensearch-dashboards:3
     restart: unless-stopped
     env_file:
@@ -114,6 +140,7 @@ services:
     cpus: ${DASHBOARDS_CPUS:-1.0}
 
   prepare-grimoire-config:
+    logging: *default-logging
     image: python:3.14-alpine
     restart: "no"
     working_dir: /workspace
@@ -125,8 +152,14 @@ services:
         required: false
     environment:
       - SETUP_CFG_TEMPLATE_PATH=/workspace/templates/setup.cfg.template
+      # Seed only: copied to the output dir when no (non-empty) projects.json
+      # is there yet. The live file belongs to the projects-applier.
       - PROJECTS_JSON_PATH=/workspace/input/projects.json
       - RENDERED_CONFIG_DIR=/workspace/output
+      # setup.cfg holds credentials: written 0600 and chowned to the uid
+      # mordred runs as (`grimoire` = 1000:1000 in the grimoirelab image).
+      # This init container must stay root so it can chown.
+      - SETUP_CFG_OWNER=${MORDRED_UID:-1000}:${MORDRED_GID:-1000}
     volumes:
       - ./grimoirelab/python-scripts:/workspace/python-scripts:ro
       - ./grimoirelab/config/setup.cfg.template:/workspace/templates/setup.cfg.template:ro
@@ -134,13 +167,19 @@ services:
       - ${GRIMOIRE_DATA_DIR:-${OPEN_PULSE_DATA_DIR:-./data}/grimoirelab}/projects-conf:/workspace/output
 
   prepare-opensearch:
+    logging: *default-logging
     image: alpine:3.21
     restart: on-failure:3
     working_dir: /workspace
     command:
       - /bin/sh
       - -c
-      - apk add --no-cache bash curl >/dev/null && bash /workspace/scripts/prepare-opensearch.sh
+      # Install the tools only when missing: an `on-failure` restart reuses
+      # the container, so retries don't hit the package mirror again.
+      - >-
+        { command -v bash && command -v curl && command -v jq; } >/dev/null 2>&1
+        || apk add --no-cache bash curl jq >/dev/null;
+        exec bash /workspace/scripts/prepare-opensearch.sh
     volumes:
       - ./grimoirelab/scripts:/workspace/scripts:ro
       - ./grimoirelab/config/sigils:/workspace/config/sigils:ro
@@ -150,11 +189,14 @@ services:
     environment:
       - SCRIPTS_DIR=/workspace/scripts
       - SIGILS_DIR=/workspace/config/sigils
+      # Single-node tuning applied by scripts/tune_opensearch.sh.
+      - AUDITLOG_RETENTION_DAYS=${AUDITLOG_RETENTION_DAYS:-14}
     depends_on:
       - opensearch-node1
       - opensearch-dashboards
 
   mordred:
+    logging: *default-logging
     # Pinned name so the projects-applier sidecar's `docker restart
     # open-pulse-mordred` (default for MORDRED_CONTAINER_NAME) hits this
     # container after writing a new projects.json. Without it, compose
@@ -167,7 +209,9 @@ services:
     # `on-failure:N` counts restarts for the container's lifetime and gave up
     # for good after the 5th OOM kill.
     restart: unless-stopped
-    image: grimoirelab/grimoirelab:latest
+    # Pinned to what was running on 2026-12-14 (was :latest): image env
+    # GRIMOIRELAB_RELEASE=1.20.3, same digest as the tag.
+    image: grimoirelab/grimoirelab:1.20.3
     # Override the upstream healthcheck — its `healthcheck.py` scans the log
     # file synchronously and routinely takes >6s, so docker keeps reporting
     # `unhealthy` even when collection / enrichment is running fine. We
@@ -203,6 +247,7 @@ services:
     cpus: ${MORDRED_CPUS:-2.0}
 
   mordred-maintenance:
+    logging: *default-logging
     # Daily stop → rotate all.log → start of mordred (see the script header):
     # releases its slowly-growing memory before the OOM killer does, and
     # keeps all.log from growing without bound.
@@ -224,8 +269,13 @@ services:
     mem_limit: 64m
 
   sortinghat:
-    restart: on-failure:3
-    image: grimoirelab/sortinghat
+    logging: *default-logging
+    # unless-stopped, not on-failure:N — see the mordred note above: N counts
+    # for the container's lifetime, so the service eventually stays down.
+    restart: unless-stopped
+    # Pinned by digest to what was running on 2026-12-14 (was untagged =
+    # :latest, image built 2026-05-06). The image carries no version label.
+    image: grimoirelab/sortinghat@sha256:8f4db9f957a1c72505633caf0c42a88cdd7782c2e3dd6fd4489c2f217788ea1a
     env_file:
       - path: ../.env
         required: false
@@ -242,8 +292,11 @@ services:
     cpus: ${SORTINGHAT_CPUS:-1.0}
 
   sortinghat_worker:
+    logging: *default-logging
     restart: unless-stopped
-    image: grimoirelab/sortinghat-worker
+    # Pinned by digest to what was running on 2026-12-14 (was untagged =
+    # :latest, image built 2026-05-06). Keep in step with `sortinghat`.
+    image: grimoirelab/sortinghat-worker@sha256:44f46bb90942054861d4fe1d29be6fe8de67c154d7d11cddf04df5a4095fce75
     env_file:
       - path: ../.env
         required: false
@@ -256,8 +309,11 @@ services:
     cpus: ${SORTINGHAT_WORKER_CPUS:-1.0}
 
   nginx:
-    restart: on-failure:3
-    image: nginx:latest
+    logging: *default-logging
+    restart: unless-stopped
+    # Pinned to what was running on 2026-12-14 (was :latest): image env
+    # NGINX_VERSION=1.29.8, same digest as the tag.
+    image: nginx:1.29.8
     env_file:
       - path: ../.env
         required: false
@@ -280,6 +336,7 @@ services:
   # writes it to the shared projects-conf bind dir (read by mordred), then
   # calls `docker restart` on the mordred container so the new config picks up.
   projects-applier:
+    logging: *default-logging
     restart: unless-stopped
     # Image-only ref — build the applier from this repo's source with:
     #   docker build -t open-pulse-applier:local infra/open-pulse-stack/grimoirelab/applier

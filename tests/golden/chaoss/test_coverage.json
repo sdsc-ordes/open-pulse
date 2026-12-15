@@ -1,0 +1,444 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1"
+   },
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: sparql timeout",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "No static coverage percentage in the GME graph or the README. Dynamic codecov/coveralls badges carry no number in the markup — those read as no-number (matching the GME's deterministic parser), not 0%.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "SPARQL timeout",
+     "index": null,
+     "mode": null,
+     "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
+     "result_summary": "no triple yet (repo not re-extracted with develop GME)",
+     "store": "SPARQL",
+     "title": "GME test-coverage triple for acme-labs/widget.py"
+    },
+    {
+     "engine": "readme",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
+     "result_summary": "no README card",
+     "store": "Index · README card",
+     "title": "README-card coverage parse for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "sparql timeout — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "test_coverage",
+   "unavailable": true,
+   "unification": "Prefer ``gme-internal:test_coverage`` from the graph; fall back to the GME ``parse_test_coverage`` rule over the README card.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "declared test coverage",
+   "notes": "Static test-coverage percentage. Preferred source is the GME-extracted ``gme-internal:test_coverage`` triple; until a repo is re-extracted with the develop GME, the hub re-parses the README card with the GME's own rule. Dynamic badges with no embedded number read as no-number, not 0%.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
+     "result_summary": "87%",
+     "store": "SPARQL",
+     "title": "GME test-coverage triple for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "source: GME graph",
+   "series": [],
+   "series_unit": "events",
+   "slug": "test_coverage",
+   "unavailable": false,
+   "unification": "Prefer ``gme-internal:test_coverage`` (SPARQL); fall back to the GME ``parse_test_coverage`` rule over the README card.",
+   "value": "87%",
+   "visual": {
+    "fraction": 0.87,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "declared test coverage",
+   "notes": "Static test-coverage percentage. Preferred source is the GME-extracted ``gme-internal:test_coverage`` triple; until a repo is re-extracted with the develop GME, the hub re-parses the README card with the GME's own rule. Dynamic badges with no embedded number read as no-number, not 0%.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
+     "result_summary": "87%",
+     "store": "SPARQL",
+     "title": "GME test-coverage triple for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "source: GME graph",
+   "series": [],
+   "series_unit": "events",
+   "slug": "test_coverage",
+   "unavailable": false,
+   "unification": "Prefer ``gme-internal:test_coverage`` (SPARQL); fall back to the GME ``parse_test_coverage`` rule over the README card.",
+   "value": "87%",
+   "visual": {
+    "fraction": 0.87,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1"
+   },
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no coverage number",
+   "notes": "No static coverage percentage in the GME graph or the README. Dynamic codecov/coveralls badges carry no number in the markup — those read as no-number (matching the GME's deterministic parser), not 0%.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
+     "result_summary": "no triple yet (repo not re-extracted with develop GME)",
+     "store": "SPARQL",
+     "title": "GME test-coverage triple for acme-labs/widget.py"
+    },
+    {
+     "engine": "readme",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
+     "result_summary": "no README card",
+     "store": "Index · README card",
+     "title": "README-card coverage parse for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "test_coverage",
+   "unavailable": false,
+   "unification": "Prefer ``gme-internal:test_coverage`` from the graph; fall back to the GME ``parse_test_coverage`` rule over the README card.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "declared test coverage",
+   "notes": "Static test-coverage percentage. Preferred source is the GME-extracted ``gme-internal:test_coverage`` triple; until a repo is re-extracted with the develop GME, the hub re-parses the README card with the GME's own rule. Dynamic badges with no embedded number read as no-number, not 0%.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
+     "result_summary": "87%",
+     "store": "SPARQL",
+     "title": "GME test-coverage triple for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "source: GME graph",
+   "series": [],
+   "series_unit": "events",
+   "slug": "test_coverage",
+   "unavailable": false,
+   "unification": "Prefer ``gme-internal:test_coverage`` (SPARQL); fall back to the GME ``parse_test_coverage`` rule over the README card.",
+   "value": "87%",
+   "visual": {
+    "fraction": 0.87,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "declared test coverage",
+   "notes": "Static test-coverage percentage. Preferred source is the GME-extracted ``gme-internal:test_coverage`` triple; until a repo is re-extracted with the develop GME, the hub re-parses the README card with the GME's own rule. Dynamic badges with no embedded number read as no-number, not 0%.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
+     "result_summary": "87%",
+     "store": "SPARQL",
+     "title": "GME test-coverage triple for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "source: GME graph",
+   "series": [],
+   "series_unit": "events",
+   "slug": "test_coverage",
+   "unavailable": false,
+   "unification": "Prefer ``gme-internal:test_coverage`` (SPARQL); fall back to the GME ``parse_test_coverage`` rule over the README card.",
+   "value": "87%",
+   "visual": {
+    "fraction": 0.87,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1"
+   },
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no coverage number",
+   "notes": "No static coverage percentage in the GME graph or the README. Dynamic codecov/coveralls badges carry no number in the markup — those read as no-number (matching the GME's deterministic parser), not 0%.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "index": null,
+     "mode": null,
+     "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "GME test-coverage triple for acme-labs/widget.py"
+    },
+    {
+     "engine": "readme",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
+     "result_summary": "no README card",
+     "store": "Index · README card",
+     "title": "README-card coverage parse for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "test_coverage",
+   "unavailable": false,
+   "unification": "Prefer ``gme-internal:test_coverage`` from the graph; fall back to the GME ``parse_test_coverage`` rule over the README card.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1"
+   },
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "warn",
+   "label": "declared test coverage",
+   "notes": "Static test-coverage percentage. Preferred source is the GME-extracted ``gme-internal:test_coverage`` triple; until a repo is re-extracted with the develop GME, the hub re-parses the README card with the GME's own rule. Dynamic badges with no embedded number read as no-number, not 0%.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
+     "result_summary": "no triple yet (repo not re-extracted with develop GME)",
+     "store": "SPARQL",
+     "title": "GME test-coverage triple for acme-labs/widget.py"
+    },
+    {
+     "engine": "readme",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
+     "result_summary": "card read",
+     "store": "Index · README card",
+     "title": "README-card coverage parse for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "source: README parse (pre-re-extract)",
+   "series": [],
+   "series_unit": "events",
+   "slug": "test_coverage",
+   "unavailable": false,
+   "unification": "Prefer ``gme-internal:test_coverage`` (SPARQL); fall back to the GME ``parse_test_coverage`` rule over the README card.",
+   "value": "73%",
+   "visual": {
+    "fraction": 0.73,
+    "kind": "donut",
+    "tone": "warn"
+   }
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1"
+   },
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "warn",
+   "label": "declared test coverage",
+   "notes": "Static test-coverage percentage. Preferred source is the GME-extracted ``gme-internal:test_coverage`` triple; until a repo is re-extracted with the develop GME, the hub re-parses the README card with the GME's own rule. Dynamic badges with no embedded number read as no-number, not 0%.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "index": null,
+     "mode": null,
+     "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "GME test-coverage triple for acme-labs/widget.py"
+    },
+    {
+     "engine": "readme",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
+     "result_summary": "card read",
+     "store": "Index · README card",
+     "title": "README-card coverage parse for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "source: README parse (pre-re-extract)",
+   "series": [],
+   "series_unit": "events",
+   "slug": "test_coverage",
+   "unavailable": false,
+   "unification": "Prefer ``gme-internal:test_coverage`` (SPARQL); fall back to the GME ``parse_test_coverage`` rule over the README card.",
+   "value": "73%",
+   "visual": {
+    "fraction": 0.73,
+    "kind": "donut",
+    "tone": "warn"
+   }
+  }
+ }
+}

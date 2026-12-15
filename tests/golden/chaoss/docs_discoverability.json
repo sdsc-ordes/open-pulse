@@ -1,0 +1,539 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "repo not in index",
+   "notes": "No row in the github_repos index for this repository.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "no row",
+     "store": "Index · github_repos",
+     "title": "Documentation signals for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "docs_discoverability",
+   "unavailable": false,
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "present",
+     "label": "README",
+     "present": "yes",
+     "signal": "README",
+     "source": "Index"
+    },
+    {
+     "detail": "present",
+     "label": "Homepage / docs link",
+     "present": "yes",
+     "signal": "Homepage / docs link",
+     "source": "Index"
+    },
+    {
+     "detail": "present",
+     "label": "Wiki",
+     "present": "yes",
+     "signal": "Wiki",
+     "source": "Index"
+    },
+    {
+     "detail": "missing",
+     "label": "Pages site",
+     "present": "no",
+     "signal": "Pages site",
+     "source": "Index"
+    }
+   ],
+   "headline_tone": "good",
+   "label": "documentation signals present",
+   "notes": "Four discoverability signals from the GME-extracted metadata: a README file, a homepage / documentation link, a project wiki, and a GitHub Pages site. A high score means a newcomer can find the docs without reading the source.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Documentation signals for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "README, Homepage / docs link, Wiki",
+   "series": [],
+   "series_unit": "events",
+   "slug": "docs_discoverability",
+   "unavailable": false,
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
+   "value": "3/4",
+   "visual": {
+    "fraction": 0.75,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "present",
+     "label": "README",
+     "present": "yes",
+     "signal": "README",
+     "source": "Index"
+    },
+    {
+     "detail": "present",
+     "label": "Homepage / docs link",
+     "present": "yes",
+     "signal": "Homepage / docs link",
+     "source": "Index"
+    },
+    {
+     "detail": "present",
+     "label": "Wiki",
+     "present": "yes",
+     "signal": "Wiki",
+     "source": "Index"
+    },
+    {
+     "detail": "missing",
+     "label": "Pages site",
+     "present": "no",
+     "signal": "Pages site",
+     "source": "Index"
+    }
+   ],
+   "headline_tone": "good",
+   "label": "documentation signals present",
+   "notes": "Four discoverability signals from the GME-extracted metadata: a README file, a homepage / documentation link, a project wiki, and a GitHub Pages site. A high score means a newcomer can find the docs without reading the source.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Documentation signals for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "README, Homepage / docs link, Wiki",
+   "series": [],
+   "series_unit": "events",
+   "slug": "docs_discoverability",
+   "unavailable": false,
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
+   "value": "3/4",
+   "visual": {
+    "fraction": 0.75,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "repo not in index",
+   "notes": "No row in the github_repos index for this repository.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "no row",
+     "store": "Index · github_repos",
+     "title": "Documentation signals for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "docs_discoverability",
+   "unavailable": false,
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "present",
+     "label": "README",
+     "present": "yes",
+     "signal": "README",
+     "source": "Index"
+    },
+    {
+     "detail": "present",
+     "label": "Homepage / docs link",
+     "present": "yes",
+     "signal": "Homepage / docs link",
+     "source": "Index"
+    },
+    {
+     "detail": "present",
+     "label": "Wiki",
+     "present": "yes",
+     "signal": "Wiki",
+     "source": "Index"
+    },
+    {
+     "detail": "missing",
+     "label": "Pages site",
+     "present": "no",
+     "signal": "Pages site",
+     "source": "Index"
+    }
+   ],
+   "headline_tone": "good",
+   "label": "documentation signals present",
+   "notes": "Four discoverability signals from the GME-extracted metadata: a README file, a homepage / documentation link, a project wiki, and a GitHub Pages site. A high score means a newcomer can find the docs without reading the source.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Documentation signals for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "README, Homepage / docs link, Wiki",
+   "series": [],
+   "series_unit": "events",
+   "slug": "docs_discoverability",
+   "unavailable": false,
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
+   "value": "3/4",
+   "visual": {
+    "fraction": 0.75,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "repo not in index",
+   "notes": "No row in the github_repos index for this repository.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "no row",
+     "store": "Index · github_repos",
+     "title": "Documentation signals for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "docs_discoverability",
+   "unavailable": false,
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "repo not in index",
+   "notes": "No row in the github_repos index for this repository.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "no row",
+     "store": "Index · github_repos",
+     "title": "Documentation signals for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "docs_discoverability",
+   "unavailable": false,
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "missing",
+     "label": "README",
+     "present": "no",
+     "signal": "README",
+     "source": "Index"
+    },
+    {
+     "detail": "missing",
+     "label": "Homepage / docs link",
+     "present": "no",
+     "signal": "Homepage / docs link",
+     "source": "Index"
+    },
+    {
+     "detail": "missing",
+     "label": "Wiki",
+     "present": "no",
+     "signal": "Wiki",
+     "source": "Index"
+    },
+    {
+     "detail": "missing",
+     "label": "Pages site",
+     "present": "no",
+     "signal": "Pages site",
+     "source": "Index"
+    }
+   ],
+   "headline_tone": "danger",
+   "label": "documentation signals present",
+   "notes": "Four discoverability signals from the GME-extracted metadata: a README file, a homepage / documentation link, a project wiki, and a GitHub Pages site. A high score means a newcomer can find the docs without reading the source.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Documentation signals for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "none",
+   "series": [],
+   "series_unit": "events",
+   "slug": "docs_discoverability",
+   "unavailable": false,
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
+   "value": "0/4",
+   "visual": {
+    "fraction": 0.0,
+    "kind": "donut",
+    "tone": "danger"
+   }
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "present",
+     "label": "README",
+     "present": "yes",
+     "signal": "README",
+     "source": "Index"
+    },
+    {
+     "detail": "present",
+     "label": "Homepage / docs link",
+     "present": "yes",
+     "signal": "Homepage / docs link",
+     "source": "Index"
+    },
+    {
+     "detail": "present",
+     "label": "Wiki",
+     "present": "yes",
+     "signal": "Wiki",
+     "source": "Index"
+    },
+    {
+     "detail": "missing",
+     "label": "Pages site",
+     "present": "no",
+     "signal": "Pages site",
+     "source": "Index"
+    }
+   ],
+   "headline_tone": "good",
+   "label": "documentation signals present",
+   "notes": "Four discoverability signals from the GME-extracted metadata: a README file, a homepage / documentation link, a project wiki, and a GitHub Pages site. A high score means a newcomer can find the docs without reading the source.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Documentation signals for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "README, Homepage / docs link, Wiki",
+   "series": [],
+   "series_unit": "events",
+   "slug": "docs_discoverability",
+   "unavailable": false,
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
+   "value": "3/4",
+   "visual": {
+    "fraction": 0.75,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ }
+}

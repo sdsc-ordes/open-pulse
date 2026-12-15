@@ -70,12 +70,6 @@ def _cache_put(key: str, entity: Entity) -> None:
             _cache.popitem(last=False)
 
 
-def clear_cache() -> None:
-    """Drop every cached resolution (used by tests / manual refresh)."""
-    with _cache_lock:
-        _cache.clear()
-
-
 def resolve(ref: HubRef, on_status: StatusCallback | None = None) -> Entity | None:
     """Look up the entity for ``ref``. Returns None when no store knows it.
 

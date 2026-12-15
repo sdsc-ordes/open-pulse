@@ -27,13 +27,20 @@ looks like a browser (HTML accept) rather than an API client.
 from __future__ import annotations
 
 import os
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Cookie, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from ..auth import _match_credential, clear_session, issue_session
+from ..auth import (
+    _match_credential,
+    clear_session,
+    forwarded_client_ip,
+    issue_session,
+    throttle_record_failure,
+    throttle_retry_after,
+)
 
 # Templates live next to the routes package; same directory as base.html.
 _TEMPLATES = Jinja2Templates(
@@ -55,6 +62,11 @@ def _safe_next(raw: str | None) -> str:
     Falls back to ``/hub/`` on anything fishy.
     """
     if not raw:
+        return "/hub/"
+    # Browsers treat ``\`` as ``/`` and strip tabs / newlines before parsing,
+    # so ``/\evil.example.com`` or ``/<TAB>/evil.example.com`` would leave
+    # the origin. No legitimate hub path contains either — refuse them.
+    if "\\" in raw or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw):
         return "/hub/"
     # Reject anything that looks like an off-site URL.
     if raw.startswith("//") or "://" in raw:
@@ -93,15 +105,27 @@ def login_submit(
     next: str = Form("/hub/"),
 ) -> RedirectResponse:
     target = _safe_next(next)
+    # Per-client-IP lockout after repeated wrong passwords (shared with the
+    # Basic-auth path). Checked before the credential so a locked-out client
+    # learns nothing from further guesses.
+    key = forwarded_client_ip(request)
+    retry_after = throttle_retry_after(key)
+    if retry_after:
+        return RedirectResponse(
+            f"/login?error=1&next={quote(target, safe='/')}",
+            status_code=303,
+            headers={"Retry-After": str(retry_after)},
+        )
     # Accept admin, the env reader, AND admin-managed DB reader tokens (Gilles,
     # Aruni, …) — same resolver the API Basic-auth path uses, so a token pasted
     # into the login form behaves identically to `-u x:<token>`.
     matched = _match_credential(password)
     if matched is None:
+        throttle_record_failure(key)
         # Bounce back to the form with ?error=1 and the original ?next=
         # preserved so a second attempt still lands where the user wanted.
         return RedirectResponse(
-            f"/login?error=1&next={target}",
+            f"/login?error=1&next={quote(target, safe='/')}",
             status_code=303,
         )
     role, token_id = matched

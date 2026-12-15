@@ -1,0 +1,394 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "repo not in index",
+   "notes": "No row in the github_repos index for this repository.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "no row",
+     "store": "Index · github_repos",
+     "title": "Declared license for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "license_coverage",
+   "unavailable": false,
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "declared license",
+   "notes": "Whether the repository declares a license (SPDX id from the GME ``license_spdx`` field). Per-repo it's yes/no; across a project the mean is the share of repositories that declare a license. Per-*file* coverage needs file-level scanning, which isn't collected — this is the repo-level signal.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Declared license for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "license_coverage",
+   "unavailable": false,
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+   "value": "Apache-2.0",
+   "visual": {
+    "fraction": 1.0,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "declared license",
+   "notes": "Whether the repository declares a license (SPDX id from the GME ``license_spdx`` field). Per-repo it's yes/no; across a project the mean is the share of repositories that declare a license. Per-*file* coverage needs file-level scanning, which isn't collected — this is the repo-level signal.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Declared license for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "license_coverage",
+   "unavailable": false,
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+   "value": "Apache-2.0",
+   "visual": {
+    "fraction": 1.0,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "repo not in index",
+   "notes": "No row in the github_repos index for this repository.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "no row",
+     "store": "Index · github_repos",
+     "title": "Declared license for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "license_coverage",
+   "unavailable": false,
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "declared license",
+   "notes": "Whether the repository declares a license (SPDX id from the GME ``license_spdx`` field). Per-repo it's yes/no; across a project the mean is the share of repositories that declare a license. Per-*file* coverage needs file-level scanning, which isn't collected — this is the repo-level signal.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Declared license for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "license_coverage",
+   "unavailable": false,
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+   "value": "Apache-2.0",
+   "visual": {
+    "fraction": 1.0,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "repo not in index",
+   "notes": "No row in the github_repos index for this repository.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "no row",
+     "store": "Index · github_repos",
+     "title": "Declared license for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "license_coverage",
+   "unavailable": false,
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "repo not in index",
+   "notes": "No row in the github_repos index for this repository.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "no row",
+     "store": "Index · github_repos",
+     "title": "Declared license for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "license_coverage",
+   "unavailable": false,
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "warn",
+   "label": "no declared license",
+   "notes": "Whether the repository declares a license (SPDX id from the GME ``license_spdx`` field). Per-repo it's yes/no; across a project the mean is the share of repositories that declare a license. Per-*file* coverage needs file-level scanning, which isn't collected — this is the repo-level signal.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Declared license for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "license_coverage",
+   "unavailable": false,
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+   "value": "✗",
+   "visual": {
+    "fraction": 0.0,
+    "kind": "donut",
+    "tone": "danger"
+   }
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "duckdb",
+    "connect": "index/github_repos/duckdb/github_repos.duckdb"
+   },
+   {
+    "backend": "duckdb",
+    "params": [
+     "acme-labs",
+     "widget.py"
+    ],
+    "sql": "SELECT homepage, license_spdx, readme_path, primary_language, raw FROM repos WHERE lower(owner)=lower(?) AND lower(name)=lower(?) LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "declared license",
+   "notes": "Whether the repository declares a license (SPDX id from the GME ``license_spdx`` field). Per-repo it's yes/no; across a project the mean is the share of repositories that declare a license. Per-*file* coverage needs file-level scanning, which isn't collected — this is the repo-level signal.",
+   "queries": [
+    {
+     "engine": "duckdb",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
+     "result_summary": "1 row",
+     "store": "Index · github_repos",
+     "title": "Declared license for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "license_coverage",
+   "unavailable": false,
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+   "value": "Apache-2.0",
+   "visual": {
+    "fraction": 1.0,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ }
+}

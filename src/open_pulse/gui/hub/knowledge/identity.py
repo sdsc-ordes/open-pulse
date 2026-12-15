@@ -26,8 +26,13 @@ import re
 import unicodedata
 from dataclasses import replace
 
+from collections.abc import Callable
+from typing import Any
+
 from . import duckdb_browser as ddb
+from . import stores
 from .entity import Neighbour
+from .ttl_cache import TTLCache
 
 log = logging.getLogger(__name__)
 
@@ -41,36 +46,72 @@ def _norm_name(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
 
 
-_ORCID_INFO_CACHE: dict[str, tuple[str, str]] = {}
+# ── Lookup memoisation ───────────────────────────────────────────────────
+#
+# Every lookup below is memoised. These used to be plain module dicts: never
+# evicted, never expired, and they stored the empty answer a store outage
+# produces — so one SPARQL timeout left a person nameless / a repo without
+# commit counts until the hub restarted. Now: bounded LRU, one-hour TTL (a
+# name added by a later ingest shows up without a restart), and a lookup that
+# hit a failing store is returned but not remembered.
+_LOOKUP_TTL = 3600.0
+_LOOKUP_MAX = 4096
+
+
+def _lookup_cache() -> TTLCache:
+    return TTLCache(ttl=_LOOKUP_TTL, maxsize=_LOOKUP_MAX)
+
+
+def _memo(cache: TTLCache, key: str, fn: Callable[[], tuple[Any, bool]]) -> Any:
+    """Memoise ``fn`` under ``key``. ``fn`` returns ``(value, ok)``; the value
+    is cached only when ``ok`` *and* no backend failure was swallowed by the
+    stores while it ran (``stores.track_failures``). Concurrent callers for
+    one key share a single computation.
+
+    Entries are held per named-graph ceiling of the caller
+    (``stores.get_scope_graphs``): the lookups read the RDF store, so a value
+    computed for an unrestricted caller must not be served to a graph-scoped
+    reader token (same rule as ``qdrant.cached_panel``)."""
+
+    def _run() -> tuple[Any, bool]:
+        with stores.track_failures() as failures:
+            value, ok = fn()
+        return value, ok and not failures
+
+    scoped_key = (key, tuple(sorted(stores.get_scope_graphs())))
+    return cache.get_or_compute(scoped_key, _run, cache_if=lambda r: r[1])[0]
+
+
+_ORCID_INFO_CACHE = _lookup_cache()
 
 
 def _orcid_rdf_info(orcid_url: str) -> tuple[str, str]:
     """``(name, github_url)`` for an ORCID node from the RDF — unscoped so it
     works regardless of the pinned graph. Either may be ``""``. Cached."""
-    if orcid_url in _ORCID_INFO_CACHE:
-        return _ORCID_INFO_CACHE[orcid_url]
-    name = gh = ""
-    try:
-        from . import stores
 
-        for r in stores.sparql_describe(orcid_url, limit=80, scoped=False):
-            p = r.get("p", {}).get("value", "").lower()
-            o = r.get("o", {}).get("value", "")
-            if not o:
-                continue
-            if "githubusername" in p and not gh:
-                gh = o
-            elif (
-                p.endswith("#name")
-                or p.endswith("/name")
-                or p.endswith("label")
-                or p.endswith("fullname")
-            ) and not name:
-                name = o
-    except Exception as exc:  # noqa: BLE001
-        log.info("orcid rdf info failed (%s): %s", orcid_url, exc)
-    _ORCID_INFO_CACHE[orcid_url] = (name, gh)
-    return name, gh
+    def _lookup() -> tuple[tuple[str, str], bool]:
+        name = gh = ""
+        try:
+            for r in stores.sparql_describe(orcid_url, limit=80, scoped=False):
+                p = r.get("p", {}).get("value", "").lower()
+                o = r.get("o", {}).get("value", "")
+                if not o:
+                    continue
+                if "githubusername" in p and not gh:
+                    gh = o
+                elif (
+                    p.endswith("#name")
+                    or p.endswith("/name")
+                    or p.endswith("label")
+                    or p.endswith("fullname")
+                ) and not name:
+                    name = o
+        except Exception as exc:  # noqa: BLE001
+            log.warning("orcid rdf info failed (%s): %s", orcid_url, exc)
+            return (name, gh), False
+        return (name, gh), True
+
+    return _memo(_ORCID_INFO_CACHE, orcid_url, _lookup)
 
 
 # DuckDB person stores that map an ORCID → display name, tried in order.
@@ -103,7 +144,7 @@ _PERSON_STORES: tuple[tuple[str, str, str], ...] = (
     ),
     ("snsf_persons", "orcid", "NULLIF(concat_ws(' ', first_name, last_name), '')"),
 )
-_ORCID_NAME_DUCKDB_CACHE: dict[str, str] = {}
+_ORCID_NAME_DUCKDB_CACHE = _lookup_cache()
 
 
 def _orcid_name_local(orcid_url: str) -> str:
@@ -111,28 +152,32 @@ def _orcid_name_local(orcid_url: str) -> str:
     (OpenAlex / Infoscience / ORCID-EPFL / ORCID-CH / ETHZ / SNSF). The ORCID is
     matched on its bare id so a store keying by full URL or by bare id both hit.
     No network; cached; ``""`` if not found anywhere."""
-    if orcid_url in _ORCID_NAME_DUCKDB_CACHE:
-        return _ORCID_NAME_DUCKDB_CACHE[orcid_url]
-    bare = orcid_url.rstrip("/").rsplit("/", 1)[-1]
-    name = ""
-    for coll, col, name_sql in _PERSON_STORES:
-        b = ddb._BACKING.get(coll)
-        if b is None:
-            continue
-        try:
-            with ddb._connect(b.db_path) as con:
-                rows = con.execute(
-                    f"SELECT {name_sql} FROM {ddb._source_expr(b)} "
-                    f'WHERE CAST("{col}" AS VARCHAR) ILIKE ? LIMIT 1',
-                    [f"%{bare}%"],
-                ).fetchall()
-            if rows and rows[0][0] and str(rows[0][0]).strip():
-                name = str(rows[0][0]).strip()
-                break
-        except Exception as exc:  # noqa: BLE001
-            log.info("orcid name lookup failed (%s on %s): %s", orcid_url, coll, exc)
-    _ORCID_NAME_DUCKDB_CACHE[orcid_url] = name
-    return name
+
+    def _lookup() -> tuple[str, bool]:
+        bare = orcid_url.rstrip("/").rsplit("/", 1)[-1]
+        errored = False
+        for coll, col, name_sql in _PERSON_STORES:
+            b = ddb._BACKING.get(coll)
+            if b is None:
+                continue
+            try:
+                with ddb._connect(b.db_path) as con:
+                    rows = con.execute(
+                        f"SELECT {name_sql} FROM {ddb._source_expr(b)} "
+                        f'WHERE CAST("{col}" AS VARCHAR) ILIKE ? LIMIT 1',
+                        [f"%{bare}%"],
+                    ).fetchall()
+                if rows and rows[0][0] and str(rows[0][0]).strip():
+                    return str(rows[0][0]).strip(), True
+            except Exception as exc:  # noqa: BLE001
+                errored = True
+                log.warning(
+                    "orcid name lookup failed (%s on %s): %s", orcid_url, coll, exc
+                )
+        # "Not found" is only a cacheable answer if every store was readable.
+        return "", not errored
+
+    return _memo(_ORCID_NAME_DUCKDB_CACHE, orcid_url, _lookup)
 
 
 def _hub_url_for_github(github_url: str) -> str:
@@ -188,35 +233,35 @@ def harmonize_people(neighbours: list[Neighbour]) -> list[Neighbour]:
     return out
 
 
-_NODE_NAME_CACHE: dict[str, str] = {}
+_NODE_NAME_CACHE = _lookup_cache()
 
 
 def _rdf_node_name(iri: str) -> str:
     """The ``schema:name`` / ``dc:title`` of an RDF node (a cited publication's
     DOI carries its title there) — unscoped + cached. ``""`` if none."""
-    if iri in _NODE_NAME_CACHE:
-        return _NODE_NAME_CACHE[iri]
-    name = ""
-    try:
-        from . import stores
 
-        for r in stores.sparql_describe(iri, limit=60, scoped=False):
-            p = r.get("p", {}).get("value", "").lower()
-            o = r.get("o", {}).get("value", "")
-            if o and (
-                p.endswith("#name")
-                or p.endswith("/name")
-                or p.endswith("title")
-                or p.endswith("label")
-                or p.endswith("headline")
-            ):
-                name = o
-                break
-    except Exception as exc:  # noqa: BLE001
-        log.info("rdf node name failed (%s): %s", iri, exc)
-    name = re.sub(r"<[^>]+>", "", name).strip()[:120]
-    _NODE_NAME_CACHE[iri] = name
-    return name
+    def _lookup() -> tuple[str, bool]:
+        name = ""
+        ok = True
+        try:
+            for r in stores.sparql_describe(iri, limit=60, scoped=False):
+                p = r.get("p", {}).get("value", "").lower()
+                o = r.get("o", {}).get("value", "")
+                if o and (
+                    p.endswith("#name")
+                    or p.endswith("/name")
+                    or p.endswith("title")
+                    or p.endswith("label")
+                    or p.endswith("headline")
+                ):
+                    name = o
+                    break
+        except Exception as exc:  # noqa: BLE001
+            ok = False
+            log.warning("rdf node name failed (%s): %s", iri, exc)
+        return re.sub(r"<[^>]+>", "", name).strip()[:120], ok
+
+    return _memo(_NODE_NAME_CACHE, iri, _lookup)
 
 
 # DuckDB publication stores that map a DOI → title, tried in order. Reconciling
@@ -229,18 +274,19 @@ _WORK_STORES: tuple[tuple[str, str, str], ...] = (
     ("ethz_research_collection_articles", "doi", "title"),
     ("huggingface_papers", "doi", "title"),
 )
-_DOI_TITLE_DUCKDB_CACHE: dict[str, str] = {}
+_DOI_TITLE_DUCKDB_CACHE = _lookup_cache()
 
 
 def _doi_title_duckdb(doi_url: str) -> str:
     """Title for a DOI, reconciled across every DuckDB publication store. The
     DOI is matched on its bare id (``10.x/…``) so full-URL or bare columns both
     hit. No network; cached; ``""`` if not found anywhere."""
-    if doi_url in _DOI_TITLE_DUCKDB_CACHE:
-        return _DOI_TITLE_DUCKDB_CACHE[doi_url]
-    bare = re.sub(r"^https?://(dx\.)?doi\.org/", "", doi_url, flags=re.I).strip("/")
-    title = ""
-    if bare:
+
+    def _lookup() -> tuple[str, bool]:
+        bare = re.sub(r"^https?://(dx\.)?doi\.org/", "", doi_url, flags=re.I).strip("/")
+        if not bare:
+            return "", True
+        errored = False
         for coll, col, title_col in _WORK_STORES:
             b = ddb._BACKING.get(coll)
             if b is None:
@@ -253,12 +299,15 @@ def _doi_title_duckdb(doi_url: str) -> str:
                         [f"%{bare}%"],
                     ).fetchall()
                 if rows and rows[0][0] and str(rows[0][0]).strip():
-                    title = re.sub(r"<[^>]+>", "", str(rows[0][0])).strip()[:120]
-                    break
+                    return re.sub(r"<[^>]+>", "", str(rows[0][0])).strip()[:120], True
             except Exception as exc:  # noqa: BLE001
-                log.info("doi title lookup failed (%s on %s): %s", doi_url, coll, exc)
-    _DOI_TITLE_DUCKDB_CACHE[doi_url] = title
-    return title
+                errored = True
+                log.warning(
+                    "doi title lookup failed (%s on %s): %s", doi_url, coll, exc
+                )
+        return "", not errored
+
+    return _memo(_DOI_TITLE_DUCKDB_CACHE, doi_url, _lookup)
 
 
 def harmonize_works(neighbours: list[Neighbour]) -> list[Neighbour]:
@@ -287,18 +336,23 @@ _ROR_STORES: tuple[tuple[str, str, str], ...] = (
     ("ror_epfl_ethz", "ror_id", "name"),
     ("ror_switzerland", "ror_id", "name"),
 )
-_ROR_NAME_CACHE: dict[str, str] = {}
-_ORG_ROR_CACHE: dict[str, str] = {}
+_ROR_NAME_CACHE = _lookup_cache()
+_ORG_ROR_CACHE = _lookup_cache()
 
 
 def _ror_name(ror_url: str) -> str:
     """Institution name for a ROR iD — the RDF node's name first, then the
     DuckDB ROR / institutions stores. Cached; matched on the bare ROR id."""
-    if ror_url in _ROR_NAME_CACHE:
-        return _ROR_NAME_CACHE[ror_url]
-    name = _rdf_node_name(ror_url)
-    if not name:
+
+    def _lookup() -> tuple[str, bool]:
+        # A SPARQL failure inside ``_rdf_node_name`` is seen by ``_memo``'s
+        # tracker, so a DuckDB fallback name is used but not pinned over the
+        # RDF one.
+        name = _rdf_node_name(ror_url)
+        if name:
+            return name, True
         bare = ror_url.rstrip("/").rsplit("/", 1)[-1]
+        errored = False
         for coll, col, name_col in _ROR_STORES:
             b = ddb._BACKING.get(coll)
             if b is None:
@@ -311,33 +365,32 @@ def _ror_name(ror_url: str) -> str:
                         [f"%{bare}%"],
                     ).fetchall()
                 if rows and rows[0][0] and str(rows[0][0]).strip():
-                    name = str(rows[0][0]).strip()
-                    break
+                    return str(rows[0][0]).strip(), True
             except Exception as exc:  # noqa: BLE001
-                log.info("ror name lookup failed (%s on %s): %s", ror_url, coll, exc)
-    _ROR_NAME_CACHE[ror_url] = name
-    return name
+                errored = True
+                log.warning("ror name lookup failed (%s on %s): %s", ror_url, coll, exc)
+        return "", not errored
+
+    return _memo(_ROR_NAME_CACHE, ror_url, _lookup)
 
 
 def _github_org_ror(github_url: str) -> str:
     """The ``unitOf`` ROR iD of a github org (the institution it's a unit of),
     from the unscoped RDF. Cached; ``""`` if none."""
-    if github_url in _ORG_ROR_CACHE:
-        return _ORG_ROR_CACHE[github_url]
-    ror = ""
-    try:
-        from . import stores
 
-        for r in stores.sparql_describe(github_url, limit=120, scoped=False):
-            p = r.get("p", {}).get("value", "").lower()
-            o = r.get("o", {}).get("value", "")
-            if p.endswith("unitof") and "ror.org/" in o.lower():
-                ror = o
-                break
-    except Exception as exc:  # noqa: BLE001
-        log.info("github org ror lookup failed (%s): %s", github_url, exc)
-    _ORG_ROR_CACHE[github_url] = ror
-    return ror
+    def _lookup() -> tuple[str, bool]:
+        try:
+            for r in stores.sparql_describe(github_url, limit=120, scoped=False):
+                p = r.get("p", {}).get("value", "").lower()
+                o = r.get("o", {}).get("value", "")
+                if p.endswith("unitof") and "ror.org/" in o.lower():
+                    return o, True
+        except Exception as exc:  # noqa: BLE001
+            log.warning("github org ror lookup failed (%s): %s", github_url, exc)
+            return "", False
+        return "", True
+
+    return _memo(_ORG_ROR_CACHE, github_url, _lookup)
 
 
 def harmonize_orgs(neighbours: list[Neighbour]) -> list[Neighbour]:
@@ -397,7 +450,7 @@ def _contrib_key(url: str) -> str:
     return re.sub(r"^https?://(www\.)?", "", (url or "").lower()).rstrip("/")
 
 
-_REPO_CONTRIB_CACHE: dict[str, dict[str, tuple[int, str, str]]] = {}
+_REPO_CONTRIB_CACHE = _lookup_cache()
 
 
 def _repo_contributions(repo_url: str) -> dict[str, tuple[int, str, str]]:
@@ -405,39 +458,42 @@ def _repo_contributions(repo_url: str) -> dict[str, tuple[int, str, str]]:
     the RDF Contribution nodes (``contributionTo`` → repo, ``schema:author`` →
     person). Queried across all named graphs (the data is graph-specific) +
     cached. ``author_key`` is the scheme-stripped author IRI."""
-    if repo_url in _REPO_CONTRIB_CACHE:
-        return _REPO_CONTRIB_CACHE[repo_url]
-    stats: dict[str, tuple[int, str, str]] = {}
-    try:
-        from . import stores
+    if not stores.is_safe_iri(repo_url):
+        # Never splice a URL that could close the ``<…>`` into the query.
+        return {}
 
-        rows = stores.sparql_select(
-            "PREFIX pulse: <https://open-pulse.epfl.ch/ontology#> "
-            "PREFIX schema: <http://schema.org/> "
-            "SELECT ?author "
-            "(MAX(<http://www.w3.org/2001/XMLSchema#integer>(?n)) AS ?count) "
-            "(MIN(?first) AS ?f) (MAX(?last) AS ?l) WHERE { GRAPH ?g { "
-            f"?c pulse:contributionTo <{repo_url}> ; schema:author ?author ; "
-            "pulse:contributionCount ?n . "
-            "OPTIONAL { ?c pulse:firstContributionDate ?first } "
-            "OPTIONAL { ?c pulse:lastContributionDate ?last } } } "
-            "GROUP BY ?author LIMIT 500"
-        )
-        for r in rows:
-            author = r.get("author", {}).get("value", "")
-            if not author:
-                continue
-            try:
-                cnt = int(r.get("count", {}).get("value") or 0)
-            except (TypeError, ValueError):
-                cnt = 0
-            first = (r.get("f", {}).get("value") or "")[:10]
-            last = (r.get("l", {}).get("value") or "")[:10]
-            stats[_contrib_key(author)] = (cnt, first, last)
-    except Exception as exc:  # noqa: BLE001
-        log.info("repo contributions failed (%s): %s", repo_url, exc)
-    _REPO_CONTRIB_CACHE[repo_url] = stats
-    return stats
+    def _lookup() -> tuple[dict[str, tuple[int, str, str]], bool]:
+        stats: dict[str, tuple[int, str, str]] = {}
+        try:
+            rows = stores.sparql_select(
+                "PREFIX pulse: <https://open-pulse.epfl.ch/ontology#> "
+                "PREFIX schema: <http://schema.org/> "
+                "SELECT ?author "
+                "(MAX(<http://www.w3.org/2001/XMLSchema#integer>(?n)) AS ?count) "
+                "(MIN(?first) AS ?f) (MAX(?last) AS ?l) WHERE { GRAPH ?g { "
+                f"?c pulse:contributionTo <{repo_url}> ; schema:author ?author ; "
+                "pulse:contributionCount ?n . "
+                "OPTIONAL { ?c pulse:firstContributionDate ?first } "
+                "OPTIONAL { ?c pulse:lastContributionDate ?last } } } "
+                "GROUP BY ?author LIMIT 500"
+            )
+            for r in rows:
+                author = r.get("author", {}).get("value", "")
+                if not author:
+                    continue
+                try:
+                    cnt = int(r.get("count", {}).get("value") or 0)
+                except (TypeError, ValueError):
+                    cnt = 0
+                first = (r.get("f", {}).get("value") or "")[:10]
+                last = (r.get("l", {}).get("value") or "")[:10]
+                stats[_contrib_key(author)] = (cnt, first, last)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("repo contributions failed (%s): %s", repo_url, exc)
+            return stats, False
+        return stats, True
+
+    return _memo(_REPO_CONTRIB_CACHE, repo_url, _lookup)
 
 
 def attach_contributions(neighbours: list[Neighbour], repo_url: str) -> list[Neighbour]:

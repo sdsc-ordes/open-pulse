@@ -27,6 +27,7 @@ trail stays continuous.
 
 from __future__ import annotations
 
+import json
 import hashlib
 import logging
 import os
@@ -34,6 +35,7 @@ import pickle
 import threading
 import time
 import urllib.parse
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -50,8 +52,11 @@ from markupsafe import Markup
 from concurrent.futures import ThreadPoolExecutor
 
 from ..auth import maybe_require_auth
+from ..knowledge import stores
+from ..knowledge.ttl_cache import TTLCache
 from . import metrics as metrics_mod
 from . import projects as projects_mod
+from . import rollup as rollup_mod
 
 
 def _md_inline(text: str | None) -> Markup:
@@ -223,6 +228,17 @@ def _featured_split(specs: list) -> tuple[list[dict[str, Any]], list[dict[str, A
     return _grouped(featured), _grouped(advanced)
 
 
+def _repo_full_or_404(owner: str, repo: str) -> str:
+    """``owner/repo`` from the path params, or 404 when either half isn't a
+    plain GitHub name. The slug is spliced into store queries downstream, so
+    anything outside ``[A-Za-z0-9_.-]`` is refused at the boundary."""
+    if not (
+        metrics_mod.is_valid_repo_part(owner) and metrics_mod.is_valid_repo_part(repo)
+    ):
+        raise HTTPException(status_code=404, detail="unknown repository")
+    return f"{owner}/{repo}"
+
+
 def _clamp_window(value: int) -> int:
     """Snap an arbitrary number of days to one of the offered choices."""
     if value in ALLOWED_WINDOWS:
@@ -261,11 +277,25 @@ def _open_in_databases(engine: str, query: str, mode: str | None = None) -> str:
 _CONSOLE_ENGINES = {"cypher", "sparql", "opensearch"}
 
 
-def _deep_link(engine: str, query: str, mode: str | None = None) -> str | None:
+def _deep_link(
+    engine: str, query: str, mode: str | None = None, index: str | None = None
+) -> str | None:
     """Console deep link for a trace, or None when the engine isn't one
-    the /databases page can execute (e.g. ``duckdb`` index reads)."""
+    the /databases page can execute (e.g. ``duckdb`` index reads).
+
+    The OpenSearch console's DSL mode takes the target index inside the
+    query object and rejects a body without it, while a trace keeps the
+    index apart from its query — so it is put back here.
+    """
     if engine not in _CONSOLE_ENGINES:
         return None
+    if index:
+        try:
+            body = json.loads(query)
+        except ValueError:
+            body = None
+        if isinstance(body, dict) and "index" not in body:
+            query = json.dumps({"index": index, **body}, indent=2)
     return _open_in_databases(engine, query, mode)
 
 
@@ -329,7 +359,7 @@ def chaoss_repo(
     bounded by the slowest store.
     """
     window = _clamp_window(window)
-    full = f"{owner}/{repo}"
+    full = _repo_full_or_404(owner, repo)
     return templates.TemplateResponse(
         request,
         "chaoss/repo.html",
@@ -404,7 +434,7 @@ def chaoss_metric_card(
     if spec is None:
         raise HTTPException(status_code=404, detail=f"unknown metric: {slug}")
     window = _clamp_window(window)
-    full = f"{owner}/{repo}"
+    full = _repo_full_or_404(owner, repo)
     canonical = f"https://github.com/{full}"
     try:
         result = spec.compute(full, canonical, window)
@@ -431,7 +461,7 @@ def chaoss_metric_card(
                 "query": t.query,
                 "result_summary": t.result_summary,
                 "error": t.error,
-                "deep_link": _deep_link(t.engine, t.query, t.mode),
+                "deep_link": _deep_link(t.engine, t.query, t.mode, t.index),
             }
         )
     return templates.TemplateResponse(
@@ -505,7 +535,7 @@ def _trace_to_dict(t: metrics_mod.QueryTrace) -> dict[str, Any]:
         "query": t.query,
         "result_summary": t.result_summary,
         "error": t.error,
-        "deep_link": _deep_link(t.engine, t.query, t.mode),
+        "deep_link": _deep_link(t.engine, t.query, t.mode, t.index),
     }
 
 
@@ -527,6 +557,10 @@ def _result_to_dict(
         "series_unit": result.series_unit,
         "visual": result.visual,
         "examples": result.examples or [],
+        # True when a backing store failed during compute: ``value`` is then
+        # "—" and must not be read as a measurement. ``error`` says why.
+        "unavailable": bool(result.unavailable),
+        "error": result.error,
     }
     if "series" in include and result.series:
         payload["series"] = result.series
@@ -629,12 +663,13 @@ def chaoss_api_repo_metrics(
 ) -> dict[str, Any]:
     """Compute every metric for a repository and return them as JSON.
 
-    Per-metric upstream-store errors don't fail the request — they end
-    up in that metric's ``traces[i].error`` (when ``include=traces``)
-    and the metric reports a value of ``"—"``.
+    Per-metric upstream-store errors don't fail the request — the metric
+    comes back with ``unavailable: true``, a value of ``"—"`` and the reason
+    in ``error`` (plus ``traces[i].error`` when ``include=traces``). It is
+    never reported as a zero.
     """
     window = _clamp_window(window)
-    full = f"{owner}/{repo}"
+    full = _repo_full_or_404(owner, repo)
     fields = _parse_include(include)
     specs = metrics_mod.REGISTRY
     if category:
@@ -660,6 +695,7 @@ def chaoss_api_repo_metrics(
                     "series_unit": "events",
                     "visual": None,
                     "examples": [],
+                    "unavailable": True,
                     "error": "internal compute error",
                 }
             )
@@ -693,7 +729,7 @@ def chaoss_api_repo_metric_one(
     """Compute a single metric for a repository. Same payload shape as
     one element of the ``metrics`` array in the all-metrics endpoint."""
     window = _clamp_window(window)
-    full = f"{owner}/{repo}"
+    full = _repo_full_or_404(owner, repo)
     fields = _parse_include(include)
     spec, result = _compute_one(slug, full, window)
     return {
@@ -713,63 +749,24 @@ def chaoss_api_repo_metric_one(
 # the per-repo metric across every repo in the project (in parallel) and return
 # both the exact per-repo breakdown and a labelled roll-up.
 
-# Headline roll-up rule per metric. Default "sum" (additive counts); ratios
-# average. Distinct-people counts are summed but flagged ``approx`` — a
-# contributor active in N repos is counted N times (true dedup needs a
-# project-native query, a follow-up).
-_AGG_RULE: dict[str, str] = {
-    "closure_ratio": "mean",
-    "technical_fork": "mean",
-    # Avg direct deps per repo; donut-fraction metrics average to a share.
-    "upstream_dependencies": "mean",
-    "docs_discoverability": "mean",
-    "license_coverage": "mean",
-    "test_coverage": "mean",
-    "release_frequency": "mean",
-    # Median response time averages across repos; committers is a distinct
-    # head-count (summed, flagged approx below).
-    "issue_response_time": "mean",
-    "first_response": "mean",
-}
-_AGG_APPROX = {"contributors", "new_contributors", "org_diversity", "committers"}
+# The roll-up rule is declared per metric on its ``MetricSpec`` (``agg`` /
+# ``agg_numeric`` / ``value_kind``) and applied by ``chaoss/rollup.py`` —
+# counts sum, ratios pool over their denominators, medians and scores take
+# the median of the per-repo values, booleans become a share of repos.
+# Distinct-people counts are summed and flagged ``approx`` — a contributor
+# active in N repos is counted N times (true dedup needs a project-native
+# query, a follow-up).
 # Bound on fan-out per request; larger projects are truncated (reported)
 # until snapshot caching lands.
 _PROJECT_REPO_CAP = 150
 _PROJECT_WORKERS = 4
 
 
-def _metric_numeric(r: metrics_mod.MetricResult) -> float | None:
-    """Best-effort headline number from a MetricResult, for aggregation.
-    Prefers the structured ``visual`` payload; falls back to parsing the
-    display ``value``. None for non-numeric metrics (e.g. a license name)."""
-    v = r.visual or {}
-    kind = v.get("kind")
-    if kind == "stacked_bar":
-        nums = [
-            s.get("value")
-            for s in (v.get("segments") or [])
-            if isinstance(s.get("value"), (int, float))
-        ]
-        return float(sum(nums)) if nums else None
-    if kind == "rank_bars":
-        nums = [
-            i.get("value")
-            for i in (v.get("items") or [])
-            if isinstance(i.get("value"), (int, float))
-        ]
-        return float(sum(nums)) if nums else None
-    if kind == "donut" and isinstance(v.get("fraction"), (int, float)):
-        return float(v["fraction"])
-    s = (r.value or "").strip().replace(",", "")
-    if not s or s in {"—", "-", "n/a", "N/A"}:
-        return None
-    if s.endswith("%"):
-        try:
-            return float(s[:-1]) / 100.0
-        except ValueError:
-            return None
-    m = _re.match(r"-?\d+(?:\.\d+)?", s)
-    return float(m.group(0)) if m else None
+def _metric_numeric(spec: metrics_mod.MetricSpec, r: Any) -> float | None:
+    """Per-repo number for ``spec`` from one MetricResult, via the metric's
+    declared extractor. None when the repo has no usable value (compute
+    crashed, backend unavailable, or a non-numeric headline)."""
+    return rollup_mod.repo_number(spec, r).value
 
 
 def _project_or_404(project: str) -> list[str]:
@@ -796,27 +793,10 @@ def _compute_repo_specs(full: str, window: int, specs: list) -> dict:
     return out
 
 
-def _aggregate(slug: str, per_repo: list[tuple[str, float | None]]) -> dict[str, Any]:
-    """Roll up one metric's per-repo numbers into a labelled aggregate."""
-    nums = [n for _, n in per_repo if n is not None]
-    rule = _AGG_RULE.get(slug, "sum")
-    agg: dict[str, Any] = {
-        "rule": rule,
-        "n_repos": len(per_repo),
-        "n_with_value": len(nums),
-        "sum": sum(nums) if nums else None,
-        "mean": (sum(nums) / len(nums)) if nums else None,
-        "min": min(nums) if nums else None,
-        "max": max(nums) if nums else None,
-    }
-    agg["value"] = agg.get(rule)
-    if slug in _AGG_APPROX:
-        agg["approx"] = True
-        agg["approx_note"] = (
-            "summed per-repo distinct counts; someone active in N repos is "
-            "counted N times (true dedup needs a project-native query)"
-        )
-    return agg
+def _aggregate(spec: metrics_mod.MetricSpec, results: list[Any]) -> dict[str, Any]:
+    """Roll up one metric's per-repo results into a labelled aggregate,
+    using the rule the metric declares (see ``chaoss/rollup.py``)."""
+    return rollup_mod.aggregate(spec, results)
 
 
 def _compute_project(
@@ -828,7 +808,11 @@ def _compute_project(
         return full, _compute_repo_specs(full, window, specs)
 
     with ThreadPoolExecutor(max_workers=_PROJECT_WORKERS) as ex:
-        return list(ex.map(_one, repos))
+        # Pool workers don't inherit contextvars: carry the caller's failure
+        # collectors across so a ``stores.track_failures()`` scope around this
+        # call still sees what the workers' store calls swallowed. (Each
+        # metric additionally tracks its own compute — see MetricSpec.)
+        return list(ex.map(stores.carry_failures(_one), repos))
 
 
 # In-process TTL cache for the (expensive) per-project compute, keyed by
@@ -838,19 +822,59 @@ def _compute_project(
 # project with ?refresh=true, so the default TTL is 8 days — long enough that
 # the cache never lapses between weekly refreshes and UI clicks always hit it.
 # Tune/disable via ``CHAOSS_PROJECT_CACHE_TTL_S`` (0 = off).
+#
+# A compute during which any backend failed ("degraded" — some metric came
+# back ``unavailable``) must not be pinned for 8 days. It is kept only for
+# ``_PROJECT_CACHE_DEGRADED_TTL`` (5 min, memory only, never written to disk):
+# long enough that a 150-repo fan-out isn't re-run by every page view while a
+# store is down, short enough that the dashboard heals on its own. And it
+# never replaces a still-valid healthy entry — a ``?refresh=true`` (the weekly
+# warm job) that lands in an outage returns what it computed but leaves the
+# good snapshot in place for everyone else.
 _PROJECT_CACHE_TTL = float(os.environ.get("CHAOSS_PROJECT_CACHE_TTL_S", "691200"))
-_PROJECT_CACHE: dict[tuple, tuple[float, Any]] = {}
+_PROJECT_CACHE_DEGRADED_TTL = float(
+    os.environ.get("CHAOSS_PROJECT_CACHE_DEGRADED_TTL_S", "300")
+)
+
+
+@dataclass(frozen=True)
+class _ProjectEntry:
+    ts: float  # wall-clock time the compute started
+    computed: Any  # [(full, {slug: MetricResult | None})]
+    degraded: bool  # a backend failed during compute
+
+
+# Wall-clock (not monotonic) so persisted entries keep their age across a
+# restart. Bounded LRU; concurrent cold requests for one key compute once.
+_PROJECT_CACHE = TTLCache(
+    ttl=max(_PROJECT_CACHE_TTL, 0.0), maxsize=256, clock=time.time
+)
 
 # Tier 2 — persist each cache entry under the host-mounted /data/hub so the
 # cache survives a hub container recreate/redeploy (the in-process dict alone is
-# lost on restart). One pickle per key: load-all on import, write-one on each
-# compute. Best-effort — any pickle error (e.g. after a MetricResult schema
-# change) is swallowed and that entry is simply recomputed. Override the dir
-# with CHAOSS_PROJECT_CACHE_DIR.
+# lost on restart). One pickle per key: load the unexpired ones on import,
+# write-one on each healthy compute. Best-effort — any pickle error (e.g. after
+# a MetricResult schema change) is swallowed and that entry is simply
+# recomputed. Override the dir with CHAOSS_PROJECT_CACHE_DIR.
 _PROJECT_CACHE_DIR = Path(
     os.environ.get("CHAOSS_PROJECT_CACHE_DIR", "/data/hub/chaoss-cache")
 )
 _PROJECT_CACHE_LOCK = threading.Lock()
+
+
+# Bumped whenever a change alters what the metrics compute, so a snapshot
+# taken by an older hub is recomputed instead of served for the rest of its
+# TTL. Part of the cache key, and therefore of the persisted file name.
+_PROJECT_CACHE_GENERATION = 3
+
+
+def _project_degraded(computed: list[tuple[str, dict]]) -> bool:
+    """True when any metric of any repo came back ``unavailable``."""
+    return any(
+        getattr(result, "unavailable", False)
+        for _, by_slug in computed
+        for result in by_slug.values()
+    )
 
 
 def _cache_file(key: tuple) -> Path:
@@ -873,20 +897,51 @@ def _persist_cache_entry(key: tuple, ts: float, computed: Any) -> None:
 
 
 def _load_persisted_cache() -> None:
-    """Repopulate the in-memory cache from disk on startup (best-effort)."""
-    if not _PROJECT_CACHE_DIR.exists():
+    """Repopulate the in-memory cache from disk on startup (best-effort).
+
+    Expired entries are skipped — by file mtime first, so a stale snapshot is
+    never even unpickled, let alone held in RAM — as are degraded ones (older
+    hub versions persisted whatever they computed) and snapshots from another
+    cache generation. Expired and other-generation files can never be served
+    again, so they are removed.
+    """
+    if _PROJECT_CACHE_TTL <= 0 or not _PROJECT_CACHE_DIR.exists():
         return
-    loaded = 0
+    now = time.time()
+    loaded = skipped = 0
     for path in _PROJECT_CACHE_DIR.glob("*.pkl"):
         try:
+            if path.stat().st_mtime + _PROJECT_CACHE_TTL <= now:
+                skipped += 1
+                path.unlink(missing_ok=True)
+                continue
             with open(path, "rb") as fh:
                 blob = pickle.load(fh)
-            _PROJECT_CACHE[tuple(blob["key"])] = (blob["ts"], blob["computed"])
+            key = tuple(blob["key"])
+            if not key or key[0] != _PROJECT_CACHE_GENERATION:
+                skipped += 1
+                path.unlink(missing_ok=True)
+                continue
+            ts = float(blob["ts"])
+            remaining = ts + _PROJECT_CACHE_TTL - now
+            if remaining <= 0 or _project_degraded(blob["computed"]):
+                skipped += 1
+                continue
+            _PROJECT_CACHE.set(
+                key,
+                _ProjectEntry(ts, blob["computed"], False),
+                ttl=remaining,
+            )
             loaded += 1
         except Exception:  # noqa: BLE001 — skip a stale/corrupt entry
             continue
-    if loaded:
-        log.info("chaoss project cache: loaded %d persisted entr(ies)", loaded)
+    if loaded or skipped:
+        log.info(
+            "chaoss project cache: loaded %d persisted entr(ies), skipped %d "
+            "expired/degraded/outdated",
+            loaded,
+            skipped,
+        )
 
 
 _load_persisted_cache()
@@ -897,27 +952,68 @@ def _compute_project_cached(
 ) -> tuple[list[tuple[str, dict]], str | None]:
     """``_compute_project`` behind a TTL cache (persisted to disk). Returns
     ``(computed, cached_at)`` — ``cached_at`` is the cache timestamp on a hit,
-    else ``None``."""
+    else ``None``.
+
+    Concurrent cold requests for the same key compute once (single-flight).
+    A degraded compute is cached only briefly and never persisted — see
+    ``_PROJECT_CACHE_DEGRADED_TTL``.
+    """
     if _PROJECT_CACHE_TTL <= 0:
         return _compute_project(window, repos, specs), None
-    key = (project, window, tuple(s.slug for s in specs))
-    now = time.time()
-    hit = _PROJECT_CACHE.get(key)
-    if hit and not refresh and hit[0] + _PROJECT_CACHE_TTL > now:
-        return hit[1], datetime.fromtimestamp(hit[0], timezone.utc).isoformat(
+    # The caller's named-graph ceiling is part of the key: a scoped reader
+    # token must neither be served an unrestricted snapshot nor leave its
+    # narrower one for everybody else.
+    scope = tuple(sorted(stores.get_scope_graphs()))
+    key = (
+        _PROJECT_CACHE_GENERATION,
+        project,
+        window,
+        tuple(s.slug for s in specs),
+        scope,
+    )
+    started = time.time()
+
+    def _fill() -> _ProjectEntry:
+        ts = time.time()
+        computed = _compute_project(window, repos, specs)
+        degraded = _project_degraded(computed)
+        if degraded:
+            log.warning(
+                "chaoss project cache: %s (window=%s) computed with unavailable "
+                "metrics — keeping it for %.0fs only",
+                project,
+                window,
+                _PROJECT_CACHE_DEGRADED_TTL,
+            )
+        # Only persist the full dashboard set (the slow, all-metrics request
+        # the UI loads). Single-metric drill-downs are cheap to recompute and
+        # would otherwise spawn thousands of tiny pkl files (one per
+        # project×window×slug).
+        # Scoped snapshots stay in memory: one file per token scope is not
+        # worth persisting.
+        elif len(specs) >= len(metrics_mod.REGISTRY) and not scope:
+            _persist_cache_entry(key, ts, computed)
+        return _ProjectEntry(ts, computed, degraded)
+
+    def _may_store(entry: _ProjectEntry) -> bool:
+        if not entry.degraded:
+            return True
+        # Never let a degraded result displace a live healthy one.
+        current = _PROJECT_CACHE.get(key)
+        return current is None or current.degraded
+
+    entry = _PROJECT_CACHE.get_or_compute(
+        key,
+        _fill,
+        cache_if=_may_store,
+        ttl=lambda e: _PROJECT_CACHE_DEGRADED_TTL if e.degraded else _PROJECT_CACHE_TTL,
+        force=refresh,
+    )
+    if entry.ts < started:  # served from cache (computed before this call)
+        return entry.computed, datetime.fromtimestamp(entry.ts, timezone.utc).isoformat(
             timespec="seconds"
         )
-    computed = _compute_project(window, repos, specs)
-    _PROJECT_CACHE[key] = (now, computed)
-    # Only persist the full dashboard set (the slow, all-metrics request the UI
-    # loads). Single-metric drill-downs are cheap to recompute and would
-    # otherwise spawn thousands of tiny pkl files (one per project×window×slug).
-    if len(specs) >= len(metrics_mod.REGISTRY):
-        _persist_cache_entry(key, now, computed)
-    if len(_PROJECT_CACHE) > 256:  # crude size bound — evict the oldest
-        for k, _ in sorted(_PROJECT_CACHE.items(), key=lambda kv: kv[1][0])[:64]:
-            _PROJECT_CACHE.pop(k, None)
-    return computed, None
+    return entry.computed, None
 
 
 @router.get(
@@ -990,12 +1086,14 @@ def chaoss_api_project_metrics(
     )
     metrics_out: list[dict[str, Any]] = []
     for spec in specs:
-        per_repo = [
-            (full, _metric_numeric(by[spec.slug]) if by.get(spec.slug) else None)
-            for full, by in computed
-        ]
+        agg = _aggregate(spec, [by.get(spec.slug) for _, by in computed])
         metrics_out.append(
-            {**_spec_to_dict(spec), "aggregate": _aggregate(spec.slug, per_repo)}
+            {
+                **_spec_to_dict(spec),
+                "aggregation": agg["aggregation"],
+                "repos_counted": agg["repos_counted"],
+                "aggregate": agg,
+            }
         )
     return {
         "project": project,
@@ -1030,14 +1128,20 @@ def chaoss_api_project_metric_one(
     computed, cached_at = _compute_project_cached(
         project, window, repos, [spec], refresh=refresh
     )
-    per_repo: list[tuple[str, float | None]] = []
+    results: list[Any] = []
     rows: list[dict[str, Any]] = []
     for full, by in computed:
         res = by.get(slug)
-        num = _metric_numeric(res) if res else None
-        per_repo.append((full, num))
-        rows.append({"repo": full, "value": res.value if res else "—", "numeric": num})
+        results.append(res)
+        rows.append(
+            {
+                "repo": full,
+                "value": res.value if res else "—",
+                "numeric": _metric_numeric(spec, res),
+            }
+        )
     rows.sort(key=lambda r: (r["numeric"] is None, -(r["numeric"] or 0)))
+    agg = _aggregate(spec, results)
     return {
         "project": project,
         **_spec_to_dict(spec),
@@ -1046,7 +1150,9 @@ def chaoss_api_project_metric_one(
         "truncated": truncated,
         "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "cached_at": cached_at,
-        "aggregate": _aggregate(slug, per_repo),
+        "aggregation": agg["aggregation"],
+        "repos_counted": agg["repos_counted"],
+        "aggregate": agg,
         "repositories": rows,
     }
 
@@ -1086,9 +1192,7 @@ def chaoss_api_project_repositories(
                 {
                     "slug": spec.slug,
                     "value": by[spec.slug].value if by.get(spec.slug) else "—",
-                    "numeric": _metric_numeric(by[spec.slug])
-                    if by.get(spec.slug)
-                    else None,
+                    "numeric": _metric_numeric(spec, by.get(spec.slug)),
                 }
                 for spec in specs
             ],

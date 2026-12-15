@@ -1,0 +1,1258 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "aggs": {
+        "added": {
+         "sum": {
+          "field": "lines_added"
+         }
+        },
+        "removed": {
+         "sum": {
+          "field": "lines_removed"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      },
+      "files": {
+       "sum": {
+        "field": "files"
+       }
+      },
+      "lines_added": {
+       "sum": {
+        "field": "lines_added"
+       }
+      },
+      "lines_removed": {
+       "sum": {
+        "field": "lines_removed"
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"lines_added\": {\n      \"sum\": {\n        \"field\": \"lines_added\"\n      }\n    },\n    \"lines_removed\": {\n      \"sum\": {\n        \"field\": \"lines_removed\"\n      }\n    },\n    \"files\": {\n      \"sum\": {\n        \"field\": \"files\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Lines added + removed on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "code_lines",
+   "unavailable": true,
+   "unification": "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "aggs": {
+        "added": {
+         "sum": {
+          "field": "lines_added"
+         }
+        },
+        "removed": {
+         "sum": {
+          "field": "lines_removed"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      },
+      "files": {
+       "sum": {
+        "field": "files"
+       }
+      },
+      "lines_added": {
+       "sum": {
+        "field": "lines_added"
+       }
+      },
+      "lines_removed": {
+       "sum": {
+        "field": "lines_removed"
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "lines changed (last 90 days)",
+   "notes": "Sums GrimoireLab's per-commit ``lines_added`` and ``lines_removed``. Vendored or generated files inflate this — a one-line refactor can still touch thousands of lines if a lockfile lives in the repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"lines_added\": {\n      \"sum\": {\n        \"field\": \"lines_added\"\n      }\n    },\n    \"lines_removed\": {\n      \"sum\": {\n        \"field\": \"lines_removed\"\n      }\n    },\n    \"files\": {\n      \"sum\": {\n        \"field\": \"files\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "+48213 −20977 across 937 commits / 3120 files",
+     "store": "OpenSearch",
+     "title": "Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'code_lines' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"lines_added\": {\n        \"sum\": {\n          \"field\": \"lines_added\"\n        }\n      },\n      \"lines_removed\": {\n        \"sum\": {\n          \"field\": \"lines_removed\"\n        }\n      },\n      \"files\": {\n        \"sum\": {\n          \"field\": \"files\"\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"added\": {\n            \"sum\": {\n              \"field\": \"lines_added\"\n            }\n          },\n          \"removed\": {\n            \"sum\": {\n              \"field\": \"lines_removed\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '{added: (.raw.aggregations.lines_added.value // 0), removed: (.raw.aggregations.lines_removed.value // 0)}')\n\n# ── unification ──\nadded=$(echo \"$v1\" | jq '.added'); removed=$(echo \"$v1\" | jq '.removed')\nheadline=$(awk -v a=\"$added\" -v r=\"$removed\" 'BEGIN { printf(\"%\\047d\", a + r) }')\necho \"code_lines = $headline\"",
+    "js": "// Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"lines_added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"lines_removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        },\n        \"files\": {\n          \"sum\": {\n            \"field\": \"files\"\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"added\": {\n              \"sum\": {\n                \"field\": \"lines_added\"\n              }\n            },\n            \"removed\": {\n              \"sum\": {\n                \"field\": \"lines_removed\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = ({added: r1.raw?.aggregations?.lines_added?.value ?? 0, removed: r1.raw?.aggregations?.lines_removed?.value ?? 0});\n\n  // ── unification ──\n  const headline = (v1.added + v1.removed).toLocaleString();\n  console.log(`code_lines = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"lines_added\": {\n                \"sum\": {\n                    \"field\": \"lines_added\"\n                }\n            },\n            \"lines_removed\": {\n                \"sum\": {\n                    \"field\": \"lines_removed\"\n                }\n            },\n            \"files\": {\n                \"sum\": {\n                    \"field\": \"files\"\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"added\": {\n                        \"sum\": {\n                            \"field\": \"lines_added\"\n                        }\n                    },\n                    \"removed\": {\n                        \"sum\": {\n                            \"field\": \"lines_removed\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = (int(r1.get('raw', {}).get('aggregations', {}).get('lines_added', {}).get('value', 0)), int(r1.get('raw', {}).get('aggregations', {}).get('lines_removed', {}).get('value', 0)))\n\n# ── unification ──\nadded, removed = v1\nheadline = f'{added + removed:,}'\nprint(f\"code_lines = {headline}\")"
+   },
+   "secondary": "+48,213 added · −20,977 removed · 937 commits · 3120 file-changes · ~73 lines / commit",
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 8933
+    },
+    {
+     "date": "2026-04",
+     "value": 4052
+    },
+    {
+     "date": "2026-05",
+     "value": 6235
+    },
+    {
+     "date": "2026-06",
+     "value": 7646
+    }
+   ],
+   "series_unit": "lines",
+   "slug": "code_lines",
+   "unavailable": false,
+   "unification": "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+   "value": "69,190",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "aggs": {
+        "added": {
+         "sum": {
+          "field": "lines_added"
+         }
+        },
+        "removed": {
+         "sum": {
+          "field": "lines_removed"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      },
+      "files": {
+       "sum": {
+        "field": "files"
+       }
+      },
+      "lines_added": {
+       "sum": {
+        "field": "lines_added"
+       }
+      },
+      "lines_removed": {
+       "sum": {
+        "field": "lines_removed"
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "lines changed (last 2 years)",
+   "notes": "Sums GrimoireLab's per-commit ``lines_added`` and ``lines_removed``. Vendored or generated files inflate this — a one-line refactor can still touch thousands of lines if a lockfile lives in the repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"lines_added\": {\n      \"sum\": {\n        \"field\": \"lines_added\"\n      }\n    },\n    \"lines_removed\": {\n      \"sum\": {\n        \"field\": \"lines_removed\"\n      }\n    },\n    \"files\": {\n      \"sum\": {\n        \"field\": \"files\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "+48213 −20977 across 937 commits / 3120 files",
+     "store": "OpenSearch",
+     "title": "Lines changed on https://github.com/acme-labs/widget.py since 2024-06-15"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'code_lines' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2024-06-15T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"lines_added\": {\n        \"sum\": {\n          \"field\": \"lines_added\"\n        }\n      },\n      \"lines_removed\": {\n        \"sum\": {\n          \"field\": \"lines_removed\"\n        }\n      },\n      \"files\": {\n        \"sum\": {\n          \"field\": \"files\"\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"added\": {\n            \"sum\": {\n              \"field\": \"lines_added\"\n            }\n          },\n          \"removed\": {\n            \"sum\": {\n              \"field\": \"lines_removed\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '{added: (.raw.aggregations.lines_added.value // 0), removed: (.raw.aggregations.lines_removed.value // 0)}')\n\n# ── unification ──\nadded=$(echo \"$v1\" | jq '.added'); removed=$(echo \"$v1\" | jq '.removed')\nheadline=$(awk -v a=\"$added\" -v r=\"$removed\" 'BEGIN { printf(\"%\\047d\", a + r) }')\necho \"code_lines = $headline\"",
+    "js": "// Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2024-06-15 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2024-06-15T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"lines_added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"lines_removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        },\n        \"files\": {\n          \"sum\": {\n            \"field\": \"files\"\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"added\": {\n              \"sum\": {\n                \"field\": \"lines_added\"\n              }\n            },\n            \"removed\": {\n              \"sum\": {\n                \"field\": \"lines_removed\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = ({added: r1.raw?.aggregations?.lines_added?.value ?? 0, removed: r1.raw?.aggregations?.lines_removed?.value ?? 0});\n\n  // ── unification ──\n  const headline = (v1.added + v1.removed).toLocaleString();\n  console.log(`code_lines = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2024-06-15T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"lines_added\": {\n                \"sum\": {\n                    \"field\": \"lines_added\"\n                }\n            },\n            \"lines_removed\": {\n                \"sum\": {\n                    \"field\": \"lines_removed\"\n                }\n            },\n            \"files\": {\n                \"sum\": {\n                    \"field\": \"files\"\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"added\": {\n                        \"sum\": {\n                            \"field\": \"lines_added\"\n                        }\n                    },\n                    \"removed\": {\n                        \"sum\": {\n                            \"field\": \"lines_removed\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = (int(r1.get('raw', {}).get('aggregations', {}).get('lines_added', {}).get('value', 0)), int(r1.get('raw', {}).get('aggregations', {}).get('lines_removed', {}).get('value', 0)))\n\n# ── unification ──\nadded, removed = v1\nheadline = f'{added + removed:,}'\nprint(f\"code_lines = {headline}\")"
+   },
+   "secondary": "+48,213 added · −20,977 removed · 937 commits · 3120 file-changes · ~73 lines / commit",
+   "series": [
+    {
+     "date": "2024-06",
+     "value": 8933
+    },
+    {
+     "date": "2024-07",
+     "value": 4052
+    },
+    {
+     "date": "2024-08",
+     "value": 6235
+    },
+    {
+     "date": "2024-09",
+     "value": 7646
+    },
+    {
+     "date": "2024-10",
+     "value": 9044
+    },
+    {
+     "date": "2024-11",
+     "value": 8796
+    },
+    {
+     "date": "2024-12",
+     "value": 10263
+    },
+    {
+     "date": "2025-01",
+     "value": 8473
+    },
+    {
+     "date": "2025-02",
+     "value": 9668
+    },
+    {
+     "date": "2025-03",
+     "value": 10032
+    },
+    {
+     "date": "2025-04",
+     "value": 9482
+    },
+    {
+     "date": "2025-05",
+     "value": 12356
+    },
+    {
+     "date": "2025-06",
+     "value": 9462
+    },
+    {
+     "date": "2025-07",
+     "value": 5021
+    },
+    {
+     "date": "2025-08",
+     "value": 10983
+    },
+    {
+     "date": "2025-09",
+     "value": 6071
+    },
+    {
+     "date": "2025-10",
+     "value": 6913
+    },
+    {
+     "date": "2025-11",
+     "value": 15388
+    },
+    {
+     "date": "2025-12",
+     "value": 3916
+    },
+    {
+     "date": "2026-01",
+     "value": 7963
+    },
+    {
+     "date": "2026-02",
+     "value": 5544
+    },
+    {
+     "date": "2026-03",
+     "value": 12502
+    },
+    {
+     "date": "2026-04",
+     "value": 6447
+    },
+    {
+     "date": "2026-05",
+     "value": 10007
+    },
+    {
+     "date": "2026-06",
+     "value": 7992
+    }
+   ],
+   "series_unit": "lines",
+   "slug": "code_lines",
+   "unavailable": false,
+   "unification": "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+   "value": "69,190",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "aggs": {
+        "added": {
+         "sum": {
+          "field": "lines_added"
+         }
+        },
+        "removed": {
+         "sum": {
+          "field": "lines_removed"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      },
+      "files": {
+       "sum": {
+        "field": "files"
+       }
+      },
+      "lines_added": {
+       "sum": {
+        "field": "lines_added"
+       }
+      },
+      "lines_removed": {
+       "sum": {
+        "field": "lines_removed"
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no commits in window",
+   "notes": "Widen the window to compute line churn.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"lines_added\": {\n      \"sum\": {\n        \"field\": \"lines_added\"\n      }\n    },\n    \"lines_removed\": {\n      \"sum\": {\n        \"field\": \"lines_removed\"\n      }\n    },\n    \"files\": {\n      \"sum\": {\n        \"field\": \"files\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "+0 −0 across 0 commits / 0 files",
+     "store": "OpenSearch",
+     "title": "Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "code_lines",
+   "unavailable": false,
+   "unification": "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "aggs": {
+        "added": {
+         "sum": {
+          "field": "lines_added"
+         }
+        },
+        "removed": {
+         "sum": {
+          "field": "lines_removed"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      },
+      "files": {
+       "sum": {
+        "field": "files"
+       }
+      },
+      "lines_added": {
+       "sum": {
+        "field": "lines_added"
+       }
+      },
+      "lines_removed": {
+       "sum": {
+        "field": "lines_removed"
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "lines changed (last 90 days)",
+   "notes": "Sums GrimoireLab's per-commit ``lines_added`` and ``lines_removed``. Vendored or generated files inflate this — a one-line refactor can still touch thousands of lines if a lockfile lives in the repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"lines_added\": {\n      \"sum\": {\n        \"field\": \"lines_added\"\n      }\n    },\n    \"lines_removed\": {\n      \"sum\": {\n        \"field\": \"lines_removed\"\n      }\n    },\n    \"files\": {\n      \"sum\": {\n        \"field\": \"files\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "+48213 −20977 across 937 commits / 3120 files",
+     "store": "OpenSearch",
+     "title": "Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'code_lines' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"lines_added\": {\n        \"sum\": {\n          \"field\": \"lines_added\"\n        }\n      },\n      \"lines_removed\": {\n        \"sum\": {\n          \"field\": \"lines_removed\"\n        }\n      },\n      \"files\": {\n        \"sum\": {\n          \"field\": \"files\"\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"added\": {\n            \"sum\": {\n              \"field\": \"lines_added\"\n            }\n          },\n          \"removed\": {\n            \"sum\": {\n              \"field\": \"lines_removed\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '{added: (.raw.aggregations.lines_added.value // 0), removed: (.raw.aggregations.lines_removed.value // 0)}')\n\n# ── unification ──\nadded=$(echo \"$v1\" | jq '.added'); removed=$(echo \"$v1\" | jq '.removed')\nheadline=$(awk -v a=\"$added\" -v r=\"$removed\" 'BEGIN { printf(\"%\\047d\", a + r) }')\necho \"code_lines = $headline\"",
+    "js": "// Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"lines_added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"lines_removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        },\n        \"files\": {\n          \"sum\": {\n            \"field\": \"files\"\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"added\": {\n              \"sum\": {\n                \"field\": \"lines_added\"\n              }\n            },\n            \"removed\": {\n              \"sum\": {\n                \"field\": \"lines_removed\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = ({added: r1.raw?.aggregations?.lines_added?.value ?? 0, removed: r1.raw?.aggregations?.lines_removed?.value ?? 0});\n\n  // ── unification ──\n  const headline = (v1.added + v1.removed).toLocaleString();\n  console.log(`code_lines = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"lines_added\": {\n                \"sum\": {\n                    \"field\": \"lines_added\"\n                }\n            },\n            \"lines_removed\": {\n                \"sum\": {\n                    \"field\": \"lines_removed\"\n                }\n            },\n            \"files\": {\n                \"sum\": {\n                    \"field\": \"files\"\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"added\": {\n                        \"sum\": {\n                            \"field\": \"lines_added\"\n                        }\n                    },\n                    \"removed\": {\n                        \"sum\": {\n                            \"field\": \"lines_removed\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = (int(r1.get('raw', {}).get('aggregations', {}).get('lines_added', {}).get('value', 0)), int(r1.get('raw', {}).get('aggregations', {}).get('lines_removed', {}).get('value', 0)))\n\n# ── unification ──\nadded, removed = v1\nheadline = f'{added + removed:,}'\nprint(f\"code_lines = {headline}\")"
+   },
+   "secondary": "+48,213 added · −20,977 removed · 937 commits · 3120 file-changes · ~73 lines / commit",
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 8933
+    },
+    {
+     "date": "2026-04",
+     "value": 4052
+    },
+    {
+     "date": "2026-05",
+     "value": 6235
+    },
+    {
+     "date": "2026-06",
+     "value": 7646
+    }
+   ],
+   "series_unit": "lines",
+   "slug": "code_lines",
+   "unavailable": false,
+   "unification": "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+   "value": "69,190",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "aggs": {
+        "added": {
+         "sum": {
+          "field": "lines_added"
+         }
+        },
+        "removed": {
+         "sum": {
+          "field": "lines_removed"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      },
+      "files": {
+       "sum": {
+        "field": "files"
+       }
+      },
+      "lines_added": {
+       "sum": {
+        "field": "lines_added"
+       }
+      },
+      "lines_removed": {
+       "sum": {
+        "field": "lines_removed"
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"lines_added\": {\n      \"sum\": {\n        \"field\": \"lines_added\"\n      }\n    },\n    \"lines_removed\": {\n      \"sum\": {\n        \"field\": \"lines_removed\"\n      }\n    },\n    \"files\": {\n      \"sum\": {\n        \"field\": \"files\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Lines added + removed on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "code_lines",
+   "unavailable": false,
+   "unification": "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "aggs": {
+        "added": {
+         "sum": {
+          "field": "lines_added"
+         }
+        },
+        "removed": {
+         "sum": {
+          "field": "lines_removed"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      },
+      "files": {
+       "sum": {
+        "field": "files"
+       }
+      },
+      "lines_added": {
+       "sum": {
+        "field": "lines_added"
+       }
+      },
+      "lines_removed": {
+       "sum": {
+        "field": "lines_removed"
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"lines_added\": {\n      \"sum\": {\n        \"field\": \"lines_added\"\n      }\n    },\n    \"lines_removed\": {\n      \"sum\": {\n        \"field\": \"lines_removed\"\n      }\n    },\n    \"files\": {\n      \"sum\": {\n        \"field\": \"files\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Lines added + removed on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "code_lines",
+   "unavailable": false,
+   "unification": "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "aggs": {
+        "added": {
+         "sum": {
+          "field": "lines_added"
+         }
+        },
+        "removed": {
+         "sum": {
+          "field": "lines_removed"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      },
+      "files": {
+       "sum": {
+        "field": "files"
+       }
+      },
+      "lines_added": {
+       "sum": {
+        "field": "lines_added"
+       }
+      },
+      "lines_removed": {
+       "sum": {
+        "field": "lines_removed"
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "lines changed (last 90 days)",
+   "notes": "Sums GrimoireLab's per-commit ``lines_added`` and ``lines_removed``. Vendored or generated files inflate this — a one-line refactor can still touch thousands of lines if a lockfile lives in the repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"lines_added\": {\n      \"sum\": {\n        \"field\": \"lines_added\"\n      }\n    },\n    \"lines_removed\": {\n      \"sum\": {\n        \"field\": \"lines_removed\"\n      }\n    },\n    \"files\": {\n      \"sum\": {\n        \"field\": \"files\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "+12 −0 across 3 commits / 2 files",
+     "store": "OpenSearch",
+     "title": "Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'code_lines' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"lines_added\": {\n        \"sum\": {\n          \"field\": \"lines_added\"\n        }\n      },\n      \"lines_removed\": {\n        \"sum\": {\n          \"field\": \"lines_removed\"\n        }\n      },\n      \"files\": {\n        \"sum\": {\n          \"field\": \"files\"\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"added\": {\n            \"sum\": {\n              \"field\": \"lines_added\"\n            }\n          },\n          \"removed\": {\n            \"sum\": {\n              \"field\": \"lines_removed\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '{added: (.raw.aggregations.lines_added.value // 0), removed: (.raw.aggregations.lines_removed.value // 0)}')\n\n# ── unification ──\nadded=$(echo \"$v1\" | jq '.added'); removed=$(echo \"$v1\" | jq '.removed')\nheadline=$(awk -v a=\"$added\" -v r=\"$removed\" 'BEGIN { printf(\"%\\047d\", a + r) }')\necho \"code_lines = $headline\"",
+    "js": "// Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"lines_added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"lines_removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        },\n        \"files\": {\n          \"sum\": {\n            \"field\": \"files\"\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"added\": {\n              \"sum\": {\n                \"field\": \"lines_added\"\n              }\n            },\n            \"removed\": {\n              \"sum\": {\n                \"field\": \"lines_removed\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = ({added: r1.raw?.aggregations?.lines_added?.value ?? 0, removed: r1.raw?.aggregations?.lines_removed?.value ?? 0});\n\n  // ── unification ──\n  const headline = (v1.added + v1.removed).toLocaleString();\n  console.log(`code_lines = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"lines_added\": {\n                \"sum\": {\n                    \"field\": \"lines_added\"\n                }\n            },\n            \"lines_removed\": {\n                \"sum\": {\n                    \"field\": \"lines_removed\"\n                }\n            },\n            \"files\": {\n                \"sum\": {\n                    \"field\": \"files\"\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"added\": {\n                        \"sum\": {\n                            \"field\": \"lines_added\"\n                        }\n                    },\n                    \"removed\": {\n                        \"sum\": {\n                            \"field\": \"lines_removed\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = (int(r1.get('raw', {}).get('aggregations', {}).get('lines_added', {}).get('value', 0)), int(r1.get('raw', {}).get('aggregations', {}).get('lines_removed', {}).get('value', 0)))\n\n# ── unification ──\nadded, removed = v1\nheadline = f'{added + removed:,}'\nprint(f\"code_lines = {headline}\")"
+   },
+   "secondary": "+12 added · −0 removed · 3 commits · 2 file-changes · ~4 lines / commit",
+   "series": [
+    {
+     "date": "2026-06",
+     "value": 8933
+    }
+   ],
+   "series_unit": "lines",
+   "slug": "code_lines",
+   "unavailable": false,
+   "unification": "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+   "value": "12",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_month": {
+       "aggs": {
+        "added": {
+         "sum": {
+          "field": "lines_added"
+         }
+        },
+        "removed": {
+         "sum": {
+          "field": "lines_removed"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      },
+      "files": {
+       "sum": {
+        "field": "files"
+       }
+      },
+      "lines_added": {
+       "sum": {
+        "field": "lines_added"
+       }
+      },
+      "lines_removed": {
+       "sum": {
+        "field": "lines_removed"
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "lines changed (last 90 days)",
+   "notes": "Sums GrimoireLab's per-commit ``lines_added`` and ``lines_removed``. Vendored or generated files inflate this — a one-line refactor can still touch thousands of lines if a lockfile lives in the repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"lines_added\": {\n      \"sum\": {\n        \"field\": \"lines_added\"\n      }\n    },\n    \"lines_removed\": {\n      \"sum\": {\n        \"field\": \"lines_removed\"\n      }\n    },\n    \"files\": {\n      \"sum\": {\n        \"field\": \"files\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "+48213 −20977 across 937 commits / 3120 files",
+     "store": "OpenSearch",
+     "title": "Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'code_lines' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"lines_added\": {\n        \"sum\": {\n          \"field\": \"lines_added\"\n        }\n      },\n      \"lines_removed\": {\n        \"sum\": {\n          \"field\": \"lines_removed\"\n        }\n      },\n      \"files\": {\n        \"sum\": {\n          \"field\": \"files\"\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"added\": {\n            \"sum\": {\n              \"field\": \"lines_added\"\n            }\n          },\n          \"removed\": {\n            \"sum\": {\n              \"field\": \"lines_removed\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '{added: (.raw.aggregations.lines_added.value // 0), removed: (.raw.aggregations.lines_removed.value // 0)}')\n\n# ── unification ──\nadded=$(echo \"$v1\" | jq '.added'); removed=$(echo \"$v1\" | jq '.removed')\nheadline=$(awk -v a=\"$added\" -v r=\"$removed\" 'BEGIN { printf(\"%\\047d\", a + r) }')\necho \"code_lines = $headline\"",
+    "js": "// Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"lines_added\": {\n          \"sum\": {\n            \"field\": \"lines_added\"\n          }\n        },\n        \"lines_removed\": {\n          \"sum\": {\n            \"field\": \"lines_removed\"\n          }\n        },\n        \"files\": {\n          \"sum\": {\n            \"field\": \"files\"\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"added\": {\n              \"sum\": {\n                \"field\": \"lines_added\"\n              }\n            },\n            \"removed\": {\n              \"sum\": {\n                \"field\": \"lines_removed\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = ({added: r1.raw?.aggregations?.lines_added?.value ?? 0, removed: r1.raw?.aggregations?.lines_removed?.value ?? 0});\n\n  // ── unification ──\n  const headline = (v1.added + v1.removed).toLocaleString();\n  console.log(`code_lines = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'code_lines' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Lines changed on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"lines_added\": {\n                \"sum\": {\n                    \"field\": \"lines_added\"\n                }\n            },\n            \"lines_removed\": {\n                \"sum\": {\n                    \"field\": \"lines_removed\"\n                }\n            },\n            \"files\": {\n                \"sum\": {\n                    \"field\": \"files\"\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"added\": {\n                        \"sum\": {\n                            \"field\": \"lines_added\"\n                        }\n                    },\n                    \"removed\": {\n                        \"sum\": {\n                            \"field\": \"lines_removed\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = (int(r1.get('raw', {}).get('aggregations', {}).get('lines_added', {}).get('value', 0)), int(r1.get('raw', {}).get('aggregations', {}).get('lines_removed', {}).get('value', 0)))\n\n# ── unification ──\nadded, removed = v1\nheadline = f'{added + removed:,}'\nprint(f\"code_lines = {headline}\")"
+   },
+   "secondary": "+48,213 added · −20,977 removed · 937 commits · 3120 file-changes · ~73 lines / commit",
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 8933
+    },
+    {
+     "date": "2026-04",
+     "value": 4052
+    },
+    {
+     "date": "2026-05",
+     "value": 6235
+    },
+    {
+     "date": "2026-06",
+     "value": 7646
+    }
+   ],
+   "series_unit": "lines",
+   "slug": "code_lines",
+   "unavailable": false,
+   "unification": "`sum(lines_added) + sum(lines_removed)` across commits in window from **OpenSearch**. Monthly churn histogram drives the sparkline.",
+   "value": "69,190",
+   "visual": null
+  }
+ }
+}

@@ -9,6 +9,17 @@ from pydantic import BaseModel, ConfigDict, Field
 from open_pulse.services.config import ServicesConfig
 
 
+DEFAULT_MAX_FAILURE_RATIO = 0.05
+"""Default share of a step's items that may fail before the step fails.
+
+Not ``0``: real crawls routinely contain a few entities that can never be
+extracted (deleted / private / renamed repos), and a strict default would
+fail every such quest forever — hiding the downstream steps' data too.
+Not large either: above 5% the output is not "complete with a few known
+gaps" any more. Set ``max_failure_ratio: 0`` on a step for strict runs.
+"""
+
+
 class RetryConfig(BaseModel):
     """Retry behaviour applied to each pipeline step."""
 
@@ -189,11 +200,20 @@ class MetadataExtractorStepConfig(StepConfig):
     graph idempotently. Ignored when ``stream_named_graph`` is set
     explicitly (literal URI wins over derivation)."""
     publish_to_default: bool | None = None
-    """At the end of the step, ``COPY`` the named graph contents to the
-    default graph. Use this to keep ``default`` pointing at the most
-    recent canonical snapshot. ``None`` (default) means the step picks
-    based on ``v2_agent_runtime`` — ``hybrid`` publishes, anything else
-    doesn't. ``True`` / ``False`` is an explicit override."""
+    """At the end of the step, merge the named graph into the default
+    graph with SPARQL ``ADD`` (additive — existing default-graph triples
+    are kept). Skipped when any entity failed to extract or upload.
+    ``None`` (default) means the step picks based on
+    ``v2_agent_runtime`` — ``hybrid`` publishes, anything else doesn't.
+    ``True`` / ``False`` is an explicit override."""
+    max_failure_ratio: float = Field(default=DEFAULT_MAX_FAILURE_RATIO, ge=0.0, le=1.0)
+    """Share of the in-scope entities that may be left failed (extraction
+    error, or — with ``stream_to_sparql`` — a failed SPARQL push) before
+    the step itself fails and is *not* checkpointed. ``0`` is strict (any
+    failure fails the step), ``1`` never fails on item errors. The
+    denominator is every entity in scope, including ones skipped because
+    an earlier run already produced them. Failed items are always listed
+    in ``<output_dir>.metadata_extractor.failed.json``."""
 
 
 class SparqlUploadStepConfig(StepConfig):
@@ -217,9 +237,17 @@ class SparqlUploadStepConfig(StepConfig):
     ``"hybrid"``, ``"rule_based"``, ``"llm-inference"``). Ignored when
     ``named_graph`` is set."""
     publish_to_default: bool | None = None
-    """After upload, ``COPY`` the named graph contents to the default
-    graph. ``None`` means "auto" — publishes when ``runtime`` is
-    ``hybrid``; explicit ``True`` / ``False`` overrides."""
+    """After upload, merge the named graph into the default graph with
+    SPARQL ``ADD`` (additive — existing default-graph triples are kept).
+    Skipped when any file failed to upload. ``None`` means "auto" —
+    publishes when ``runtime`` is ``hybrid``; explicit ``True`` /
+    ``False`` overrides."""
+    max_failure_ratio: float = Field(default=DEFAULT_MAX_FAILURE_RATIO, ge=0.0, le=1.0)
+    """Share of the files in ``input_dir`` that may fail to upload before
+    the step itself fails and is *not* checkpointed. ``0`` is strict,
+    ``1`` never fails on item errors. Failed files are always listed in
+    ``<input_dir>.sparql_upload.failed.json``; a retry attempt or a
+    ``--resume`` run re-uploads only those (plus files changed since)."""
 
 
 class ApplyGrimoireProjectsStepConfig(StepConfig):

@@ -5,6 +5,78 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.3](https://github.com/sdsc-ordes/open-pulse/compare/v2.2.2...v2.2.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **chaoss:** metric labels, footers, example pills and reproduce recipes ([#275](https://github.com/sdsc-ordes/open-pulse/issues/275)) ([624f818](https://github.com/sdsc-ordes/open-pulse/commit/624f818ae7d0f1086684d95263c3f3e7fd64b51a))
+
+
+### Documentation
+
+* **agents:** add task playbooks under .agents/skills ([#272](https://github.com/sdsc-ordes/open-pulse/issues/272)) ([c5574c8](https://github.com/sdsc-ordes/open-pulse/commit/c5574c8a1fcbdaedfbaeb853efea6ec51788394e))
+
+## [2.2.2](https://github.com/sdsc-ordes/open-pulse/compare/v2.2.1...v2.2.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **hub:** enforce reader-token graph scope everywhere; one SPARQL client ([#266](https://github.com/sdsc-ordes/open-pulse/issues/266)) ([474bd57](https://github.com/sdsc-ordes/open-pulse/commit/474bd57d11d54430e818bef71686f30ee52fd650))
+* **hub:** stats history 1h/6h range filter; open app.db through one module ([#265](https://github.com/sdsc-ordes/open-pulse/issues/265)) ([d9cf31e](https://github.com/sdsc-ordes/open-pulse/commit/d9cf31ec8d559f4e5dbd0c83547c24987ba3943e))
+
+
+### Documentation
+
+* **agents:** document the modules added in 2.2.1 and 2.2.2 ([#269](https://github.com/sdsc-ordes/open-pulse/issues/269)) ([5050a0f](https://github.com/sdsc-ordes/open-pulse/commit/5050a0f8a299c4684182510a9d512e6672cba35d))
+
+## [2.2.1](https://github.com/sdsc-ordes/open-pulse/compare/v2.2.0...v2.2.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* correct wrong numbers in CHAOSS metrics, project roll-ups and pipeline run status ([#263](https://github.com/sdsc-ordes/open-pulse/issues/263)) ([2eaef9d](https://github.com/sdsc-ordes/open-pulse/commit/2eaef9d1eb21924769b0290380ca978c97fdf6c8))
+* **release:** keep image archives out of the sdist ([#261](https://github.com/sdsc-ordes/open-pulse/issues/261)) ([2508a77](https://github.com/sdsc-ordes/open-pulse/commit/2508a7743b69f8dbec07f100ea09b8fcb299c126))
+
+## [2.2.0](https://github.com/sdsc-ordes/open-pulse/compare/v2.1.0...v2.2.0) (2026-12-14)
+
+
+### Features
+
+* **applier:** auto-derive github:issue/pull/repo from git on apply ([#223](https://github.com/sdsc-ordes/open-pulse/issues/223)) ([ecea7cf](https://github.com/sdsc-ordes/open-pulse/commit/ecea7cfbe1b4a19f326d2b52224e7b5dce75f8b6))
+* **docs:** serve the docs at /docs and add a non-expert "What's inside" tour ([#232](https://github.com/sdsc-ordes/open-pulse/issues/232)) ([13d892e](https://github.com/sdsc-ordes/open-pulse/commit/13d892e080400b74f89ae884969a10eb73f9cec8))
+* **hub:** 90-day retention for token activity, with rolled-up totals ([#215](https://github.com/sdsc-ordes/open-pulse/issues/215)) ([70b861a](https://github.com/sdsc-ordes/open-pulse/commit/70b861a3e5f503d0bb2da5a45d496369f7dbab3b))
+* **hub:** API v1 deprecation harness + design spec (phase 1) ([#216](https://github.com/sdsc-ordes/open-pulse/issues/216)) ([26b2319](https://github.com/sdsc-ordes/open-pulse/commit/26b231938fbd663baa6ad607f1de5166539d637a))
+* **hub:** EVERSE indicators via OpenSSF Scorecard + coverage mapping ([#225](https://github.com/sdsc-ordes/open-pulse/issues/225)) ([bf4c162](https://github.com/sdsc-ordes/open-pulse/commit/bf4c162e1bc2dfe5c29762f088da8708c87be6a5))
+* **hub:** log full request path + console query text per reader token ([#214](https://github.com/sdsc-ordes/open-pulse/issues/214)) ([4745f2a](https://github.com/sdsc-ordes/open-pulse/commit/4745f2a9b92994be68e2925899eada3a399f46f5))
+* **hub:** MCP endpoint at /mcp for token-authenticated agents ([#259](https://github.com/sdsc-ordes/open-pulse/issues/259)) ([5a12c56](https://github.com/sdsc-ordes/open-pulse/commit/5a12c56373bb4188d5653c8fd86a1b3c39952dc1))
+* **hub:** SPARQL proxy accepts hub reader tokens via forward_auth ([#217](https://github.com/sdsc-ordes/open-pulse/issues/217)) ([f75b5da](https://github.com/sdsc-ordes/open-pulse/commit/f75b5da254153436fdd48430c4e2f4b43695fc15))
+* **infra:** provision the openpulse_reader OpenSearch role + user ([#220](https://github.com/sdsc-ordes/open-pulse/issues/220)) ([7cee69f](https://github.com/sdsc-ordes/open-pulse/commit/7cee69f1d6b798d9ab0b1c8c97301799d6a3664e))
+* **pipeline:** add single_group mode to apply_grimoire_projects ([#222](https://github.com/sdsc-ordes/open-pulse/issues/222)) ([07c3486](https://github.com/sdsc-ordes/open-pulse/commit/07c348636001e0e449aeee26ee673d7147fa428a))
+
+
+### Bug Fixes
+
+* **chaoss:** count distinct identities, not raw author/committer names ([#229](https://github.com/sdsc-ordes/open-pulse/issues/229)) ([5b026ab](https://github.com/sdsc-ordes/open-pulse/commit/5b026ab5ca2bdaf882f57aa7715ca97cab5e7563))
+* **deploy:** align op deploy with raw docker compose; ship an install guide ([#254](https://github.com/sdsc-ordes/open-pulse/issues/254)) ([79d6745](https://github.com/sdsc-ordes/open-pulse/commit/79d6745dd350a031390b1357f5954c24068675f0))
+* **edge-proxy:** redirect /docs to openpulse.science/docs ([#239](https://github.com/sdsc-ordes/open-pulse/issues/239)) ([3b2dfd7](https://github.com/sdsc-ordes/open-pulse/commit/3b2dfd7083f79e33401014279b6dfc87ae2d5d74))
+* **grimoirelab:** keep mordred alive, enrich GitHub issues, rotate its log ([#233](https://github.com/sdsc-ordes/open-pulse/issues/233)) ([44ece26](https://github.com/sdsc-ordes/open-pulse/commit/44ece26e9b452afba16656a2a62871fde5e6dd5e))
+* **grimoirelab:** raise nginx body limit so SortingHat unify works ([#228](https://github.com/sdsc-ordes/open-pulse/issues/228)) ([a02dd55](https://github.com/sdsc-ordes/open-pulse/commit/a02dd557f143e201f019688fbfa5e8591413b387))
+* **hub:** accept a JSON object as the OpenSearch DSL query ([#219](https://github.com/sdsc-ordes/open-pulse/issues/219)) ([cb36c29](https://github.com/sdsc-ordes/open-pulse/commit/cb36c298bee733faa21017597092c070f02ab4e1))
+* **hub:** accept DB reader tokens at the login form + add /version ([#213](https://github.com/sdsc-ordes/open-pulse/issues/213)) ([2be8133](https://github.com/sdsc-ordes/open-pulse/commit/2be8133483b27e2b1f7eb14db638bc424de30374))
+* **hub:** make extractor mutations admin-only (readers keep search) ([#221](https://github.com/sdsc-ordes/open-pulse/issues/221)) ([14b45da](https://github.com/sdsc-ordes/open-pulse/commit/14b45daf19cff2a9970d05c24b375f42cf660f00))
+* **hub:** security hardening, shared applier client, dead-code removal ([#252](https://github.com/sdsc-ordes/open-pulse/issues/252)) ([c3ba847](https://github.com/sdsc-ordes/open-pulse/commit/c3ba8470aca17aff86afeb34ca89f2c638f1b43c))
+* **infra:** don't publish the gimie sidecar to the host ([#218](https://github.com/sdsc-ordes/open-pulse/issues/218)) ([4d6fd6c](https://github.com/sdsc-ordes/open-pulse/commit/4d6fd6c4467f64ce29c4fb82748257c27ea5544e))
+* **ops:** additive default-graph publish, safer one-shots, compose hardening ([#256](https://github.com/sdsc-ordes/open-pulse/issues/256)) ([1416947](https://github.com/sdsc-ordes/open-pulse/commit/141694751873f42512fe6806b060a7eaa8807a17))
+* **sparql-proxy:** require a login for graph-store reads ([#257](https://github.com/sdsc-ordes/open-pulse/issues/257)) ([888e1b2](https://github.com/sdsc-ordes/open-pulse/commit/888e1b2ec5703cdb99603520346ac91b1aed22a1))
+
+
+### Documentation
+
+* **agents:** document the hub MCP endpoint ([#260](https://github.com/sdsc-ordes/open-pulse/issues/260)) ([019ee9f](https://github.com/sdsc-ordes/open-pulse/commit/019ee9f83cc900fcb1decaba3ae6c7d1a29aefa0))
+* **agents:** rewrite AGENTS.md for the current project ([#255](https://github.com/sdsc-ordes/open-pulse/issues/255)) ([1407e93](https://github.com/sdsc-ordes/open-pulse/commit/1407e93636dcfe083aba1faeadb6825f750648ad))
+* **reference:** EVERSE indicators — GME extraction spec ([#226](https://github.com/sdsc-ordes/open-pulse/issues/226)) ([ae59cdc](https://github.com/sdsc-ordes/open-pulse/commit/ae59cdc319838989ff12774d492cb94061383004))
+
 ## [2.1.0](https://github.com/sdsc-ordes/open-pulse/compare/v2.0.0...v2.1.0) (2026-07-09)
 
 ### Features

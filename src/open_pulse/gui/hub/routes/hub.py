@@ -38,7 +38,7 @@ from fastapi.responses import (
 )
 from fastapi.templating import Jinja2Templates
 
-from ..auth import get_settings, maybe_require_auth
+from ..auth import get_settings, maybe_require_auth, require_auth, require_writable
 from .. import tokens
 from ..knowledge import catalog as catalog_mod
 from ..knowledge import facets as facets_mod
@@ -65,6 +65,7 @@ templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 # Human-readable label for URL/IRI fact values (licence URLs, schema.org
 # types, repo/DOI pointers) so the facts card shows readable text, not raw
 # URLs. Defined in the resolver base alongside the predicate humaniser.
+from ..knowledge.ttl_cache import TTLCache  # noqa: E402
 from ..knowledge.resolvers.base import human_url_label as _human_url_label  # noqa: E402
 from ..knowledge.resolvers.base import maybe_narrate as _maybe_narrate  # noqa: E402
 from ..knowledge.resolvers.base import set_skip_narrative as _set_skip_narrative  # noqa: E402
@@ -76,7 +77,7 @@ def _url_host(url: str) -> str:
     """Bare host of a URL (``https://orcid.org/0000-… `` → ``orcid.org``),
     or ``""`` for a non-URL. Used to badge a value with its source."""
     m = re.match(r"^https?://([^/]+)", (url or "").strip(), re.I)
-    return m.group(1).lower().lstrip("www.") if m else ""
+    return m.group(1).lower().removeprefix("www.") if m else ""
 
 
 def _source_logo(url: str) -> str:
@@ -1539,7 +1540,11 @@ _CHAOSS_PANEL_SLUGS = (
     "licenses_declared",
 )
 _CHAOSS_PANEL_WINDOW = 3650  # match the dashboard default (≈all-time)
-_CHAOSS_PANEL_CACHE: dict[str, list[dict[str, Any]]] = {}
+# Bounded + expiring (it used to be neither). Only a complete, healthy panel
+# is stored: one where every headline metric computed and none came back
+# ``unavailable`` — a store outage must not be remembered as "0 contributors".
+_CHAOSS_PANEL_CACHE_TTL = 300.0
+_CHAOSS_PANEL_CACHE = TTLCache(ttl=_CHAOSS_PANEL_CACHE_TTL, maxsize=256)
 
 
 @router.get(
@@ -1573,7 +1578,10 @@ async def hub_chaoss(request: Request, ref: str) -> HTMLResponse:
     full = parsed.path
     canonical = parsed.canonical_url
 
-    metrics = _CHAOSS_PANEL_CACHE.get(canonical)
+    # Keyed by token scope too, so one caller's panel is never served to a
+    # caller with a narrower named-graph ceiling.
+    cache_key = (canonical, tuple(sorted(stores.get_scope_graphs())))
+    metrics = _CHAOSS_PANEL_CACHE.get(cache_key)
     if metrics is None:
 
         def _compute(slug: str) -> dict[str, Any] | None:
@@ -1593,15 +1601,17 @@ async def hub_chaoss(request: Request, ref: str) -> HTMLResponse:
                 "label": r.label,
                 "secondary": r.secondary,
                 "tone": r.headline_tone or "",
+                "unavailable": bool(r.unavailable),
+                "error": r.error,
             }
 
         results = await asyncio.gather(
             *(asyncio.to_thread(_compute, s) for s in _CHAOSS_PANEL_SLUGS)
         )
         metrics = [m for m in results if m]
-        if len(_CHAOSS_PANEL_CACHE) > 256:
-            _CHAOSS_PANEL_CACHE.clear()
-        _CHAOSS_PANEL_CACHE[canonical] = metrics
+        complete = len(metrics) == len(_CHAOSS_PANEL_SLUGS)
+        if complete and not any(m["unavailable"] for m in metrics):
+            _CHAOSS_PANEL_CACHE.set(cache_key, metrics)
 
     return templates.TemplateResponse(
         request,
@@ -1662,12 +1672,15 @@ def hub_presence(request: Request, ref: str) -> HTMLResponse:
 # ── Wanted-list mutations (small JSON API) ─────────────────────────────────
 
 
+# These change server-side state (launch crawler + GME/LLM jobs, edit the
+# backlog), so unlike the read surface above they are NOT opened up by
+# HUB_PUBLIC_KNOWLEDGE: always an authenticated admin, never when HUB_READONLY.
 api = APIRouter(prefix="/api/hub", tags=["hub"])
 
 
 @api.post(
     "/enrich/{ref:path}",
-    dependencies=[Depends(maybe_require_auth)],
+    dependencies=[Depends(require_auth), Depends(require_writable)],
 )
 def hub_enrich(ref: str) -> dict[str, str]:
     """Fire crawler + GME jobs for the URL.
@@ -1692,7 +1705,7 @@ def hub_enrich(ref: str) -> dict[str, str]:
 
 @api.post(
     "/wanted/{wanted_id}/resolve",
-    dependencies=[Depends(maybe_require_auth)],
+    dependencies=[Depends(require_auth), Depends(require_writable)],
 )
 def wanted_resolve(wanted_id: int) -> dict[str, str]:
     wanted.mark_resolved(get_settings().data_dir, wanted_id)
@@ -1701,7 +1714,7 @@ def wanted_resolve(wanted_id: int) -> dict[str, str]:
 
 @api.delete(
     "/wanted/{wanted_id}",
-    dependencies=[Depends(maybe_require_auth)],
+    dependencies=[Depends(require_auth), Depends(require_writable)],
 )
 def wanted_delete(wanted_id: int) -> dict[str, str]:
     wanted.delete_wanted(get_settings().data_dir, wanted_id)

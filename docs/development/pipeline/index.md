@@ -38,7 +38,7 @@ Steps run sequentially in this order. Each is enabled/disabled via
 | 2 | `frontier_extend` *(optional)* | Computes the unexplored frontier of an existing crawler graph, re-seeds the crawler with it, and merges the result back idempotently. |
 | 3 | `neo4j_upload` | Batched, idempotent Cypher `MERGE` of users / orgs / repos and their relationships (`OWNS`, `CONTRIBUTES_TO`, `DEPENDS_ON`, `STARRED`, `FORK_OF`, …). |
 | 4 | `metadata_extractor` | Sends each repo to the git-metadata-extractor (v2 async API; `v2_agent_runtime`: `rule_based` or `hybrid`), writes per-repo JSON-LD. Supports `extract_users` / `extract_orgs`, `include_internal_fields` (keeps `gme:`-namespaced signals), `max_workers`, and progressive `stream_to_sparql` uploads. |
-| 5 | `sparql_upload` | Loads the JSON-LD files into the SPARQL store via the Graph Store HTTP Protocol. With `auto_named_graph`, data lands in a monthly named graph `{base}/{YYYY-MM}/{runtime}`; `publish_to_default` mirrors it to the default graph (auto-on for `hybrid` runs). |
+| 5 | `sparql_upload` | Loads the JSON-LD files into the SPARQL store via the Graph Store HTTP Protocol. With `auto_named_graph`, data lands in a monthly named graph `{base}/{YYYY-MM}/{runtime}`; `publish_to_default` merges it into the default graph with an additive SPARQL `ADD` (auto-on for `hybrid` runs; skipped when any file failed, so a partial run never reaches the default graph). |
 | 6 | `apply_grimoire_projects` *(optional)* | Builds an owner-grouped `projects.json` from the Neo4j repos and POSTs it to the GrimoireLab projects-applier sidecar. |
 | 7 | `archive_outputs` *(optional)* | Zips the extractor output (CRC-verified, atomic write) into `data/hub/archives/`. |
 
@@ -48,9 +48,32 @@ Steps run sequentially in this order. Each is enabled/disabled via
   (`pipeline/config.py`); unknown keys are rejected.
 - **Retry.** Every step is wrapped with `quest.retry`
   (`max_attempts`, default 3; `backoff_seconds`, default 5).
-- **Checkpoint / resume.** Progress persists to
-  `.quest-checkpoints/<quest-name>.json`; `quest start --resume` skips
-  completed steps.
+- **Checkpoint / resume.** Progress persists (atomically) to
+  `.quest-checkpoints/<quest-name>.json`, together with a hash of each
+  completed step's effective config. `quest start --resume` skips a
+  step only when it completed *and* its YAML block is unchanged; an
+  edited step re-runs, and so does every step after it. Changes under
+  `quest.services` do not invalidate a step. A run that finishes marks
+  the checkpoint `complete`, so a later `--resume` reports
+  "Nothing to resume" instead of silently doing nothing; a run without
+  `--resume` always starts over. Checkpoints written before the hashes
+  existed are still read, and their steps are trusted as complete.
+- **Partial failures.** `metadata_extractor` and `sparql_upload` keep
+  going past individual item errors, but only up to
+  `max_failure_ratio` (default `0.05`; `0` = any failure fails the
+  step). The ratio is failed items over *all* items in the step's
+  scope, including those an earlier run already finished. Over the
+  limit, the step fails: it is retried, it is not checkpointed, and
+  `quest start` exits with code 1 and a summary naming the step.
+- **Failed-items file.** Each run of those two steps writes
+  `<dir>.<step>.failed.json` next to the step's data directory (for
+  example `.quest-artifacts/metadata-json.sparql_upload.failed.json`),
+  listing every item left failed, the stage (`extract` or `upload`)
+  and the error. The next run retries from it: the extractor
+  re-extracts entities with no output file and, with
+  `stream_to_sparql`, re-pushes entities that were extracted but not
+  uploaded; on a retry attempt or `--resume`, `sparql_upload` re-sends
+  only the listed files plus any file changed since.
 - **Services.** A run-scoped `ServiceContainer` is built from
   `quest.services` at start, injected into each step as
   `context["services"]`, and closed on exit (success or failure).

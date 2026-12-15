@@ -76,14 +76,17 @@
             <button type="button" class="chaoss-proj-help"
                     @click="openMetric(m)" title="How is this computed?">?</button>
             <div class="card-title" style="margin:0; font-size:13px;" x-text="m.name"></div>
-            <div class="cv" :class="m.aggregate.approx ? 'warn' : ''" x-text="fmt(m.aggregate.value)"></div>
-            <div class="card-meta" style="font-size:11px;">
-              <span x-text="m.aggregate.rule"></span>
-              · <span x-text="m.aggregate.n_with_value + '/' + m.aggregate.n_repos"></span> repos
+            <div class="cv" :class="m.aggregate.approx ? 'warn' : ''"
+                 :title="aggLabel(m.aggregate)" x-text="aggValue(m.aggregate)"></div>
+            <div class="card-meta" style="font-size:11px;" :title="aggTooltip(m.aggregate)">
+              <span x-text="aggLabel(m.aggregate)"></span>
               <span class="chaoss-approx" x-show="m.aggregate.approx"
                     :title="m.aggregate.approx_note">approx</span>
             </div>
-            <div class="card-meta" style="font-size:11px;" x-show="m.aggregate.rule === 'sum' && m.aggregate.mean !== null">
+            <div class="card-meta" style="font-size:11px;" :title="aggTooltip(m.aggregate)"
+                 x-show="m.aggregate.aggregation !== 'none'"
+                 x-text="aggCoverage(m.aggregate)"></div>
+            <div class="card-meta" style="font-size:11px;" x-show="m.aggregate.aggregation === 'sum' && m.aggregate.mean !== null">
               mean <span x-text="fmt1(m.aggregate.mean)"></span>
               · max <span x-text="fmt(m.aggregate.max)"></span>
             </div>
@@ -120,11 +123,18 @@
               <p style="margin:0 0 6px;">
                 We compute <strong x-text="detail && detail.name"></strong> for
                 <strong x-text="detail && detail.aggregate.n_repos"></strong> repositories in
-                <span class="mono" x-text="project"></span>, then combine them by
-                <strong x-text="detail && detail.aggregate.rule"></strong>
-                (<span x-text="detail && detail.aggregate.rule === 'mean' ? 'average across repos' : 'sum across repos'"></span>).
-                <span x-text="detail && detail.aggregate.n_with_value"></span> of
-                <span x-text="detail && detail.aggregate.n_repos"></span> repos returned a value.
+                <span class="mono" x-text="project"></span>.
+                <span x-show="detail && detail.aggregate.aggregation !== 'none'">
+                  The project value <strong x-text="detail && aggValue(detail.aggregate)"></strong> is the
+                  <strong x-text="detail && aggLabel(detail.aggregate)"></strong>
+                  (rule: <span class="mono" x-text="detail && detail.aggregate.aggregation"></span>).
+                  <span x-text="detail && detail.aggregate.repos_counted"></span> of
+                  <span x-text="detail && detail.aggregate.repos_total"></span> repos contributed a value;
+                  repositories where the metric could not be computed are left out.
+                </span>
+                <span x-show="detail && detail.aggregate.aggregation === 'none'">
+                  This metric has no meaningful project-level number — see the per-repository values below.
+                </span>
               </p>
               <p class="card-meta" style="margin:0;" x-show="detail && detail.aggregate.approx"
                  x-text="detail && detail.aggregate.approx_note"></p>
@@ -208,6 +218,31 @@ function chaossProject(init) {
       return Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2);
     },
     fmt1(v) { return (v === null || v === undefined) ? '—' : Number(v).toFixed(1); },
+    // Project value as formatted by the server for the metric's unit
+    // (percent, hours, "42 of 150 repos", …); falls back to the raw number.
+    aggValue(a) {
+      if (!a) return '—';
+      return (a.display !== undefined && a.display !== null) ? a.display : this.fmt(a.value);
+    },
+    // The aggregation applied, in words — so the number is interpretable.
+    aggLabel(a) {
+      if (!a) return '';
+      if (a.aggregation === 'none') return 'see per-repository values';
+      return a.label || a.aggregation || a.rule || '';
+    },
+    aggCoverage(a) {
+      if (!a) return '';
+      const counted = a.repos_counted ?? a.n_with_value;
+      const total = a.repos_total ?? a.n_repos;
+      return `${counted} of ${total} repos`;
+    },
+    aggTooltip(a) {
+      if (!a) return '';
+      if (a.aggregation === 'none') return 'No project-level number for this metric — see per-repository values.';
+      let t = `Aggregation: ${this.aggLabel(a)}. ${this.aggCoverage(a)} contributed a value`;
+      if (a.repos_unavailable) t += ` (${a.repos_unavailable} could not be computed)`;
+      return t + '; repositories without a value are excluded.';
+    },
 
     // ── transparency modal ──────────────────────────────────────────
     detail: null,            // the metric whose modal is open
@@ -252,7 +287,7 @@ function chaossProject(init) {
     _flash(which) { this.copied = which; setTimeout(() => { if (this.copied === which) this.copied = ''; }, 1200); },
     copyValue() {
       if (!this.detail) return;
-      navigator.clipboard.writeText(String(this.fmt(this.detail.aggregate.value)));
+      navigator.clipboard.writeText(String(this.aggValue(this.detail.aggregate)));
       this._flash('val');
     },
     copyJson() {

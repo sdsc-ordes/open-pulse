@@ -1,0 +1,1207 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: sparql timeout; opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "A *new* contributor is one whose first contribution to this repo falls inside the window — not necessarily their first ever contribution to anything. Counts can differ between SPARQL and OpenSearch because the crawler deduplicates by GitHub login while GrimoireLab buckets by ``author_uuid`` (the SortingHat identity the *contributors* metric counts; ``author_name`` only where a commit has no uuid). Every author is read (paginated), not a top-N.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "SPARQL timeout",
+     "index": null,
+     "mode": null,
+     "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first",
+     "result_summary": "0 new contributors",
+     "store": "SPARQL",
+     "title": "Persons whose first contribution is after 2026-03-17"
+    },
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or empty",
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "First commit per author on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'new_contributors' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Persons whose Contribution to this repo has its FIRST activity\\n# inside the window. The crawler stamps every Contribution node\\n# with both first- and last- dates, so this is exact.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\\nSELECT ?login ?first WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib ;\\n          pulse:githubUsername ?login .\\n  ?contrib pulse:contributionTo ?repo ;\\n           pulse:firstContributionDate ?first .\\n  FILTER(?first >= \\\"2026-03-17T12:00:00+00:00\\\"^^xsd:dateTime)\\n}\\nORDER BY ?first\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r2\"; page_body=\"$body2\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\ncutoff_ms=$(python3 -c 'import datetime as d; print(int(d.datetime.fromisoformat(\"2026-03-17T12:00:00+00:00\").timestamp()*1000))')\nv2_count=$(echo \"$authors\" | jq --argjson c \"$cutoff_ms\" '[.[] | select((.first // 0) >= $c)] | length')\nif [ \"$v1\" -gt 0 ]; then headline=$v1; elif [ \"$v2_count\" -gt 0 ]; then headline=$v2_count; else headline=0; fi\necho \"new_contributors = $headline\"",
+    "js": "// Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Persons whose first contribution is after 2026-03-17 ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── trace 2: First commit per author on https://github.com/acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v2 = r2;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r2;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const cutoffMs = new Date('2026-03-17T12:00:00+00:00').getTime();\n  const v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\n  const headline = [v1, v2Count].find(v => v) || 0;\n  console.log(`new_contributors = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nquery1 = \"\"\"# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py ──\nbody2 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr2 = post('/api/databases/opensearch/query', body2)\nv2 = r2\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r2\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body2['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body2)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\ncutoff_ms = int(__import__('datetime').datetime.fromisoformat('2026-03-17T12:00:00+00:00').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)\nprint(f\"new_contributors = {headline}\")"
+   },
+   "secondary": "sparql timeout; opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "new_contributors",
+   "unavailable": true,
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2026-04-02",
+     "label": "newbie-one",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2026-05-20",
+     "label": "newbie-two",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2026-06-01",
+     "label": "newbie-three",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2026-04-16",
+     "label": "Dave Null",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "2026-05-16",
+     "label": "Erin Gray",
+     "source": "OpenSearch"
+    }
+   ],
+   "headline_tone": null,
+   "label": "last 90 days · SPARQL",
+   "notes": "A *new* contributor is one whose first contribution to this repo falls inside the window — not necessarily their first ever contribution to anything. Counts can differ between SPARQL and OpenSearch because the crawler deduplicates by GitHub login while GrimoireLab buckets by ``author_uuid`` (the SortingHat identity the *contributors* metric counts; ``author_name`` only where a commit has no uuid). Every author is read (paginated), not a top-N.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first",
+     "result_summary": "3 new contributors",
+     "store": "SPARQL",
+     "title": "Persons whose first contribution is after 2026-03-17"
+    },
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "2 new authors out of 8 total",
+     "store": "OpenSearch",
+     "title": "First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'new_contributors' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Persons whose Contribution to this repo has its FIRST activity\\n# inside the window. The crawler stamps every Contribution node\\n# with both first- and last- dates, so this is exact.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\\nSELECT ?login ?first WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib ;\\n          pulse:githubUsername ?login .\\n  ?contrib pulse:contributionTo ?repo ;\\n           pulse:firstContributionDate ?first .\\n  FILTER(?first >= \\\"2026-03-17T12:00:00+00:00\\\"^^xsd:dateTime)\\n}\\nORDER BY ?first\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r2\"; page_body=\"$body2\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\ncutoff_ms=$(python3 -c 'import datetime as d; print(int(d.datetime.fromisoformat(\"2026-03-17T12:00:00+00:00\").timestamp()*1000))')\nv2_count=$(echo \"$authors\" | jq --argjson c \"$cutoff_ms\" '[.[] | select((.first // 0) >= $c)] | length')\nif [ \"$v1\" -gt 0 ]; then headline=$v1; elif [ \"$v2_count\" -gt 0 ]; then headline=$v2_count; else headline=0; fi\necho \"new_contributors = $headline\"",
+    "js": "// Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Persons whose first contribution is after 2026-03-17 ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\n  const r2 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v2 = r2;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r2;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const cutoffMs = new Date('2026-03-17T12:00:00+00:00').getTime();\n  const v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\n  const headline = [v1, v2Count].find(v => v) || 0;\n  console.log(`new_contributors = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nquery1 = \"\"\"# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr2 = post('/api/databases/opensearch/query', body2)\nv2 = r2\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r2\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body2['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body2)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\ncutoff_ms = int(__import__('datetime').datetime.fromisoformat('2026-03-17T12:00:00+00:00').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)\nprint(f\"new_contributors = {headline}\")"
+   },
+   "secondary": "SPARQL: 3 · OpenSearch: 2",
+   "series": [],
+   "series_unit": "events",
+   "slug": "new_contributors",
+   "unavailable": false,
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+   "value": "3",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2024-06-15T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2026-04-02",
+     "label": "newbie-one",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2026-05-20",
+     "label": "newbie-two",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2026-06-01",
+     "label": "newbie-three",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2024-07-15",
+     "label": "Bob Stone",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "2025-05-11",
+     "label": "Carol Danvers",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "2026-04-16",
+     "label": "Dave Null",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "2025-01-31",
+     "label": "dependabot[bot]",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "2026-05-16",
+     "label": "Erin Gray",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "2025-08-19",
+     "label": "Frank Ocean",
+     "source": "OpenSearch"
+    }
+   ],
+   "headline_tone": null,
+   "label": "last 730 days · SPARQL",
+   "notes": "A *new* contributor is one whose first contribution to this repo falls inside the window — not necessarily their first ever contribution to anything. Counts can differ between SPARQL and OpenSearch because the crawler deduplicates by GitHub login while GrimoireLab buckets by ``author_uuid`` (the SortingHat identity the *contributors* metric counts; ``author_name`` only where a commit has no uuid). Every author is read (paginated), not a top-N.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2024-06-15T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first",
+     "result_summary": "3 new contributors",
+     "store": "SPARQL",
+     "title": "Persons whose first contribution is after 2024-06-15"
+    },
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "6 new authors out of 8 total",
+     "store": "OpenSearch",
+     "title": "First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2024-06-15 client-side"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'new_contributors' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Persons whose first contribution is after 2024-06-15 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Persons whose Contribution to this repo has its FIRST activity\\n# inside the window. The crawler stamps every Contribution node\\n# with both first- and last- dates, so this is exact.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\\nSELECT ?login ?first WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib ;\\n          pulse:githubUsername ?login .\\n  ?contrib pulse:contributionTo ?repo ;\\n           pulse:firstContributionDate ?first .\\n  FILTER(?first >= \\\"2024-06-15T12:00:00+00:00\\\"^^xsd:dateTime)\\n}\\nORDER BY ?first\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2024-06-15 client-side ──\nbody2=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r2\"; page_body=\"$body2\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\ncutoff_ms=$(python3 -c 'import datetime as d; print(int(d.datetime.fromisoformat(\"2024-06-15T12:00:00+00:00\").timestamp()*1000))')\nv2_count=$(echo \"$authors\" | jq --argjson c \"$cutoff_ms\" '[.[] | select((.first // 0) >= $c)] | length')\nif [ \"$v1\" -gt 0 ]; then headline=$v1; elif [ \"$v2_count\" -gt 0 ]; then headline=$v2_count; else headline=0; fi\necho \"new_contributors = $headline\"",
+    "js": "// Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Persons whose first contribution is after 2024-06-15 ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2024-06-15T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2024-06-15 client-side ──\n  const r2 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v2 = r2;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r2;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const cutoffMs = new Date('2024-06-15T12:00:00+00:00').getTime();\n  const v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\n  const headline = [v1, v2Count].find(v => v) || 0;\n  console.log(`new_contributors = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Persons whose first contribution is after 2024-06-15 ──\nquery1 = \"\"\"# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2024-06-15T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2024-06-15 client-side ──\nbody2 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr2 = post('/api/databases/opensearch/query', body2)\nv2 = r2\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r2\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body2['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body2)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\ncutoff_ms = int(__import__('datetime').datetime.fromisoformat('2024-06-15T12:00:00+00:00').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)\nprint(f\"new_contributors = {headline}\")"
+   },
+   "secondary": "SPARQL: 3 · OpenSearch: 6",
+   "series": [],
+   "series_unit": "events",
+   "slug": "new_contributors",
+   "unavailable": false,
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+   "value": "3",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "last 90 days · SPARQL",
+   "notes": "A *new* contributor is one whose first contribution to this repo falls inside the window — not necessarily their first ever contribution to anything. Counts can differ between SPARQL and OpenSearch because the crawler deduplicates by GitHub login while GrimoireLab buckets by ``author_uuid`` (the SortingHat identity the *contributors* metric counts; ``author_name`` only where a commit has no uuid). Every author is read (paginated), not a top-N.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first",
+     "result_summary": "0 new contributors",
+     "store": "SPARQL",
+     "title": "Persons whose first contribution is after 2026-03-17"
+    },
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 new authors out of 0 total",
+     "store": "OpenSearch",
+     "title": "First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'new_contributors' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Persons whose Contribution to this repo has its FIRST activity\\n# inside the window. The crawler stamps every Contribution node\\n# with both first- and last- dates, so this is exact.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\\nSELECT ?login ?first WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib ;\\n          pulse:githubUsername ?login .\\n  ?contrib pulse:contributionTo ?repo ;\\n           pulse:firstContributionDate ?first .\\n  FILTER(?first >= \\\"2026-03-17T12:00:00+00:00\\\"^^xsd:dateTime)\\n}\\nORDER BY ?first\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r2\"; page_body=\"$body2\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\ncutoff_ms=$(python3 -c 'import datetime as d; print(int(d.datetime.fromisoformat(\"2026-03-17T12:00:00+00:00\").timestamp()*1000))')\nv2_count=$(echo \"$authors\" | jq --argjson c \"$cutoff_ms\" '[.[] | select((.first // 0) >= $c)] | length')\nif [ \"$v1\" -gt 0 ]; then headline=$v1; elif [ \"$v2_count\" -gt 0 ]; then headline=$v2_count; else headline=0; fi\necho \"new_contributors = $headline\"",
+    "js": "// Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Persons whose first contribution is after 2026-03-17 ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\n  const r2 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v2 = r2;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r2;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const cutoffMs = new Date('2026-03-17T12:00:00+00:00').getTime();\n  const v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\n  const headline = [v1, v2Count].find(v => v) || 0;\n  console.log(`new_contributors = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nquery1 = \"\"\"# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr2 = post('/api/databases/opensearch/query', body2)\nv2 = r2\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r2\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body2['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body2)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\ncutoff_ms = int(__import__('datetime').datetime.fromisoformat('2026-03-17T12:00:00+00:00').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)\nprint(f\"new_contributors = {headline}\")"
+   },
+   "secondary": "SPARQL: 0 · OpenSearch: 0",
+   "series": [],
+   "series_unit": "events",
+   "slug": "new_contributors",
+   "unavailable": false,
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2026-04-02",
+     "label": "newbie-one",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2026-05-20",
+     "label": "newbie-two",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2026-06-01",
+     "label": "newbie-three",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "last 90 days · SPARQL",
+   "notes": "A *new* contributor is one whose first contribution to this repo falls inside the window — not necessarily their first ever contribution to anything. Counts can differ between SPARQL and OpenSearch because the crawler deduplicates by GitHub login while GrimoireLab buckets by ``author_uuid`` (the SortingHat identity the *contributors* metric counts; ``author_name`` only where a commit has no uuid). Every author is read (paginated), not a top-N.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first",
+     "result_summary": "3 new contributors",
+     "store": "SPARQL",
+     "title": "Persons whose first contribution is after 2026-03-17"
+    },
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 new authors out of 12 total",
+     "store": "OpenSearch",
+     "title": "First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'new_contributors' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Persons whose Contribution to this repo has its FIRST activity\\n# inside the window. The crawler stamps every Contribution node\\n# with both first- and last- dates, so this is exact.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\\nSELECT ?login ?first WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib ;\\n          pulse:githubUsername ?login .\\n  ?contrib pulse:contributionTo ?repo ;\\n           pulse:firstContributionDate ?first .\\n  FILTER(?first >= \\\"2026-03-17T12:00:00+00:00\\\"^^xsd:dateTime)\\n}\\nORDER BY ?first\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r2\"; page_body=\"$body2\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\ncutoff_ms=$(python3 -c 'import datetime as d; print(int(d.datetime.fromisoformat(\"2026-03-17T12:00:00+00:00\").timestamp()*1000))')\nv2_count=$(echo \"$authors\" | jq --argjson c \"$cutoff_ms\" '[.[] | select((.first // 0) >= $c)] | length')\nif [ \"$v1\" -gt 0 ]; then headline=$v1; elif [ \"$v2_count\" -gt 0 ]; then headline=$v2_count; else headline=0; fi\necho \"new_contributors = $headline\"",
+    "js": "// Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Persons whose first contribution is after 2026-03-17 ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\n  const r2 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v2 = r2;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r2;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const cutoffMs = new Date('2026-03-17T12:00:00+00:00').getTime();\n  const v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\n  const headline = [v1, v2Count].find(v => v) || 0;\n  console.log(`new_contributors = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nquery1 = \"\"\"# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr2 = post('/api/databases/opensearch/query', body2)\nv2 = r2\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r2\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body2['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body2)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\ncutoff_ms = int(__import__('datetime').datetime.fromisoformat('2026-03-17T12:00:00+00:00').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)\nprint(f\"new_contributors = {headline}\")"
+   },
+   "secondary": "SPARQL: 3 · OpenSearch: 0",
+   "series": [],
+   "series_unit": "events",
+   "slug": "new_contributors",
+   "unavailable": false,
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+   "value": "3",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2026-04-02",
+     "label": "newbie-one",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2026-05-20",
+     "label": "newbie-two",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2026-06-01",
+     "label": "newbie-three",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "last 90 days · SPARQL",
+   "notes": "A *new* contributor is one whose first contribution to this repo falls inside the window — not necessarily their first ever contribution to anything. Counts can differ between SPARQL and OpenSearch because the crawler deduplicates by GitHub login while GrimoireLab buckets by ``author_uuid`` (the SortingHat identity the *contributors* metric counts; ``author_name`` only where a commit has no uuid). Every author is read (paginated), not a top-N.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first",
+     "result_summary": "3 new contributors",
+     "store": "SPARQL",
+     "title": "Persons whose first contribution is after 2026-03-17"
+    },
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or empty",
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "First commit per author on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'new_contributors' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Persons whose Contribution to this repo has its FIRST activity\\n# inside the window. The crawler stamps every Contribution node\\n# with both first- and last- dates, so this is exact.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\\nSELECT ?login ?first WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib ;\\n          pulse:githubUsername ?login .\\n  ?contrib pulse:contributionTo ?repo ;\\n           pulse:firstContributionDate ?first .\\n  FILTER(?first >= \\\"2026-03-17T12:00:00+00:00\\\"^^xsd:dateTime)\\n}\\nORDER BY ?first\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r2\"; page_body=\"$body2\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\ncutoff_ms=$(python3 -c 'import datetime as d; print(int(d.datetime.fromisoformat(\"2026-03-17T12:00:00+00:00\").timestamp()*1000))')\nv2_count=$(echo \"$authors\" | jq --argjson c \"$cutoff_ms\" '[.[] | select((.first // 0) >= $c)] | length')\nif [ \"$v1\" -gt 0 ]; then headline=$v1; elif [ \"$v2_count\" -gt 0 ]; then headline=$v2_count; else headline=0; fi\necho \"new_contributors = $headline\"",
+    "js": "// Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Persons whose first contribution is after 2026-03-17 ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── trace 2: First commit per author on https://github.com/acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v2 = r2;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r2;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const cutoffMs = new Date('2026-03-17T12:00:00+00:00').getTime();\n  const v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\n  const headline = [v1, v2Count].find(v => v) || 0;\n  console.log(`new_contributors = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nquery1 = \"\"\"# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py ──\nbody2 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr2 = post('/api/databases/opensearch/query', body2)\nv2 = r2\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r2\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body2['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body2)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\ncutoff_ms = int(__import__('datetime').datetime.fromisoformat('2026-03-17T12:00:00+00:00').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)\nprint(f\"new_contributors = {headline}\")"
+   },
+   "secondary": "SPARQL: 3",
+   "series": [],
+   "series_unit": "events",
+   "slug": "new_contributors",
+   "unavailable": false,
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+   "value": "3",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "Couldn't reach either store with first-contribution data.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "index": null,
+     "mode": null,
+     "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Persons whose first contribution is after 2026-03-17"
+    },
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or empty",
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "First commit per author on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "new_contributors",
+   "unavailable": false,
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2026-05-26",
+     "label": "Solo Dev",
+     "source": "OpenSearch"
+    }
+   ],
+   "headline_tone": null,
+   "label": "last 90 days · OpenSearch",
+   "notes": "A *new* contributor is one whose first contribution to this repo falls inside the window — not necessarily their first ever contribution to anything. Counts can differ between SPARQL and OpenSearch because the crawler deduplicates by GitHub login while GrimoireLab buckets by ``author_uuid`` (the SortingHat identity the *contributors* metric counts; ``author_name`` only where a commit has no uuid). Every author is read (paginated), not a top-N.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first",
+     "result_summary": "0 new contributors",
+     "store": "SPARQL",
+     "title": "Persons whose first contribution is after 2026-03-17"
+    },
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "1 new author out of 1 total",
+     "store": "OpenSearch",
+     "title": "First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'new_contributors' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Persons whose Contribution to this repo has its FIRST activity\\n# inside the window. The crawler stamps every Contribution node\\n# with both first- and last- dates, so this is exact.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\\nSELECT ?login ?first WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib ;\\n          pulse:githubUsername ?login .\\n  ?contrib pulse:contributionTo ?repo ;\\n           pulse:firstContributionDate ?first .\\n  FILTER(?first >= \\\"2026-03-17T12:00:00+00:00\\\"^^xsd:dateTime)\\n}\\nORDER BY ?first\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r2\"; page_body=\"$body2\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\ncutoff_ms=$(python3 -c 'import datetime as d; print(int(d.datetime.fromisoformat(\"2026-03-17T12:00:00+00:00\").timestamp()*1000))')\nv2_count=$(echo \"$authors\" | jq --argjson c \"$cutoff_ms\" '[.[] | select((.first // 0) >= $c)] | length')\nif [ \"$v1\" -gt 0 ]; then headline=$v1; elif [ \"$v2_count\" -gt 0 ]; then headline=$v2_count; else headline=0; fi\necho \"new_contributors = $headline\"",
+    "js": "// Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Persons whose first contribution is after 2026-03-17 ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\n  const r2 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v2 = r2;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r2;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const cutoffMs = new Date('2026-03-17T12:00:00+00:00').getTime();\n  const v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\n  const headline = [v1, v2Count].find(v => v) || 0;\n  console.log(`new_contributors = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nquery1 = \"\"\"# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr2 = post('/api/databases/opensearch/query', body2)\nv2 = r2\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r2\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body2['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body2)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\ncutoff_ms = int(__import__('datetime').datetime.fromisoformat('2026-03-17T12:00:00+00:00').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)\nprint(f\"new_contributors = {headline}\")"
+   },
+   "secondary": "SPARQL: 0 · OpenSearch: 1",
+   "series": [],
+   "series_unit": "events",
+   "slug": "new_contributors",
+   "unavailable": false,
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+   "value": "1",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_author": {
+       "aggs": {
+        "first": {
+         "min": {
+          "field": "grimoire_creation_date"
+         }
+        }
+       },
+       "composite": {
+        "size": 5000,
+        "sources": [
+         {
+          "uuid": {
+           "terms": {
+            "field": "author_uuid",
+            "missing_bucket": true
+           }
+          }
+         },
+         {
+          "name": {
+           "terms": {
+            "field": "author_name",
+            "missing_bucket": true
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2026-04-16",
+     "label": "Dave Null",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "2026-05-16",
+     "label": "Erin Gray",
+     "source": "OpenSearch"
+    }
+   ],
+   "headline_tone": null,
+   "label": "last 90 days · OpenSearch",
+   "notes": "A *new* contributor is one whose first contribution to this repo falls inside the window — not necessarily their first ever contribution to anything. Counts can differ between SPARQL and OpenSearch because the crawler deduplicates by GitHub login while GrimoireLab buckets by ``author_uuid`` (the SortingHat identity the *contributors* metric counts; ``author_name`` only where a commit has no uuid). Every author is read (paginated), not a top-N.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "index": null,
+     "mode": null,
+     "query": "# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Persons whose first contribution is after 2026-03-17"
+    },
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "git_*_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\",\n        \"https://github.com/acme-labs/widget.py.git\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "2 new authors out of 8 total",
+     "store": "OpenSearch",
+     "title": "First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'new_contributors' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Persons whose Contribution to this repo has its FIRST activity\\n# inside the window. The crawler stamps every Contribution node\\n# with both first- and last- dates, so this is exact.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\\nSELECT ?login ?first WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib ;\\n          pulse:githubUsername ?login .\\n  ?contrib pulse:contributionTo ?repo ;\\n           pulse:firstContributionDate ?first .\\n  FILTER(?first >= \\\"2026-03-17T12:00:00+00:00\\\"^^xsd:dateTime)\\n}\\nORDER BY ?first\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"git_*_enriched\",\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"terms\": {\n        \"origin\": [\n          \"https://github.com/acme-labs/widget.py\",\n          \"https://github.com/acme-labs/widget.py.git\"\n        ]\n      }\n    },\n    \"aggs\": {\n      \"by_author\": {\n        \"composite\": {\n          \"size\": 5000,\n          \"sources\": [\n            {\n              \"uuid\": {\n                \"terms\": {\n                  \"field\": \"author_uuid\",\n                  \"missing_bucket\": true\n                }\n              }\n            },\n            {\n              \"name\": {\n                \"terms\": {\n                  \"field\": \"author_name\",\n                  \"missing_bucket\": true\n                }\n              }\n            }\n          ]\n        },\n        \"aggs\": {\n          \"first\": {\n            \"min\": {\n              \"field\": \"grimoire_creation_date\"\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '.')\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows=$(mktemp); resp=\"$r2\"; page_body=\"$body2\"\nwhile :; do\n  echo \"$resp\" | jq -c '.raw.aggregations.by_author.buckets[]?' >> \"$rows\"\n  n_page=$(echo \"$resp\" | jq '.raw.aggregations.by_author.buckets | length')\n  after=$(echo \"$resp\" | jq -c '.raw.aggregations.by_author.after_key // empty')\n  if [ \"$n_page\" -lt 5000 ] || [ -z \"$after\" ] || [ \"$(wc -l < \"$rows\")\" -ge 200000 ]; then break; fi\n  page_body=$(echo \"$page_body\" | jq -c --argjson a \"$after\" '.query.aggs.by_author.composite.after = $a')\n  resp=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$page_body\")\ndone\nauthors=$(jq -sc '[group_by(if (.key.uuid // \"\") != \"\" then .key.uuid else \"name:\" + (.key.name // \"\") end)[] | {doc_count: (map(.doc_count) | add), first: (map(.first.value | select(. != null)) | min), last: (map(.last.value | select(. != null)) | max)}] | sort_by(-.doc_count)' \"$rows\")\nrm -f \"$rows\"\ncutoff_ms=$(python3 -c 'import datetime as d; print(int(d.datetime.fromisoformat(\"2026-03-17T12:00:00+00:00\").timestamp()*1000))')\nv2_count=$(echo \"$authors\" | jq --argjson c \"$cutoff_ms\" '[.[] | select((.first // 0) >= $c)] | length')\nif [ \"$v1\" -gt 0 ]; then headline=$v1; elif [ \"$v2_count\" -gt 0 ]; then headline=$v2_count; else headline=0; fi\necho \"new_contributors = $headline\"",
+    "js": "// Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Persons whose first contribution is after 2026-03-17 ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\n  const r2 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"git_*_enriched\",\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"terms\": {\n          \"origin\": [\n            \"https://github.com/acme-labs/widget.py\",\n            \"https://github.com/acme-labs/widget.py.git\"\n          ]\n        }\n      },\n      \"aggs\": {\n        \"by_author\": {\n          \"composite\": {\n            \"size\": 5000,\n            \"sources\": [\n              {\n                \"uuid\": {\n                  \"terms\": {\n                    \"field\": \"author_uuid\",\n                    \"missing_bucket\": true\n                  }\n                }\n              },\n              {\n                \"name\": {\n                  \"terms\": {\n                    \"field\": \"author_name\",\n                    \"missing_bucket\": true\n                  }\n                }\n              }\n            ]\n          },\n          \"aggs\": {\n            \"first\": {\n              \"min\": {\n                \"field\": \"grimoire_creation_date\"\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v2 = r2;\n\n  // ── unification ──\n  // Read every composite page (follow after_key), then merge alias rows per person.\n  const pageBody = {\"mode\": \"dsl\", \"query\": {\"index\": \"git_*_enriched\", \"size\": 0, \"track_total_hits\": true, \"query\": {\"terms\": {\"origin\": [\"https://github.com/acme-labs/widget.py\", \"https://github.com/acme-labs/widget.py.git\"]}}, \"aggs\": {\"by_author\": {\"composite\": {\"size\": 5000, \"sources\": [{\"uuid\": {\"terms\": {\"field\": \"author_uuid\", \"missing_bucket\": true}}}, {\"name\": {\"terms\": {\"field\": \"author_name\", \"missing_bucket\": true}}}]}, \"aggs\": {\"first\": {\"min\": {\"field\": \"grimoire_creation_date\"}}}}}}};\n  const rows = [];\n  let resp = r2;\n  for (;;) {\n    const agg = resp.raw?.aggregations?.by_author || {};\n    const page = agg.buckets || [];\n    for (const b of page) rows.push(b);\n    if (page.length < 5000 || !agg.after_key || rows.length >= 200000) break;\n    pageBody.query.aggs.by_author.composite.after = agg.after_key;\n    resp = await post(\"/api/databases/opensearch/query\", pageBody);\n  }\n  const people = new Map();\n  for (const b of rows) {\n    const key = b.key.uuid || 'name:' + (b.key.name || '');\n    const p = people.get(key) || { doc_count: 0, first: null, last: null };\n    p.doc_count += b.doc_count;\n    const first = b.first?.value ?? null;\n    const last = b.last?.value ?? null;\n    if (first !== null) p.first = p.first === null ? first : Math.min(p.first, first);\n    if (last !== null) p.last = p.last === null ? last : Math.max(p.last, last);\n    people.set(key, p);\n  }\n  const authors = [...people.values()].sort((a, b) => b.doc_count - a.doc_count);\n  const cutoffMs = new Date('2026-03-17T12:00:00+00:00').getTime();\n  const v2Count = authors.filter(a => (a.first || 0) >= cutoffMs).length;\n  const headline = [v1, v2Count].find(v => v) || 0;\n  console.log(`new_contributors = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'new_contributors' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Persons whose first contribution is after 2026-03-17 ──\nquery1 = \"\"\"# Persons whose Contribution to this repo has its FIRST activity\n# inside the window. The crawler stamps every Contribution node\n# with both first- and last- dates, so this is exact.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>\nSELECT ?login ?first WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib ;\n          pulse:githubUsername ?login .\n  ?contrib pulse:contributionTo ?repo ;\n           pulse:firstContributionDate ?first .\n  FILTER(?first >= \"2026-03-17T12:00:00+00:00\"^^xsd:dateTime)\n}\nORDER BY ?first\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── trace 2: First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side ──\nbody2 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"git_*_enriched\",\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"terms\": {\n                \"origin\": [\n                    \"https://github.com/acme-labs/widget.py\",\n                    \"https://github.com/acme-labs/widget.py.git\"\n                ]\n            }\n        },\n        \"aggs\": {\n            \"by_author\": {\n                \"composite\": {\n                    \"size\": 5000,\n                    \"sources\": [\n                        {\n                            \"uuid\": {\n                                \"terms\": {\n                                    \"field\": \"author_uuid\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        },\n                        {\n                            \"name\": {\n                                \"terms\": {\n                                    \"field\": \"author_name\",\n                                    \"missing_bucket\": True\n                                }\n                            }\n                        }\n                    ]\n                },\n                \"aggs\": {\n                    \"first\": {\n                        \"min\": {\n                            \"field\": \"grimoire_creation_date\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr2 = post('/api/databases/opensearch/query', body2)\nv2 = r2\n\n# ── unification ──\n# Read every composite page (follow after_key), then merge alias rows per person.\nrows, resp = [], r2\nwhile True:\n    agg = (resp.get('raw') or {}).get('aggregations', {}).get('by_author', {})\n    page = agg.get('buckets', [])\n    rows.extend(page)\n    if len(page) < 5000 or not agg.get('after_key') or len(rows) >= 200000:\n        break\n    body2['query']['aggs']['by_author']['composite']['after'] = agg['after_key']\n    resp = post('/api/databases/opensearch/query', body2)\npeople = {}\nfor b in rows:\n    key = b['key'].get('uuid') or 'name:' + (b['key'].get('name') or '')\n    p = people.setdefault(key, {'doc_count': 0, 'first': None, 'last': None})\n    p['doc_count'] += b['doc_count']\n    first = (b.get('first') or {}).get('value')\n    last = (b.get('last') or {}).get('value')\n    if first is not None:\n        p['first'] = first if p['first'] is None else min(p['first'], first)\n    if last is not None:\n        p['last'] = last if p['last'] is None else max(p['last'], last)\nauthors = sorted(people.values(), key=lambda p: -p['doc_count'])\ncutoff_ms = int(__import__('datetime').datetime.fromisoformat('2026-03-17T12:00:00+00:00').timestamp() * 1000)\nv2_count = sum(1 for a in authors if (a['first'] or 0) >= cutoff_ms)\nheadline = next((v for v in (v1, v2_count) if v), 0)\nprint(f\"new_contributors = {headline}\")"
+   },
+   "secondary": "OpenSearch: 2",
+   "series": [],
+   "series_unit": "events",
+   "slug": "new_contributors",
+   "unavailable": false,
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+   "value": "2",
+   "visual": null
+  }
+ }
+}

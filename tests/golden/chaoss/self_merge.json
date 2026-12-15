@@ -1,0 +1,753 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "self_merged": {
+       "filter": {
+        "script": {
+         "script": {
+          "source": "try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }"
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "merged": true
+         }
+        },
+        {
+         "range": {
+          "merged_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "github_*_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "index": "github-pull_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": true\n          }\n        },\n        {\n          \"range\": {\n            \"merged_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"self_merged\": {\n      \"filter\": {\n        \"script\": {\n          \"script\": {\n            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n          }\n        }\n      }\n    }\n  },\n  \"track_total_hits\": true\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Self-merged vs merged PRs on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "self_merge",
+   "unavailable": true,
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "self_merged": {
+       "filter": {
+        "script": {
+         "script": {
+          "source": "try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }"
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "merged": true
+         }
+        },
+        {
+         "range": {
+          "merged_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "self-merged (last 90 days)",
+   "notes": "CHAOSS treats self-merge rate as a code-review-culture signal: a high number suggests there is no reviewer gate. Some projects intentionally allow it (trusted maintainers, automation merges, single-author repos) so interpret in context.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "github-pull_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": true\n          }\n        },\n        {\n          \"range\": {\n            \"merged_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"self_merged\": {\n      \"filter\": {\n        \"script\": {\n          \"script\": {\n            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n          }\n        }\n      }\n    }\n  },\n  \"track_total_hits\": true\n}",
+     "result_summary": "12 self / 64 merged",
+     "store": "OpenSearch",
+     "title": "Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'self_merge' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"github-pull_enriched\",\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": true\n            }\n          },\n          {\n            \"range\": {\n              \"merged_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"self_merged\": {\n        \"filter\": {\n          \"script\": {\n            \"script\": {\n              \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n            }\n          }\n        }\n      }\n    },\n    \"track_total_hits\": true\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nself_merged=$(echo \"$v1\" | jq '.raw.aggregations.self_merged.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v s=\"$self_merged\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", s/t*100) }'); else headline=\"—\"; fi\necho \"self_merge = $headline\"",
+    "js": "// Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"github-pull_enriched\",\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": true\n              }\n            },\n            {\n              \"range\": {\n                \"merged_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"self_merged\": {\n          \"filter\": {\n            \"script\": {\n              \"script\": {\n                \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n              }\n            }\n          }\n        }\n      },\n      \"track_total_hits\": true\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const selfMerged = v1.raw?.aggregations?.self_merged?.doc_count ?? 0;\n  const headline = total ? `${Math.round(selfMerged/total*100)}%` : '—';\n  console.log(`self_merge = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"github-pull_enriched\",\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"merged_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"self_merged\": {\n                \"filter\": {\n                    \"script\": {\n                        \"script\": {\n                            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n                        }\n                    }\n                }\n            }\n        },\n        \"track_total_hits\": True\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nself_merged = v1.get('raw', {}).get('aggregations', {}).get('self_merged', {}).get('doc_count', 0)\nheadline = f'{(self_merged/total):.0%}' if total else '—'\nprint(f\"self_merge = {headline}\")"
+   },
+   "secondary": "12 of 64 merged PRs",
+   "series": [],
+   "series_unit": "events",
+   "slug": "self_merge",
+   "unavailable": false,
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+   "value": "19%",
+   "visual": {
+    "fraction": 0.1875,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "self_merged": {
+       "filter": {
+        "script": {
+         "script": {
+          "source": "try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }"
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "merged": true
+         }
+        },
+        {
+         "range": {
+          "merged_at": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "self-merged (last 2 years)",
+   "notes": "CHAOSS treats self-merge rate as a code-review-culture signal: a high number suggests there is no reviewer gate. Some projects intentionally allow it (trusted maintainers, automation merges, single-author repos) so interpret in context.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "github-pull_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": true\n          }\n        },\n        {\n          \"range\": {\n            \"merged_at\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"self_merged\": {\n      \"filter\": {\n        \"script\": {\n          \"script\": {\n            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n          }\n        }\n      }\n    }\n  },\n  \"track_total_hits\": true\n}",
+     "result_summary": "12 self / 64 merged",
+     "store": "OpenSearch",
+     "title": "Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2024-06-15"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'self_merge' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"github-pull_enriched\",\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": true\n            }\n          },\n          {\n            \"range\": {\n              \"merged_at\": {\n                \"gte\": \"2024-06-15T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"self_merged\": {\n        \"filter\": {\n          \"script\": {\n            \"script\": {\n              \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n            }\n          }\n        }\n      }\n    },\n    \"track_total_hits\": true\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nself_merged=$(echo \"$v1\" | jq '.raw.aggregations.self_merged.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v s=\"$self_merged\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", s/t*100) }'); else headline=\"—\"; fi\necho \"self_merge = $headline\"",
+    "js": "// Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2024-06-15 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"github-pull_enriched\",\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": true\n              }\n            },\n            {\n              \"range\": {\n                \"merged_at\": {\n                  \"gte\": \"2024-06-15T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"self_merged\": {\n          \"filter\": {\n            \"script\": {\n              \"script\": {\n                \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n              }\n            }\n          }\n        }\n      },\n      \"track_total_hits\": true\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const selfMerged = v1.raw?.aggregations?.self_merged?.doc_count ?? 0;\n  const headline = total ? `${Math.round(selfMerged/total*100)}%` : '—';\n  console.log(`self_merge = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"github-pull_enriched\",\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"merged_at\": {\n                                \"gte\": \"2024-06-15T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"self_merged\": {\n                \"filter\": {\n                    \"script\": {\n                        \"script\": {\n                            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n                        }\n                    }\n                }\n            }\n        },\n        \"track_total_hits\": True\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nself_merged = v1.get('raw', {}).get('aggregations', {}).get('self_merged', {}).get('doc_count', 0)\nheadline = f'{(self_merged/total):.0%}' if total else '—'\nprint(f\"self_merge = {headline}\")"
+   },
+   "secondary": "12 of 64 merged PRs",
+   "series": [],
+   "series_unit": "events",
+   "slug": "self_merge",
+   "unavailable": false,
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+   "value": "19%",
+   "visual": {
+    "fraction": 0.1875,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "self_merged": {
+       "filter": {
+        "script": {
+         "script": {
+          "source": "try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }"
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "merged": true
+         }
+        },
+        {
+         "range": {
+          "merged_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no merged PRs in window",
+   "notes": "No PRs merged on this repo in the window.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "github-pull_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": true\n          }\n        },\n        {\n          \"range\": {\n            \"merged_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"self_merged\": {\n      \"filter\": {\n        \"script\": {\n          \"script\": {\n            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n          }\n        }\n      }\n    }\n  },\n  \"track_total_hits\": true\n}",
+     "result_summary": "0 self / 0 merged",
+     "store": "OpenSearch",
+     "title": "Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "self_merge",
+   "unavailable": false,
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "self_merged": {
+       "filter": {
+        "script": {
+         "script": {
+          "source": "try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }"
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "merged": true
+         }
+        },
+        {
+         "range": {
+          "merged_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "self-merged (last 90 days)",
+   "notes": "CHAOSS treats self-merge rate as a code-review-culture signal: a high number suggests there is no reviewer gate. Some projects intentionally allow it (trusted maintainers, automation merges, single-author repos) so interpret in context.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "github-pull_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": true\n          }\n        },\n        {\n          \"range\": {\n            \"merged_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"self_merged\": {\n      \"filter\": {\n        \"script\": {\n          \"script\": {\n            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n          }\n        }\n      }\n    }\n  },\n  \"track_total_hits\": true\n}",
+     "result_summary": "12 self / 64 merged",
+     "store": "OpenSearch",
+     "title": "Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'self_merge' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"github-pull_enriched\",\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": true\n            }\n          },\n          {\n            \"range\": {\n              \"merged_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"self_merged\": {\n        \"filter\": {\n          \"script\": {\n            \"script\": {\n              \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n            }\n          }\n        }\n      }\n    },\n    \"track_total_hits\": true\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nself_merged=$(echo \"$v1\" | jq '.raw.aggregations.self_merged.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v s=\"$self_merged\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", s/t*100) }'); else headline=\"—\"; fi\necho \"self_merge = $headline\"",
+    "js": "// Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"github-pull_enriched\",\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": true\n              }\n            },\n            {\n              \"range\": {\n                \"merged_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"self_merged\": {\n          \"filter\": {\n            \"script\": {\n              \"script\": {\n                \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n              }\n            }\n          }\n        }\n      },\n      \"track_total_hits\": true\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const selfMerged = v1.raw?.aggregations?.self_merged?.doc_count ?? 0;\n  const headline = total ? `${Math.round(selfMerged/total*100)}%` : '—';\n  console.log(`self_merge = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"github-pull_enriched\",\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"merged_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"self_merged\": {\n                \"filter\": {\n                    \"script\": {\n                        \"script\": {\n                            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n                        }\n                    }\n                }\n            }\n        },\n        \"track_total_hits\": True\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nself_merged = v1.get('raw', {}).get('aggregations', {}).get('self_merged', {}).get('doc_count', 0)\nheadline = f'{(self_merged/total):.0%}' if total else '—'\nprint(f\"self_merge = {headline}\")"
+   },
+   "secondary": "12 of 64 merged PRs",
+   "series": [],
+   "series_unit": "events",
+   "slug": "self_merge",
+   "unavailable": false,
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+   "value": "19%",
+   "visual": {
+    "fraction": 0.1875,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "self_merged": {
+       "filter": {
+        "script": {
+         "script": {
+          "source": "try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }"
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "merged": true
+         }
+        },
+        {
+         "range": {
+          "merged_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "github_*_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "index": "github-pull_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": true\n          }\n        },\n        {\n          \"range\": {\n            \"merged_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"self_merged\": {\n      \"filter\": {\n        \"script\": {\n          \"script\": {\n            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n          }\n        }\n      }\n    }\n  },\n  \"track_total_hits\": true\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Self-merged vs merged PRs on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "self_merge",
+   "unavailable": false,
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "self_merged": {
+       "filter": {
+        "script": {
+         "script": {
+          "source": "try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }"
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "merged": true
+         }
+        },
+        {
+         "range": {
+          "merged_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "github_*_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "index": "github-pull_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": true\n          }\n        },\n        {\n          \"range\": {\n            \"merged_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"self_merged\": {\n      \"filter\": {\n        \"script\": {\n          \"script\": {\n            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n          }\n        }\n      }\n    }\n  },\n  \"track_total_hits\": true\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Self-merged vs merged PRs on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "self_merge",
+   "unavailable": false,
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "self_merged": {
+       "filter": {
+        "script": {
+         "script": {
+          "source": "try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }"
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "merged": true
+         }
+        },
+        {
+         "range": {
+          "merged_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "danger",
+   "label": "self-merged (last 90 days)",
+   "notes": "CHAOSS treats self-merge rate as a code-review-culture signal: a high number suggests there is no reviewer gate. Some projects intentionally allow it (trusted maintainers, automation merges, single-author repos) so interpret in context.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "github-pull_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": true\n          }\n        },\n        {\n          \"range\": {\n            \"merged_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"self_merged\": {\n      \"filter\": {\n        \"script\": {\n          \"script\": {\n            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n          }\n        }\n      }\n    }\n  },\n  \"track_total_hits\": true\n}",
+     "result_summary": "2 self / 2 merged",
+     "store": "OpenSearch",
+     "title": "Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'self_merge' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"github-pull_enriched\",\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": true\n            }\n          },\n          {\n            \"range\": {\n              \"merged_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"self_merged\": {\n        \"filter\": {\n          \"script\": {\n            \"script\": {\n              \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n            }\n          }\n        }\n      }\n    },\n    \"track_total_hits\": true\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nself_merged=$(echo \"$v1\" | jq '.raw.aggregations.self_merged.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v s=\"$self_merged\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", s/t*100) }'); else headline=\"—\"; fi\necho \"self_merge = $headline\"",
+    "js": "// Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"github-pull_enriched\",\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": true\n              }\n            },\n            {\n              \"range\": {\n                \"merged_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"self_merged\": {\n          \"filter\": {\n            \"script\": {\n              \"script\": {\n                \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n              }\n            }\n          }\n        }\n      },\n      \"track_total_hits\": true\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const selfMerged = v1.raw?.aggregations?.self_merged?.doc_count ?? 0;\n  const headline = total ? `${Math.round(selfMerged/total*100)}%` : '—';\n  console.log(`self_merge = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"github-pull_enriched\",\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"merged_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"self_merged\": {\n                \"filter\": {\n                    \"script\": {\n                        \"script\": {\n                            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n                        }\n                    }\n                }\n            }\n        },\n        \"track_total_hits\": True\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nself_merged = v1.get('raw', {}).get('aggregations', {}).get('self_merged', {}).get('doc_count', 0)\nheadline = f'{(self_merged/total):.0%}' if total else '—'\nprint(f\"self_merge = {headline}\")"
+   },
+   "secondary": "2 of 2 merged PRs",
+   "series": [],
+   "series_unit": "events",
+   "slug": "self_merge",
+   "unavailable": false,
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+   "value": "100%",
+   "visual": {
+    "fraction": 1.0,
+    "kind": "donut",
+    "tone": "danger"
+   }
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "self_merged": {
+       "filter": {
+        "script": {
+         "script": {
+          "source": "try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }"
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "merged": true
+         }
+        },
+        {
+         "range": {
+          "merged_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "self-merged (last 90 days)",
+   "notes": "CHAOSS treats self-merge rate as a code-review-culture signal: a high number suggests there is no reviewer gate. Some projects intentionally allow it (trusted maintainers, automation merges, single-author repos) so interpret in context.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "index": "github-pull_enriched",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"merged\": true\n          }\n        },\n        {\n          \"range\": {\n            \"merged_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"self_merged\": {\n      \"filter\": {\n        \"script\": {\n          \"script\": {\n            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n          }\n        }\n      }\n    }\n  },\n  \"track_total_hits\": true\n}",
+     "result_summary": "12 self / 64 merged",
+     "store": "OpenSearch",
+     "title": "Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'self_merge' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"index\": \"github-pull_enriched\",\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"merged\": true\n            }\n          },\n          {\n            \"range\": {\n              \"merged_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"self_merged\": {\n        \"filter\": {\n          \"script\": {\n            \"script\": {\n              \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n            }\n          }\n        }\n      }\n    },\n    \"track_total_hits\": true\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nself_merged=$(echo \"$v1\" | jq '.raw.aggregations.self_merged.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v s=\"$self_merged\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", s/t*100) }'); else headline=\"—\"; fi\necho \"self_merge = $headline\"",
+    "js": "// Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"index\": \"github-pull_enriched\",\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"merged\": true\n              }\n            },\n            {\n              \"range\": {\n                \"merged_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"self_merged\": {\n          \"filter\": {\n            \"script\": {\n              \"script\": {\n                \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n              }\n            }\n          }\n        }\n      },\n      \"track_total_hits\": true\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const selfMerged = v1.raw?.aggregations?.self_merged?.doc_count ?? 0;\n  const headline = total ? `${Math.round(selfMerged/total*100)}%` : '—';\n  console.log(`self_merge = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'self_merge' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Self-merged vs merged PRs on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"index\": \"github-pull_enriched\",\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"merged\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"merged_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"self_merged\": {\n                \"filter\": {\n                    \"script\": {\n                        \"script\": {\n                            \"source\": \"try { return doc['user_login'].value == doc['merge_author_login'].value; } catch (Exception e) { return false; }\"\n                        }\n                    }\n                }\n            }\n        },\n        \"track_total_hits\": True\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nself_merged = v1.get('raw', {}).get('aggregations', {}).get('self_merged', {}).get('doc_count', 0)\nheadline = f'{(self_merged/total):.0%}' if total else '—'\nprint(f\"self_merge = {headline}\")"
+   },
+   "secondary": "12 of 64 merged PRs",
+   "series": [],
+   "series_unit": "events",
+   "slug": "self_merge",
+   "unavailable": false,
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
+   "value": "19%",
+   "visual": {
+    "fraction": 0.1875,
+    "kind": "donut",
+    "tone": "good"
+   }
+  }
+ }
+}

@@ -39,6 +39,32 @@ _DEFAULT_AUTH_ENV = "SPARQL_AUTH"
 DEFAULT_GRAPH_BASE_URI = "https://open-pulse.epfl.ch/graph"
 
 
+# Characters SPARQL 1.1 forbids inside an ``<IRIREF>`` (grammar rule 139):
+# ``<>"{}|^`\`` plus anything <= U+0020. We also refuse all other
+# whitespace / control characters. Rejecting them keeps a graph name from
+# closing the ``<...>`` early and smuggling extra update operations.
+_IRI_FORBIDDEN_CHARS = frozenset('<>"{}|^`\\')
+
+
+def _validate_graph_iri(graph: str, caller: str) -> str:
+    """Return ``graph`` if it is safe to embed as ``<graph>`` in an update."""
+    if not graph or not isinstance(graph, str):
+        raise ValueError(f"{caller}: source_graph is required")
+    bad = sorted(
+        {
+            ch
+            for ch in graph
+            if ch in _IRI_FORBIDDEN_CHARS or ch.isspace() or ord(ch) <= 0x20
+        }
+    )
+    if bad:
+        raise ValueError(
+            f"{caller}: graph IRI {graph!r} contains characters that are not "
+            f"allowed in a SPARQL IRI reference: {bad!r}"
+        )
+    return graph
+
+
 def derive_monthly_graph_uri(
     runtime: str,
     *,
@@ -169,21 +195,29 @@ class SparqlStoreService:
 
     # -- Snapshot publishing ----------------------------------------------
 
-    def copy_to_default(self, source_graph: str) -> None:
-        """Atomically replace the default graph with ``source_graph``.
+    def add_to_default(self, source_graph: str) -> None:
+        """Additively merge ``source_graph`` into the default graph.
 
-        Uses SPARQL 1.1 Update's ``COPY <iri> TO DEFAULT`` — the store-side
-        atomic swap that snapshot-promotion needs. The default graph is
-        cleared and then refilled with every triple in ``source_graph``;
-        ``source_graph`` itself is left untouched.
+        Uses SPARQL 1.1 Update's ``ADD <iri> TO DEFAULT``: every triple in
+        ``source_graph`` is inserted into the default graph and **nothing
+        already there is removed**. ``source_graph`` itself is left
+        untouched. The operation is idempotent (re-adding the same triples
+        is a no-op).
 
-        Use case: keep ``default`` always pointing at the most-recent
-        canonical snapshot (typically the latest hybrid extraction) so
-        clients that don't specify a GRAPH still see the current view.
-        Older monthly snapshots stay queryable via their named graph.
+        This deliberately is *not* ``COPY``: ``COPY <iri> TO DEFAULT``
+        first drops the whole default graph, so publishing one run's
+        (possibly partial) monthly graph would wipe everything any other
+        run, runtime or month had ever put there.
+
+        Trade-off: triples that disappeared upstream are not retracted
+        from the default graph by a later publish. The per-month named
+        graphs remain the exact snapshots; the default graph is the
+        accumulated union.
+
+        Raises ``ValueError`` if ``source_graph`` is empty or is not safe
+        to embed in an ``<...>`` IRI reference.
         """
-        if not source_graph:
-            raise ValueError("copy_to_default: source_graph is required")
+        graph = _validate_graph_iri(source_graph, "add_to_default")
         auth = self._resolved_auth()
         if auth is None:
             raise RuntimeError(
@@ -192,7 +226,7 @@ class SparqlStoreService:
             )
 
         url = f"{self.endpoint}/update"
-        update = f"COPY <{source_graph}> TO DEFAULT"
+        update = f"ADD <{graph}> TO DEFAULT"
         resp = self._get_client().post(
             url,
             content=update.encode("utf-8"),
@@ -201,10 +235,18 @@ class SparqlStoreService:
         )
         if resp.status_code not in (200, 201, 204):
             raise RuntimeError(
-                f"sparql_store copy_to_default: HTTP {resp.status_code} on {url} — "
+                f"sparql_store add_to_default: HTTP {resp.status_code} on {url} — "
                 f"{resp.text[:200]}"
             )
-        logger.info("sparql_store copy_to_default: <%s> -> DEFAULT", source_graph)
+        logger.info("sparql_store add_to_default: <%s> added to DEFAULT", graph)
+
+    def copy_to_default(self, source_graph: str) -> None:
+        """Deprecated alias of :meth:`add_to_default`.
+
+        Kept so external callers don't break. Despite the name it no
+        longer issues a destructive SPARQL ``COPY`` — it is additive.
+        """
+        self.add_to_default(source_graph)
 
     # -- Health probe ------------------------------------------------------
 

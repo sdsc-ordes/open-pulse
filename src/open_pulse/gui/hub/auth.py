@@ -11,8 +11,8 @@ Two passwords, two roles:
                            Projects). Optional — leave empty to keep
                            admin-only behaviour.
 
-A successful login (form or Basic) issues a session cookie whose
-server-side entry stamps the role. ``require_writable`` checks the
+A successful form login issues a session cookie whose server-side
+entry stamps the role (Basic-auth clients are re-checked per request). ``require_writable`` checks the
 role on every protected route; the template context exposes it as
 ``request.state.user_role`` so the sidebar / per-page UI can hide
 controls a reader can't use.
@@ -21,10 +21,14 @@ controls a reader can't use.
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import secrets
+import threading
+import time
 from typing import Annotated, Literal
 
 from fastapi import Cookie, Depends, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from . import tokens
@@ -35,12 +39,99 @@ _basic = HTTPBasic(auto_error=False)
 
 Role = Literal["admin", "reader"]
 
-# In-memory session store: cookie value -> (role, reader_token_id).
+# In-memory session store: cookie value -> (role, reader_token_id, expires_at).
 # The hub is single-process and short-lived; no need for Redis here. token_id
 # is set only for sessions authenticated by a DB-managed reader token, so a
 # cookie-based follow-up request still logs against the right token.
-_SESSIONS: dict[str, tuple[Role, int | None]] = {}
+# ``expires_at`` (epoch seconds) is enforced server-side on every lookup — the
+# cookie's own max-age is only a hint to the browser. Sessions are minted by
+# the login form only (Basic-auth API clients re-present their credential on
+# every request and never get one), and the store is capped so it can't grow
+# without bound.
+_SESSIONS: dict[str, tuple[Role, int | None, float]] = {}
+_SESSIONS_LOCK = threading.Lock()
+_SESSION_TTL_SECONDS = 60 * 60 * 12  # 12h
+_MAX_SESSIONS = 5000
 _COOKIE_NAME = "op_hub_session"
+
+# Failed-credential throttle: key (normally the client IP) -> timestamps of
+# recent failures. More than ``_THROTTLE_MAX_FAILURES`` inside the window locks
+# the key out (429) until the oldest failures age out. Successes never count
+# and never reset the counter (a valid reader must not be able to wipe the
+# slate between guesses at the admin password).
+_THROTTLE_WINDOW_SECONDS = 300.0
+_THROTTLE_MAX_FAILURES = 10
+_THROTTLE_MAX_KEYS = 4096
+_FAILURES: dict[str, list[float]] = {}
+_FAILURES_LOCK = threading.Lock()
+
+
+def client_ip(request: Request) -> str:
+    """The TCP peer address. Ignores ``X-Forwarded-For``; throttling uses
+    :func:`forwarded_client_ip`, which trusts the header only from in-network
+    proxies."""
+    return request.client.host if request.client else "unknown"
+
+
+def forwarded_client_ip(request: Request) -> str:
+    """Throttle key for the login surfaces: ``<peer>|<original client>`` when
+    the request was relayed by an in-network reverse proxy (the edge proxy,
+    or the SPARQL proxy's ``forward_auth``), else the peer address.
+
+    ``X-Forwarded-For`` is honoured only when the peer is a private /
+    loopback address (i.e. a sibling container), so every real client behind
+    the proxy gets its own bucket instead of all of them sharing — and
+    locking out — the proxy's IP, while a direct caller on a public address
+    can't mint fresh buckets by spoofing the header."""
+    peer = client_ip(request)
+    try:
+        trusted = not ipaddress.ip_address(peer).is_global
+    except ValueError:
+        trusted = False
+    if trusted:
+        fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if fwd:
+            return f"{peer}|{fwd[:64]}"
+    return peer
+
+
+def throttle_retry_after(key: str) -> int:
+    """Seconds until ``key`` may try again, or ``0`` when it isn't locked."""
+    now = time.time()
+    with _FAILURES_LOCK:
+        hits = [t for t in _FAILURES.get(key, ()) if now - t < _THROTTLE_WINDOW_SECONDS]
+        if hits:
+            _FAILURES[key] = hits
+        else:
+            _FAILURES.pop(key, None)
+        if len(hits) < _THROTTLE_MAX_FAILURES:
+            return 0
+        return max(1, int(hits[0] + _THROTTLE_WINDOW_SECONDS - now) + 1)
+
+
+def throttle_record_failure(key: str) -> None:
+    now = time.time()
+    with _FAILURES_LOCK:
+        hits = _FAILURES.setdefault(key, [])
+        hits.append(now)
+        del hits[:-_THROTTLE_MAX_FAILURES]
+        if len(_FAILURES) > _THROTTLE_MAX_KEYS:
+            for k in [
+                k
+                for k, v in _FAILURES.items()
+                if not v or now - v[-1] >= _THROTTLE_WINDOW_SECONDS
+            ]:
+                del _FAILURES[k]
+            while len(_FAILURES) > _THROTTLE_MAX_KEYS:
+                del _FAILURES[next(iter(_FAILURES))]
+
+
+def _too_many_attempts(retry_after: int) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail="Too many failed sign-in attempts. Try again later.",
+        headers={"Retry-After": str(retry_after)},
+    )
 
 
 def _const_eq(a: str, b: str) -> bool:
@@ -83,10 +174,19 @@ def get_settings() -> Settings:
 
 
 def session_info(token: str | None) -> tuple[Role | None, int | None]:
-    """(role, reader_token_id) for a session cookie value, or (None, None)."""
+    """(role, reader_token_id) for a session cookie value, or (None, None).
+    Expired sessions are dropped here, so every caller enforces the TTL."""
     if not token:
         return (None, None)
-    return _SESSIONS.get(token, (None, None))
+    with _SESSIONS_LOCK:
+        entry = _SESSIONS.get(token)
+        if entry is None:
+            return (None, None)
+        role, token_id, expires_at = entry
+        if expires_at <= time.time():
+            del _SESSIONS[token]
+            return (None, None)
+    return (role, token_id)
 
 
 def session_role(token: str | None) -> Role | None:
@@ -99,64 +199,95 @@ def issue_session(
     response: Response, role: Role = "admin", token_id: int | None = None
 ) -> str:
     token = secrets.token_urlsafe(32)
-    _SESSIONS[token] = (role, token_id)
+    now = time.time()
+    with _SESSIONS_LOCK:
+        if len(_SESSIONS) >= _MAX_SESSIONS:
+            for k in [k for k, v in _SESSIONS.items() if v[2] <= now]:
+                del _SESSIONS[k]
+            # Still full of live sessions → evict the oldest (dicts keep
+            # insertion order, and the TTL is uniform).
+            while len(_SESSIONS) >= _MAX_SESSIONS:
+                del _SESSIONS[next(iter(_SESSIONS))]
+        _SESSIONS[token] = (role, token_id, now + _SESSION_TTL_SECONDS)
     response.set_cookie(
         _COOKIE_NAME,
         token,
         httponly=True,
         samesite="lax",
-        max_age=60 * 60 * 12,  # 12h
+        max_age=_SESSION_TTL_SECONDS,
     )
     return token
 
 
 def clear_session(response: Response, token: str | None) -> None:
     if token:
-        _SESSIONS.pop(token, None)
+        with _SESSIONS_LOCK:
+            _SESSIONS.pop(token, None)
     response.delete_cookie(_COOKIE_NAME)
 
 
-def require_auth(
-    request: Request,
-    response: Response,
-    creds: Annotated[HTTPBasicCredentials | None, Depends(_basic)] = None,
-    op_hub_session: Annotated[str | None, Cookie()] = None,
-) -> None:
-    """Accept either a valid session cookie or correct Basic credentials.
+def purge_token_sessions(token_id: int) -> int:
+    """Drop every live session minted from reader token ``token_id`` (called
+    when the token is revoked). Returns how many were removed."""
+    with _SESSIONS_LOCK:
+        doomed = [k for k, v in _SESSIONS.items() if v[1] == token_id]
+        for k in doomed:
+            del _SESSIONS[k]
+    return len(doomed)
 
-    Sets ``request.state.user_role`` (``"admin"`` or ``"reader"``) so
-    downstream routes + templates can branch on it. On a successful
-    Basic auth, we also issue a session cookie so subsequent requests
-    skip the credential check.
-    """
+
+tokens.on_revoke(purge_token_sessions)
+
+
+def _log_token_call(request: Request, token_id: int | None) -> None:
+    if token_id is not None:
+        tokens.log_access(
+            token_id,
+            request.method,
+            request.url.path + (f"?{request.url.query}" if request.url.query else ""),
+        )
+
+
+def _authenticate(
+    request: Request,
+    creds: HTTPBasicCredentials | None,
+    op_hub_session: str | None,
+) -> tuple[str, ...]:
+    """Blocking half of :func:`require_auth` (SQLite lookups) — runs in the
+    threadpool. Stamps ``request.state`` and returns the caller's named-graph
+    ceiling (``()`` = unrestricted)."""
     role, token_id = session_info(op_hub_session)
     if role is not None:
-        request.state.user_role = role
-        request.state.token_id = token_id
-        if token_id is not None:
-            tokens.log_access(
-                token_id,
-                request.method,
-                request.url.path
-                + (f"?{request.url.query}" if request.url.query else ""),
-            )
-        return
+        # Re-check the backing token on every request: a revoked token's
+        # session dies immediately, and scope edits apply without re-login.
+        scope = tokens.active_scope_graphs(token_id)
+        if scope is None:
+            with _SESSIONS_LOCK:
+                _SESSIONS.pop(op_hub_session or "", None)
+        else:
+            request.state.user_role = role
+            request.state.token_id = token_id
+            _log_token_call(request, token_id)
+            return scope
 
     if creds is not None:
+        # Keyed per real client: public traffic arrives via the edge proxy,
+        # so the bare peer address would put every visitor in one bucket.
+        key = forwarded_client_ip(request)
+        retry_after = throttle_retry_after(key)
+        if retry_after:
+            raise _too_many_attempts(retry_after)
         matched = _match_credential(creds.password)
         if matched is not None:
             role, token_id = matched
-            issue_session(response, role, token_id)
+            # No session is minted here: an API client re-sends its Basic
+            # credential on every request, so a cookie per call would only
+            # grow the session store. Browsers get theirs from POST /login.
             request.state.user_role = role
             request.state.token_id = token_id
-            if token_id is not None:
-                tokens.log_access(
-                    token_id,
-                    request.method,
-                    request.url.path
-                    + (f"?{request.url.query}" if request.url.query else ""),
-                )
-            return
+            _log_token_call(request, token_id)
+            return tokens.active_scope_graphs(token_id) or ()
+        throttle_record_failure(key)
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -165,7 +296,44 @@ def require_auth(
     )
 
 
-def maybe_require_auth(
+def _apply_scope(graphs: tuple[str, ...]) -> None:
+    """Pin the caller's per-token named-graph ceiling for this request.
+
+    Must run in the request's own task (i.e. from an ``async def``
+    dependency): a contextvar set inside a sync dependency is lost, because
+    the threadpool runs it in a *copy* of the context. Set here, it is
+    inherited by the endpoint — directly for ``async def`` handlers, and via
+    the context copy the threadpool takes for sync ``def`` handlers and
+    ``asyncio.to_thread``. Always set (even to ``()``) so a value can never
+    carry over from anything else that ran in this context."""
+    # Imported lazily: ``knowledge.stores`` imports this module.
+    from .knowledge import stores
+
+    stores.set_scope_graphs(graphs)
+
+
+async def require_auth(
+    request: Request,
+    response: Response,
+    creds: Annotated[HTTPBasicCredentials | None, Depends(_basic)] = None,
+    op_hub_session: Annotated[str | None, Cookie()] = None,
+) -> None:
+    """Accept either a valid session cookie or correct Basic credentials.
+
+    Sets ``request.state.user_role`` (``"admin"`` or ``"reader"``) so
+    downstream routes + templates can branch on it, and pins the caller's
+    per-token named-graph ceiling (``stores.set_scope_graphs``) for the rest
+    of the request. Basic credentials are checked on every request (no
+    session is issued for them) and wrong ones are throttled per client.
+
+    ``async`` on purpose — see :func:`_apply_scope`; the blocking credential /
+    token lookups are pushed to the threadpool.
+    """
+    scope = await run_in_threadpool(_authenticate, request, creds, op_hub_session)
+    _apply_scope(scope)
+
+
+async def maybe_require_auth(
     request: Request,
     response: Response,
     creds: Annotated[HTTPBasicCredentials | None, Depends(_basic)] = None,
@@ -178,8 +346,9 @@ def maybe_require_auth(
     the hub routes only; the rest of the dashboard stays gated.
     """
     if _SETTINGS.public_knowledge:
+        _apply_scope(())
         return
-    require_auth(request, response, creds, op_hub_session)
+    await require_auth(request, response, creds, op_hub_session)
 
 
 def require_writable(

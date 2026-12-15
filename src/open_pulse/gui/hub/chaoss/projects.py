@@ -39,6 +39,7 @@ PROJECTS_JSON_PATH = Path(
     )
 )
 
+_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 _GITHUB_RE = re.compile(r"github\.com[/:]+([^/]+)/(.+?)(?:\.git)?/?$", re.IGNORECASE)
 
 # Tiny mtime-keyed cache — the file is small (~35 KB) but it's read on every
@@ -82,7 +83,12 @@ def _to_full(url: str) -> str | None:
     if not m:
         return None
     owner, repo = m.group(1), m.group(2).rstrip("/")
-    return f"{owner}/{repo}" if owner and repo else None
+    # Only plain GitHub names: these handles are spliced into store queries
+    # by the per-repo metrics, so a hand-edited projects file can't smuggle
+    # query syntax (or extra path segments) through.
+    if not (_NAME_RE.match(owner) and _NAME_RE.match(repo)):
+        return None
+    return f"{owner}/{repo}"
 
 
 def list_projects() -> list[dict[str, Any]]:

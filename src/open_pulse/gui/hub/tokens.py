@@ -18,9 +18,11 @@ import hashlib
 import json
 import secrets
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from . import appdb
 from .config import load_settings
 
 _SETTINGS = load_settings()
@@ -31,15 +33,18 @@ _SETTINGS = load_settings()
 _RETENTION_DAYS = 90
 _last_prune: datetime | None = None
 
+# Callbacks run after a token is revoked (the auth layer registers one that
+# drops the token's live sessions). A hook list rather than an import, because
+# ``auth`` imports this module.
+_REVOKE_HOOKS: list[Callable[[int], Any]] = []
 
-def _db_path() -> str:
-    _SETTINGS.data_dir.mkdir(parents=True, exist_ok=True)
-    return str(_SETTINGS.data_dir / "app.db")
+
+def on_revoke(hook: Callable[[int], Any]) -> None:
+    if hook not in _REVOKE_HOOKS:
+        _REVOKE_HOOKS.append(hook)
 
 
-def _conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(_db_path())
-    conn.row_factory = sqlite3.Row
+def _ensure_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         CREATE TABLE IF NOT EXISTS reader_tokens (
@@ -76,7 +81,14 @@ def _conn() -> sqlite3.Connection:
     if "path" not in acols:
         conn.execute("ALTER TABLE token_access ADD COLUMN path TEXT")
         conn.commit()
-    return conn
+
+
+appdb.register_schema("tokens", _ensure_schema)
+
+
+def _conn() -> sqlite3.Connection:
+    # ``_SETTINGS`` is read per call (tests swap it for a temp data dir).
+    return appdb.connect(_SETTINGS.data_dir, row_factory=sqlite3.Row)
 
 
 def _scope_from_json(raw: str | None) -> dict[str, Any]:
@@ -147,6 +159,26 @@ def token_scope_graphs(token_id: int | None) -> tuple[str, ...]:
         conn.close()
 
 
+def active_scope_graphs(token_id: int | None) -> tuple[str, ...] | None:
+    """Like :func:`token_scope_graphs`, but tells a revoked / unknown token
+    (``None``) apart from an unrestricted one (``()``), so the auth path can
+    re-check revocation and fetch the ceiling in one indexed lookup. A
+    ``token_id`` of ``None`` (admin / env reader) is always ``()``."""
+    if token_id is None:
+        return ()
+    conn = _conn()
+    try:
+        row = conn.execute(
+            "SELECT scope_json FROM reader_tokens WHERE id = ? AND revoked_at IS NULL",
+            (token_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return tuple(_graphs_of(_scope_from_json(row["scope_json"])))
+    finally:
+        conn.close()
+
+
 def revoke_token(token_id: int) -> bool:
     conn = _conn()
     try:
@@ -156,9 +188,14 @@ def revoke_token(token_id: int) -> bool:
             (token_id,),
         )
         conn.commit()
-        return cur.rowcount > 0
+        revoked = cur.rowcount > 0
     finally:
         conn.close()
+    # Kill the token's live sessions even when it was already revoked (cheap,
+    # and covers a session that slipped in around an earlier revoke).
+    for hook in _REVOKE_HOOKS:
+        hook(token_id)
+    return revoked
 
 
 # ── auth path (hot) ────────────────────────────────────────────────────────
@@ -271,7 +308,8 @@ def prune_old(days: int = _RETENTION_DAYS) -> dict[str, int]:
                 cutoff,
             ).rowcount
         except sqlite3.OperationalError:
-            # query_history is created lazily on the first console call.
+            # query_history belongs to the databases router's schema; it is
+            # absent when that module was never imported in this process.
             pass
         conn.commit()
         return {"token_access": calls, "query_history": queries}
@@ -323,8 +361,8 @@ def token_activity(token_id: int, limit: int = 60) -> dict[str, Any]:
             ).fetchall()
         ]
         # Raw console queries this token ran (SPARQL/Cypher/OpenSearch/DuckDB),
-        # tagged by the databases router. The table is created lazily on the
-        # first console call, so tolerate its absence on a fresh deploy.
+        # tagged by the databases router. The table comes with that router's
+        # schema, so tolerate its absence when the module isn't loaded.
         try:
             queries = [
                 dict(r)

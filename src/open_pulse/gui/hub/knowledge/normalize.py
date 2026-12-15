@@ -17,6 +17,7 @@ critical.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from urllib.parse import unquote, urlsplit
 
@@ -49,6 +50,9 @@ def _strip_www(host: str) -> str:
     return host[4:] if host.startswith("www.") else host
 
 
+_UNSAFE_REF_RE = re.compile(r'[\x00-\x20\x7f-\x9f\s<>"{}|^`\\]')
+
+
 def parse_ref(raw: str) -> HubRef:
     """Decode the /hub/{ref:path} capture into a HubRef.
 
@@ -58,7 +62,10 @@ def parse_ref(raw: str) -> HubRef:
     ``https://github.com/sdsc-ordes/foo``.
     """
     s = unquote(raw or "").strip().strip("/")
-    if not s:
+    # The canonical URL is spliced into SPARQL as ``<IRI>`` by the resolvers,
+    # so a ref carrying whitespace, control characters or any of
+    # ``<>"{}|^`\\`` (none of which is legal in an IRI) resolves to nothing.
+    if not s or _UNSAFE_REF_RE.search(s):
         return HubRef(host="", path="", canonical_url="")
 
     # urlsplit drops the query/fragment naturally when a scheme is

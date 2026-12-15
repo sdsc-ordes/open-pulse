@@ -27,6 +27,7 @@ from typing import Any
 import httpx
 
 from ..auth import get_settings
+from . import stores
 from .entity import ActivityStats
 
 log = logging.getLogger(__name__)
@@ -45,6 +46,13 @@ def _client() -> tuple[httpx.Client, tuple[str, str], bool] | None:
 
 
 def _post(path: str, body: dict[str, Any]) -> dict[str, Any] | None:
+    """POST a search body; ``None`` when there is no answer.
+
+    ``None`` covers both "OpenSearch isn't configured" / "that index doesn't
+    exist" (no data — a real empty) and "the request failed". Only the latter
+    is reported to :func:`stores.track_failures`, so callers can tell them
+    apart without a change of return type.
+    """
     pair = _client()
     if pair is None:
         return None
@@ -56,16 +64,25 @@ def _post(path: str, body: dict[str, Any]) -> dict[str, Any] | None:
             url, json=body, auth=auth, headers={"Content-Type": "application/json"}
         )
     except httpx.HTTPError as exc:
-        log.info("opensearch POST %s failed: %s", path, exc)
+        log.warning("opensearch POST %s failed: %s", path, exc)
+        stores.record_failure("opensearch", stores.failure_reason(exc))
         return None
     finally:
         client.close()
+    if r.status_code == 404 and "index_not_found_exception" in r.text:
+        # A concrete index this deployment never ingested (e.g. no pull
+        # requests indexed): genuinely no data, and it won't heal on retry.
+        log.info("opensearch POST %s: index not found", path)
+        return None
     if r.status_code != 200:
-        log.info("opensearch POST %s HTTP %s", path, r.status_code)
+        log.warning("opensearch POST %s HTTP %s", path, r.status_code)
+        stores.record_failure("opensearch", f"HTTP {r.status_code}")
         return None
     try:
         return r.json()
     except ValueError:
+        log.warning("opensearch POST %s returned a non-JSON body", path)
+        stores.record_failure("opensearch", "invalid response")
         return None
 
 

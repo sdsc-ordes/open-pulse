@@ -1,0 +1,507 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: $repo})\nRETURN count(DISTINCT fork) AS observed_forks",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "sparql",
+    "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: neo4j unreachable; sparql timeout",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "A snapshot, not a time-series. The GitHub-reported count (SPARQL) is authoritative; the Neo4j count is the subset the crawler has actually enqueued and walked.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": "Neo4j unreachable",
+     "index": null,
+     "mode": null,
+     "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
+     "result_summary": "0 forks in graph",
+     "store": "Neo4j",
+     "title": "Forks observed in graph for acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": "SPARQL timeout",
+     "index": null,
+     "mode": null,
+     "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
+     "result_summary": "no triple matched",
+     "store": "SPARQL",
+     "title": "GitHub-reported fork count for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'technical_fork' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"// Inbound FORK_OF edges into the repo. Counts the forks the\\n// crawler has actually visited \\u2014 typically smaller than the\\n// GitHub-reported total because not every fork is interesting\\n// enough to enqueue.\\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\\nRETURN count(DISTINCT fork) AS observed_forks\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/cypher/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.rows[0][0] // 0')\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# pulse:githubRepoForks is the value GitHub reported when the\\n# metadata extractor last ran \\u2014 it can be higher than the\\n# observed-fork count if the crawler hasn't enqueued every\\n# fork.\\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\\nSELECT ?forks WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        pulse:githubRepoForks ?forks .\\n}\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── unification ──\nif [ \"$v2\" != \"null\" ]; then headline=$v2; else headline=$v1; fi\necho \"technical_fork = $headline\"",
+    "js": "// Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Forks observed in graph for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/cypher/query\", {\n    query: `// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks`,\n  });\n  const v1 = (r1.rows && r1.rows[0]) ? r1.rows[0][0] : 0;\n\n  // ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}`,\n  });\n  const v2 = r2.rows?.[0]?.[0] != null ? Number(r2.rows[0][0]) : null;\n\n  // ── unification ──\n  const headline = v2 ?? v1;\n  console.log(`technical_fork = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nquery1 = \"\"\"// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks\"\"\"\nr1 = post('/api/databases/cypher/query', {\"query\": query1})\nv1 = r1['rows'][0][0] if r1.get('rows') else 0\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nquery2 = \"\"\"# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'][0][0] is not None else None\n\n# ── unification ──\nheadline = v2 if v2 is not None else v1\nprint(f\"technical_fork = {headline}\")"
+   },
+   "secondary": "neo4j unreachable; sparql timeout — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "technical_fork",
+   "unavailable": true,
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: $repo})\nRETURN count(DISTINCT fork) AS observed_forks",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "sparql",
+    "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "forks (GitHub-reported)",
+   "notes": "A snapshot, not a time-series. The GitHub-reported count (SPARQL) is authoritative; the Neo4j count is the subset the crawler has actually enqueued and walked.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
+     "result_summary": "9 forks in graph",
+     "store": "Neo4j",
+     "title": "Forks observed in graph for acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
+     "result_summary": "42 forks (GitHub)",
+     "store": "SPARQL",
+     "title": "GitHub-reported fork count for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'technical_fork' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"// Inbound FORK_OF edges into the repo. Counts the forks the\\n// crawler has actually visited \\u2014 typically smaller than the\\n// GitHub-reported total because not every fork is interesting\\n// enough to enqueue.\\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\\nRETURN count(DISTINCT fork) AS observed_forks\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/cypher/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.rows[0][0] // 0')\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# pulse:githubRepoForks is the value GitHub reported when the\\n# metadata extractor last ran \\u2014 it can be higher than the\\n# observed-fork count if the crawler hasn't enqueued every\\n# fork.\\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\\nSELECT ?forks WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        pulse:githubRepoForks ?forks .\\n}\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── unification ──\nif [ \"$v2\" != \"null\" ]; then headline=$v2; else headline=$v1; fi\necho \"technical_fork = $headline\"",
+    "js": "// Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Forks observed in graph for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/cypher/query\", {\n    query: `// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks`,\n  });\n  const v1 = (r1.rows && r1.rows[0]) ? r1.rows[0][0] : 0;\n\n  // ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}`,\n  });\n  const v2 = r2.rows?.[0]?.[0] != null ? Number(r2.rows[0][0]) : null;\n\n  // ── unification ──\n  const headline = v2 ?? v1;\n  console.log(`technical_fork = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nquery1 = \"\"\"// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks\"\"\"\nr1 = post('/api/databases/cypher/query', {\"query\": query1})\nv1 = r1['rows'][0][0] if r1.get('rows') else 0\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nquery2 = \"\"\"# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'][0][0] is not None else None\n\n# ── unification ──\nheadline = v2 if v2 is not None else v1\nprint(f\"technical_fork = {headline}\")"
+   },
+   "secondary": "GitHub-reported: 42 · in graph: 9",
+   "series": [],
+   "series_unit": "events",
+   "slug": "technical_fork",
+   "unavailable": false,
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+   "value": "42",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: $repo})\nRETURN count(DISTINCT fork) AS observed_forks",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "sparql",
+    "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "forks (GitHub-reported)",
+   "notes": "A snapshot, not a time-series. The GitHub-reported count (SPARQL) is authoritative; the Neo4j count is the subset the crawler has actually enqueued and walked.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
+     "result_summary": "9 forks in graph",
+     "store": "Neo4j",
+     "title": "Forks observed in graph for acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
+     "result_summary": "42 forks (GitHub)",
+     "store": "SPARQL",
+     "title": "GitHub-reported fork count for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'technical_fork' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"// Inbound FORK_OF edges into the repo. Counts the forks the\\n// crawler has actually visited \\u2014 typically smaller than the\\n// GitHub-reported total because not every fork is interesting\\n// enough to enqueue.\\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\\nRETURN count(DISTINCT fork) AS observed_forks\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/cypher/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.rows[0][0] // 0')\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# pulse:githubRepoForks is the value GitHub reported when the\\n# metadata extractor last ran \\u2014 it can be higher than the\\n# observed-fork count if the crawler hasn't enqueued every\\n# fork.\\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\\nSELECT ?forks WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        pulse:githubRepoForks ?forks .\\n}\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── unification ──\nif [ \"$v2\" != \"null\" ]; then headline=$v2; else headline=$v1; fi\necho \"technical_fork = $headline\"",
+    "js": "// Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Forks observed in graph for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/cypher/query\", {\n    query: `// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks`,\n  });\n  const v1 = (r1.rows && r1.rows[0]) ? r1.rows[0][0] : 0;\n\n  // ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}`,\n  });\n  const v2 = r2.rows?.[0]?.[0] != null ? Number(r2.rows[0][0]) : null;\n\n  // ── unification ──\n  const headline = v2 ?? v1;\n  console.log(`technical_fork = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nquery1 = \"\"\"// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks\"\"\"\nr1 = post('/api/databases/cypher/query', {\"query\": query1})\nv1 = r1['rows'][0][0] if r1.get('rows') else 0\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nquery2 = \"\"\"# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'][0][0] is not None else None\n\n# ── unification ──\nheadline = v2 if v2 is not None else v1\nprint(f\"technical_fork = {headline}\")"
+   },
+   "secondary": "GitHub-reported: 42 · in graph: 9",
+   "series": [],
+   "series_unit": "events",
+   "slug": "technical_fork",
+   "unavailable": false,
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+   "value": "42",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: $repo})\nRETURN count(DISTINCT fork) AS observed_forks",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "sparql",
+    "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "forks (observed in graph)",
+   "notes": "A snapshot, not a time-series. The GitHub-reported count (SPARQL) is authoritative; the Neo4j count is the subset the crawler has actually enqueued and walked.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
+     "result_summary": "0 forks in graph",
+     "store": "Neo4j",
+     "title": "Forks observed in graph for acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
+     "result_summary": "no triple matched",
+     "store": "SPARQL",
+     "title": "GitHub-reported fork count for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'technical_fork' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"// Inbound FORK_OF edges into the repo. Counts the forks the\\n// crawler has actually visited \\u2014 typically smaller than the\\n// GitHub-reported total because not every fork is interesting\\n// enough to enqueue.\\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\\nRETURN count(DISTINCT fork) AS observed_forks\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/cypher/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.rows[0][0] // 0')\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# pulse:githubRepoForks is the value GitHub reported when the\\n# metadata extractor last ran \\u2014 it can be higher than the\\n# observed-fork count if the crawler hasn't enqueued every\\n# fork.\\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\\nSELECT ?forks WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        pulse:githubRepoForks ?forks .\\n}\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── unification ──\nif [ \"$v2\" != \"null\" ]; then headline=$v2; else headline=$v1; fi\necho \"technical_fork = $headline\"",
+    "js": "// Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Forks observed in graph for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/cypher/query\", {\n    query: `// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks`,\n  });\n  const v1 = (r1.rows && r1.rows[0]) ? r1.rows[0][0] : 0;\n\n  // ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}`,\n  });\n  const v2 = r2.rows?.[0]?.[0] != null ? Number(r2.rows[0][0]) : null;\n\n  // ── unification ──\n  const headline = v2 ?? v1;\n  console.log(`technical_fork = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nquery1 = \"\"\"// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks\"\"\"\nr1 = post('/api/databases/cypher/query', {\"query\": query1})\nv1 = r1['rows'][0][0] if r1.get('rows') else 0\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nquery2 = \"\"\"# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'][0][0] is not None else None\n\n# ── unification ──\nheadline = v2 if v2 is not None else v1\nprint(f\"technical_fork = {headline}\")"
+   },
+   "secondary": "in graph: 0",
+   "series": [],
+   "series_unit": "events",
+   "slug": "technical_fork",
+   "unavailable": false,
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: $repo})\nRETURN count(DISTINCT fork) AS observed_forks",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "sparql",
+    "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "forks (GitHub-reported)",
+   "notes": "A snapshot, not a time-series. The GitHub-reported count (SPARQL) is authoritative; the Neo4j count is the subset the crawler has actually enqueued and walked.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
+     "result_summary": "9 forks in graph",
+     "store": "Neo4j",
+     "title": "Forks observed in graph for acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
+     "result_summary": "42 forks (GitHub)",
+     "store": "SPARQL",
+     "title": "GitHub-reported fork count for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'technical_fork' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"// Inbound FORK_OF edges into the repo. Counts the forks the\\n// crawler has actually visited \\u2014 typically smaller than the\\n// GitHub-reported total because not every fork is interesting\\n// enough to enqueue.\\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\\nRETURN count(DISTINCT fork) AS observed_forks\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/cypher/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.rows[0][0] // 0')\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# pulse:githubRepoForks is the value GitHub reported when the\\n# metadata extractor last ran \\u2014 it can be higher than the\\n# observed-fork count if the crawler hasn't enqueued every\\n# fork.\\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\\nSELECT ?forks WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        pulse:githubRepoForks ?forks .\\n}\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── unification ──\nif [ \"$v2\" != \"null\" ]; then headline=$v2; else headline=$v1; fi\necho \"technical_fork = $headline\"",
+    "js": "// Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Forks observed in graph for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/cypher/query\", {\n    query: `// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks`,\n  });\n  const v1 = (r1.rows && r1.rows[0]) ? r1.rows[0][0] : 0;\n\n  // ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}`,\n  });\n  const v2 = r2.rows?.[0]?.[0] != null ? Number(r2.rows[0][0]) : null;\n\n  // ── unification ──\n  const headline = v2 ?? v1;\n  console.log(`technical_fork = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nquery1 = \"\"\"// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks\"\"\"\nr1 = post('/api/databases/cypher/query', {\"query\": query1})\nv1 = r1['rows'][0][0] if r1.get('rows') else 0\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nquery2 = \"\"\"# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'][0][0] is not None else None\n\n# ── unification ──\nheadline = v2 if v2 is not None else v1\nprint(f\"technical_fork = {headline}\")"
+   },
+   "secondary": "GitHub-reported: 42 · in graph: 9",
+   "series": [],
+   "series_unit": "events",
+   "slug": "technical_fork",
+   "unavailable": false,
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+   "value": "42",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: $repo})\nRETURN count(DISTINCT fork) AS observed_forks",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "sparql",
+    "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "forks (GitHub-reported)",
+   "notes": "A snapshot, not a time-series. The GitHub-reported count (SPARQL) is authoritative; the Neo4j count is the subset the crawler has actually enqueued and walked.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
+     "result_summary": "9 forks in graph",
+     "store": "Neo4j",
+     "title": "Forks observed in graph for acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
+     "result_summary": "42 forks (GitHub)",
+     "store": "SPARQL",
+     "title": "GitHub-reported fork count for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'technical_fork' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"// Inbound FORK_OF edges into the repo. Counts the forks the\\n// crawler has actually visited \\u2014 typically smaller than the\\n// GitHub-reported total because not every fork is interesting\\n// enough to enqueue.\\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\\nRETURN count(DISTINCT fork) AS observed_forks\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/cypher/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.rows[0][0] // 0')\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# pulse:githubRepoForks is the value GitHub reported when the\\n# metadata extractor last ran \\u2014 it can be higher than the\\n# observed-fork count if the crawler hasn't enqueued every\\n# fork.\\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\\nSELECT ?forks WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        pulse:githubRepoForks ?forks .\\n}\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── unification ──\nif [ \"$v2\" != \"null\" ]; then headline=$v2; else headline=$v1; fi\necho \"technical_fork = $headline\"",
+    "js": "// Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Forks observed in graph for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/cypher/query\", {\n    query: `// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks`,\n  });\n  const v1 = (r1.rows && r1.rows[0]) ? r1.rows[0][0] : 0;\n\n  // ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}`,\n  });\n  const v2 = r2.rows?.[0]?.[0] != null ? Number(r2.rows[0][0]) : null;\n\n  // ── unification ──\n  const headline = v2 ?? v1;\n  console.log(`technical_fork = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nquery1 = \"\"\"// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks\"\"\"\nr1 = post('/api/databases/cypher/query', {\"query\": query1})\nv1 = r1['rows'][0][0] if r1.get('rows') else 0\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nquery2 = \"\"\"# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'][0][0] is not None else None\n\n# ── unification ──\nheadline = v2 if v2 is not None else v1\nprint(f\"technical_fork = {headline}\")"
+   },
+   "secondary": "GitHub-reported: 42 · in graph: 9",
+   "series": [],
+   "series_unit": "events",
+   "slug": "technical_fork",
+   "unavailable": false,
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+   "value": "42",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: $repo})\nRETURN count(DISTINCT fork) AS observed_forks",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "sparql",
+    "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no fork data",
+   "notes": "No fork count available from either store.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": "neo4j exploded",
+     "index": null,
+     "mode": null,
+     "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
+     "result_summary": "error",
+     "store": "Neo4j",
+     "title": "Forks observed in graph for acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "index": null,
+     "mode": null,
+     "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "GitHub-reported fork count for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "technical_fork",
+   "unavailable": false,
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: $repo})\nRETURN count(DISTINCT fork) AS observed_forks",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "sparql",
+    "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "forks (observed in graph)",
+   "notes": "A snapshot, not a time-series. The GitHub-reported count (SPARQL) is authoritative; the Neo4j count is the subset the crawler has actually enqueued and walked.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
+     "result_summary": "2 forks in graph",
+     "store": "Neo4j",
+     "title": "Forks observed in graph for acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
+     "result_summary": "no triple matched",
+     "store": "SPARQL",
+     "title": "GitHub-reported fork count for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'technical_fork' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"// Inbound FORK_OF edges into the repo. Counts the forks the\\n// crawler has actually visited \\u2014 typically smaller than the\\n// GitHub-reported total because not every fork is interesting\\n// enough to enqueue.\\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\\nRETURN count(DISTINCT fork) AS observed_forks\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/cypher/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.rows[0][0] // 0')\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# pulse:githubRepoForks is the value GitHub reported when the\\n# metadata extractor last ran \\u2014 it can be higher than the\\n# observed-fork count if the crawler hasn't enqueued every\\n# fork.\\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\\nSELECT ?forks WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        pulse:githubRepoForks ?forks .\\n}\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── unification ──\nif [ \"$v2\" != \"null\" ]; then headline=$v2; else headline=$v1; fi\necho \"technical_fork = $headline\"",
+    "js": "// Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Forks observed in graph for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/cypher/query\", {\n    query: `// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks`,\n  });\n  const v1 = (r1.rows && r1.rows[0]) ? r1.rows[0][0] : 0;\n\n  // ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}`,\n  });\n  const v2 = r2.rows?.[0]?.[0] != null ? Number(r2.rows[0][0]) : null;\n\n  // ── unification ──\n  const headline = v2 ?? v1;\n  console.log(`technical_fork = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'technical_fork' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Forks observed in graph for acme-labs/widget.py ──\nquery1 = \"\"\"// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks\"\"\"\nr1 = post('/api/databases/cypher/query', {\"query\": query1})\nv1 = r1['rows'][0][0] if r1.get('rows') else 0\n\n# ── trace 2: GitHub-reported fork count for acme-labs/widget.py ──\nquery2 = \"\"\"# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'][0][0] is not None else None\n\n# ── unification ──\nheadline = v2 if v2 is not None else v1\nprint(f\"technical_fork = {headline}\")"
+   },
+   "secondary": "in graph: 2",
+   "series": [],
+   "series_unit": "events",
+   "slug": "technical_fork",
+   "unavailable": false,
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+   "value": "2",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: $repo})\nRETURN count(DISTINCT fork) AS observed_forks",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "sparql",
+    "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no fork data",
+   "notes": "No fork count available from either store.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": "neo4j exploded",
+     "index": null,
+     "mode": null,
+     "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
+     "result_summary": "error",
+     "store": "Neo4j",
+     "title": "Forks observed in graph for acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "index": null,
+     "mode": null,
+     "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "GitHub-reported fork count for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "technical_fork",
+   "unavailable": false,
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+   "value": "—",
+   "visual": null
+  }
+ }
+}
