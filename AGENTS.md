@@ -125,6 +125,7 @@ open-pulse/
   tools/images/Dockerfile-open-pulse  # the single image: CLI + Hub
   .devcontainer/                    # devcontainer (Python 3.13 + uv)
   docs/                             # static landing page (index.html, env-wizard, …)
+                                    #   development/c4-model/: generated C4 architecture pages
   docs-site/                        # Docusaurus documentation source
   .github/workflows/                # CI, publishing, releases (section 10)
   data/                             # runtime data, bind-mounted, gitignored
@@ -532,3 +533,4 @@ repository only records the new pin. See `src/README.md`.
 | Image | `tools/images/README.md` |
 | Registering a node | `docs-site/docs/operations/register-a-node.md`, `nodes/README.md` |
 | Release checklist | `docs-site/docs/operations/release-checklist.md` |
+| C4 model (deck, explorer, user stories) | `docs/development/c4-model/README.md` |
