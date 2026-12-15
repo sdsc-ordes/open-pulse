@@ -1282,28 +1282,26 @@ def _metric_inactive_contributors(
     # Inverse tone — high inactive share is a red flag.
     tone = "good" if ratio < 0.3 else ("warn" if ratio < 0.7 else "danger")
     _pre = _author_recipe_prelude(1, body)
+    # The cutoff this card used, as a literal: computing "now − window" when
+    # the script runs would count a different set of people on a later day.
+    cutoff_note = f"{cutoff_iso}, the window start this card was computed with"
     ic_recipes = _build_recipes(
         label="inactive_contributors",
         traces=traces,
         extracts=[_whole_response()],
         combine={
             "python": (
-                _pre["python"]
-                + "cutoff_ms = int((__import__('time').time() - "
-                + str(window_days)
-                + " * 86400) * 1000)\n"
+                _pre["python"] + f"cutoff_ms = {cutoff_ms}  # {cutoff_note}\n"
                 "inactive = [a for a in authors if int(a['last'] or 0) < cutoff_ms]\n"
                 "headline = len(inactive)"
             ),
             "bash": (
-                _pre["bash"]
-                + f'cutoff_ms=$(python3 -c "import time; print(int((time.time() - {window_days} * 86400) * 1000))")\n'
+                _pre["bash"] + f"cutoff_ms={cutoff_ms}  # {cutoff_note}\n"
                 'headline=$(echo "$authors" | jq --argjson c "$cutoff_ms" '
                 "'[.[] | select((.last // 0) < $c)] | length')"
             ),
             "js": (
-                _pre["js"]
-                + f"const cutoffMs = Date.now() - {window_days} * 86400 * 1000;\n"
+                _pre["js"] + f"const cutoffMs = {cutoff_ms}; // {cutoff_note}\n"
                 "const headline = authors.filter(a => (a.last || 0) < cutoffMs).length;"
             ),
         },

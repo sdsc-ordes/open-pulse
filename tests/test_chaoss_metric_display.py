@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sys
 import types
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ import pytest
 from test_chaoss_metrics_golden import (  # noqa: E402 — sets HUB_AUTH on import
     BASE,
     FULL,
+    NOW,
     SCENARIOS,
     SLUGS,
     FakeBackends,
@@ -427,3 +429,43 @@ def test_optional_sparql_int_fragment_is_shared() -> None:
     assert frag["python"].endswith("is not None else None")
     assert frag["bash"] == "(.rows[0][0] | if . == null then null else tonumber end)"
     assert frag["js"].endswith(": null")
+
+
+# ── Recipes reproduce the card's window, not "now" at run time ───────────
+
+
+def test_inactive_contributors_recipe_embeds_the_cutoff_the_metric_used(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The recipe computed ``now − window`` when the script ran, so the same
+    script counted different people on a later day."""
+    seen: list[dict[str, Any]] = []
+    result = _run(
+        "inactive_contributors",
+        "data",
+        monkeypatch,
+        tmp_path,
+        lambda fake: _capture_search(fake, seen, lambda aggs: None),
+    )
+    window_days = SCENARIOS["data"][1]
+    cutoff_ms = int((NOW - timedelta(days=window_days)).timestamp() * 1000)
+    assert f"cutoff_ms = {cutoff_ms}  #" in result.recipes["python"]
+    assert f"cutoff_ms={cutoff_ms}  #" in result.recipes["bash"]
+    assert f"const cutoffMs = {cutoff_ms}; //" in result.recipes["js"]
+
+    # Run whenever: the script has no clock left to read.
+    reply = {"raw": {"aggregations": seen[-1]["aggregations"]}}
+    printed = _run_python_recipe(result.recipes["python"], [reply], monkeypatch, capsys)
+    assert printed == result.value
+
+
+@pytest.mark.parametrize("slug", SLUGS)
+def test_no_recipe_reads_the_clock(
+    slug: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    recipes = _run(slug, "data", monkeypatch, tmp_path).recipes or {}
+    for lang, script in recipes.items():
+        for clock in ("time.time(", "datetime.now(", "utcnow(", "Date.now(", "date +"):
+            assert clock not in script, (slug, lang, clock)
