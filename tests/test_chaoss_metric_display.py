@@ -702,3 +702,21 @@ def test_summary_without_any_percentile_still_says_so(
 ) -> None:
     result = _run(slug, "empty", monkeypatch, tmp_path)
     assert "no percentile" in result.queries[-1].result_summary
+
+
+# ── Committers note names the field contributors really count ────────────
+
+
+def test_committers_note_names_author_uuid(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The note said contributors count ``author_name``; the contributors
+    metric takes the cardinality of ``author_uuid``."""
+    contributors = _run("contributors", "data", monkeypatch, tmp_path)
+    body = json.loads(contributors.queries[-1].query)
+    counted = body["aggs"]["by_author"]["cardinality"]["field"]
+    assert counted == "author_uuid"
+
+    note = _run("committers", "data", monkeypatch, tmp_path).notes
+    assert f"*contributors* (``{counted}``)" in note
+    assert "author_name" not in note

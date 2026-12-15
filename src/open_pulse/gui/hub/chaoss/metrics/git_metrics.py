@@ -1547,7 +1547,7 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
         notes=(
             "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab "
             "indexed in the window. Committers are whoever landed the "
-            "commit — narrower than *contributors* (``author_name``), "
+            "commit — narrower than *contributors* (``author_uuid``), "
             "which also counts authors whose patch someone else committed."
         ),
         unification=(unification),

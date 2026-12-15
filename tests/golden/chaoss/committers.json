@@ -183,7 +183,7 @@
    "examples": [],
    "headline_tone": "info",
    "label": "committers · last 90 days",
-   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_uuid``), which also counts authors whose patch someone else committed.",
    "queries": [
     {
      "engine": "opensearch",
@@ -304,7 +304,7 @@
    "examples": [],
    "headline_tone": "info",
    "label": "committers · last 730 days",
-   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_uuid``), which also counts authors whose patch someone else committed.",
    "queries": [
     {
      "engine": "opensearch",
@@ -509,7 +509,7 @@
    "examples": [],
    "headline_tone": "info",
    "label": "committers · last 90 days",
-   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_uuid``), which also counts authors whose patch someone else committed.",
    "queries": [
     {
      "engine": "opensearch",
@@ -613,7 +613,7 @@
    "examples": [],
    "headline_tone": "info",
    "label": "committers · last 90 days",
-   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_uuid``), which also counts authors whose patch someone else committed.",
    "queries": [
     {
      "engine": "opensearch",
@@ -941,7 +941,7 @@
    "examples": [],
    "headline_tone": "info",
    "label": "committers · last 90 days",
-   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_uuid``), which also counts authors whose patch someone else committed.",
    "queries": [
     {
      "engine": "opensearch",
@@ -1050,7 +1050,7 @@
    "examples": [],
    "headline_tone": "info",
    "label": "committers · last 90 days",
-   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_uuid``), which also counts authors whose patch someone else committed.",
    "queries": [
     {
      "engine": "opensearch",
