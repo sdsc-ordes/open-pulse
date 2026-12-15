@@ -17,6 +17,7 @@ from .backends import (
     _collect_authors,
     _cypher_str,
     _doc_count,
+    _GIT_INDEX,
     _git_window_query,
     _hits_total,
     _iso,
@@ -32,6 +33,7 @@ from .model import (
     MetricResult,
     QueryTrace,
     _no_data,
+    _plural,
 )
 from .recipes import (
     _HEADLINE_IS_V1,
@@ -82,7 +84,7 @@ def _metric_contributors(
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("contributors") or 0) if rows else 0
         values["neo4j"] = n
-        traces.append(_cypher_trace(title, cypher, f"{n} distinct users"))
+        traces.append(_cypher_trace(title, cypher, _plural(n, "distinct user")))
     except Exception as exc:  # noqa: BLE001
         traces.append(_cypher_error(title, cypher, exc))
 
@@ -107,7 +109,7 @@ def _metric_contributors(
         rows = stores.sparql_select(sparql)
         n = int(rows[0]["n"]["value"]) if rows else 0
         values["sparql"] = n
-        traces.append(_sparql_trace(title, sparql, f"{n} distinct persons"))
+        traces.append(_sparql_trace(title, sparql, _plural(n, "distinct person")))
     except Exception as exc:  # noqa: BLE001
         traces.append(_sparql_error(title, sparql, exc))
 
@@ -130,6 +132,11 @@ def _metric_contributors(
     body_text = json.dumps(body, indent=2)
     raw = os_mod._post("/git_*_enriched/_search", body)
     contrib_series: list[dict[str, Any]] = []
+    # One title for the request, answered or not — it names the query.
+    title = (
+        f"Cardinality of git authors on {origin} since {cutoff_iso[:10]} "
+        "(with monthly trend)"
+    )
     if raw is not None:
         aggs = raw.get("aggregations") or {}
         n = _agg_value(aggs, "by_author")
@@ -139,19 +146,14 @@ def _metric_contributors(
         )
         traces.append(
             _os_trace(
-                f"Cardinality of git authors on {origin} since {cutoff_iso[:10]} (with monthly trend)",
+                title,
                 body_text,
-                f"{n} distinct authors · {len(contrib_series)} months",
+                f"{_plural(n, 'distinct author')} · {_plural(len(contrib_series), 'month')}",
+                index=_GIT_INDEX,
             )
         )
     else:
-        traces.append(
-            _os_no_response(
-                f"Cardinality of git authors on {origin} since {cutoff_iso[:10]}",
-                body_text,
-                "empty",
-            )
-        )
+        traces.append(_os_no_response(title, body_text, "empty", index=_GIT_INDEX))
 
     # Headline: prefer the largest observed non-zero value among the
     # windowed stores (OpenSearch / SPARQL), falling back to Neo4j's
@@ -238,6 +240,7 @@ def _metric_new_contributors(
     """Contributors whose *first* contribution to this repo happened
     inside the window.
     """
+    unification = "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side)."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -274,7 +277,9 @@ def _metric_new_contributors(
             }
             for r in rows[:8]
         )
-        traces.append(_sparql_trace(title, sparql, f"{len(rows)} new contributors"))
+        traces.append(
+            _sparql_trace(title, sparql, _plural(len(rows), "new contributor"))
+        )
     except Exception as exc:  # noqa: BLE001
         traces.append(_sparql_error(title, sparql, exc))
 
@@ -306,13 +311,19 @@ def _metric_new_contributors(
                 f"First commit per author on {origin}; filter buckets "
                 f"with first ≥ {cutoff_iso[:10]} client-side",
                 body_text,
-                f"{len(new)} new authors out of {len(buckets)} total"
+                f"{_plural(len(new), 'new author')} out of {len(buckets)} total"
                 + _author_truncation_note(stats),
+                index=_GIT_INDEX,
             )
         )
     else:
         traces.append(
-            _os_no_response(f"First commit per author on {origin}", body_text, "empty")
+            _os_no_response(
+                f"First commit per author on {origin}",
+                body_text,
+                "empty",
+                index=_GIT_INDEX,
+            )
         )
 
     # Same "skip zeros if another store has a signal" rule as
@@ -331,7 +342,7 @@ def _metric_new_contributors(
                 "no data",
                 traces,
                 notes="Couldn't reach either store with first-contribution data.",
-                unification="Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+                unification=unification,
             )
         winner = observed[0]
     headline, label = winner
@@ -345,7 +356,7 @@ def _metric_new_contributors(
             + (_author_truncation_note(stats) if stats else "")
         )
 
-    _pre = _author_recipe_prelude(2, body)
+    _pre = _author_recipe_prelude(2, traces[1])
     nc_recipes = _build_recipes(
         label="new_contributors",
         traces=traces,
@@ -385,6 +396,7 @@ def _metric_new_contributors(
             "metric counts; ``author_name`` only where a commit has no "
             "uuid). Every author is read (paginated), not a top-N."
         ),
+        unification=unification,
         examples=examples,
     )
 
@@ -398,6 +410,7 @@ def _metric_activity_dates(
     """Monthly commit activity from GrimoireLab's git index. Returns a
     series so the card can render a sparkline.
     """
+    unification = "Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -419,7 +432,8 @@ def _metric_activity_dates(
             _os_trace(
                 f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
                 body_text,
-                f"{total} commits in {len(series)} months",
+                f"{_plural(total, 'commit')} in {_plural(len(series), 'month')}",
+                index=_GIT_INDEX,
             )
         )
     else:
@@ -428,6 +442,7 @@ def _metric_activity_dates(
                 f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
                 body_text,
                 "empty",
+                index=_GIT_INDEX,
             )
         )
 
@@ -439,7 +454,7 @@ def _metric_activity_dates(
             notes="Either this repo isn't indexed by GrimoireLab or it "
             "had no commits in the selected window. The /hub entity "
             "page's sparkline runs the same agg over all time.",
-            unification="Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`.",
+            unification=unification,
             value="0",
         )
 
@@ -462,7 +477,7 @@ def _metric_activity_dates(
         slug="activity_dates",
         value=str(total),
         label=f"commits (last {window_label(window_days)})",
-        secondary=f"busiest month: {busiest['date']} ({busiest['value']} commits)",
+        secondary=f"busiest month: {busiest['date']} ({_plural(busiest['value'], 'commit')})",
         series=series,
         series_unit="commits",
         queries=traces,
@@ -472,6 +487,7 @@ def _metric_activity_dates(
             "(release-tag spikes) tell a different story from steady "
             "monthly contributions."
         ),
+        unification=unification,
     )
 
 
@@ -515,6 +531,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
                 f"Daily commit histogram on {origin} for burstiness",
                 body_text,
                 "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -532,12 +549,13 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
             _os_trace(
                 f"Daily commit histogram on {origin} for burstiness",
                 body_text,
-                f"{active_days} active days — too few for burstiness",
+                f"{_plural(active_days, 'active day')} — too few for burstiness",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
             "burstiness",
-            f"only {active_days} active days",
+            f"only {_plural(active_days, 'active day')}",
             traces,
             notes="Burstiness needs at least three active days in the "
             "window to compute inter-arrival gaps. Widen the "
@@ -579,6 +597,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
             body_text,
             f"{active_days} active days · mean gap {mu:.2f} d · "
             f"σ {sigma:.2f} d → B={burstiness:.3f}",
+            index=_GIT_INDEX,
         )
     )
 
@@ -625,6 +644,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
             "approximation of the per-commit measure CHAOSS defines. "
             "The query shown above is exactly what ran."
         ),
+        unification=unification,
     )
 
 
@@ -657,6 +677,7 @@ def _metric_absence_factor(
                 f"Per-author commit counts on {origin} for bus-factor",
                 body_text,
                 "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -675,6 +696,7 @@ def _metric_absence_factor(
                 f"Per-author commit counts on {origin}",
                 body_text,
                 "0 commits in window",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -697,7 +719,7 @@ def _metric_absence_factor(
         top_share.append(
             {
                 "label": b["label"] or "(anonymous)",
-                "detail": f"{cnt} commits · {cnt / total:.0%}",
+                "detail": f"{_plural(cnt, 'commit')} · {cnt / total:.0%}",
                 "source": "OpenSearch",
             }
         )
@@ -719,8 +741,10 @@ def _metric_absence_factor(
         _os_trace(
             f"Per-author commit counts on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{len(buckets)} contributors · top {factor} = "
-            f"{cumul / total:.0%} of {total} commits" + _author_truncation_note(stats),
+            f"{_plural(len(buckets), 'contributor')} · top {factor} = "
+            f"{cumul / total:.0%} of {_plural(total, 'commit')}"
+            + _author_truncation_note(stats),
+            index=_GIT_INDEX,
         )
     )
 
@@ -738,7 +762,7 @@ def _metric_absence_factor(
         for b in buckets[:8]
     ]
 
-    _pre = _author_recipe_prelude(1, body)
+    _pre = _author_recipe_prelude(1, traces[0])
     abs_recipes = _build_recipes(
         label="absence_factor",
         traces=traces,
@@ -761,7 +785,8 @@ def _metric_absence_factor(
         label=regime,
         secondary=(
             f"top {factor} of {len(buckets)} contributors carry "
-            f"{cumul / total:.0%} of {total} commits" + _author_truncation_note(stats)
+            f"{cumul / total:.0%} of {_plural(total, 'commit')}"
+            + _author_truncation_note(stats)
         ),
         queries=traces,
         examples=top_share[:8],
@@ -774,6 +799,7 @@ def _metric_absence_factor(
             "means a single person could disappear and the project "
             "loses half its bandwidth overnight."
         ),
+        unification=unification,
     )
 
 
@@ -806,6 +832,7 @@ def _metric_demographics(
                 f"Per-author first/last commit + count on {origin}",
                 body_text,
                 "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -824,6 +851,7 @@ def _metric_demographics(
                 f"Per-author first/last commit + count on {origin}",
                 body_text,
                 "0 contributors",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -861,8 +889,9 @@ def _metric_demographics(
         _os_trace(
             f"Per-author first/last commit + count on {origin}",
             body_text,
-            f"{total_contribs} contributors · core {core} · "
+            f"{_plural(total_contribs, 'contributor')} · core {core} · "
             f"recent {recent} · dormant {dormant}" + _author_truncation_note(stats),
+            index=_GIT_INDEX,
         )
     )
 
@@ -895,7 +924,7 @@ def _metric_demographics(
         {"label": "dormant", "value": len(dormant_set), "tone": "danger"},
     ]
 
-    _pre = _author_recipe_prelude(1, body)
+    _pre = _author_recipe_prelude(1, traces[0])
     dem_recipes = _build_recipes(
         label="project_demographics",
         traces=traces,
@@ -916,7 +945,7 @@ def _metric_demographics(
             else "total contributors (all-time, OpenSearch)"
         ),
         secondary=(
-            f"core {core} (80 % of {total_commits} commits) · "
+            f"core {core} (80 % of {_plural(total_commits, 'commit')}) · "
             f"recent arrivals {recent} (last 90 d) · "
             f"dormant {dormant} (no commit in 180 d)" + _author_truncation_note(stats)
         ),
@@ -930,6 +959,7 @@ def _metric_demographics(
             "marks people whose last commit on this repo predates the "
             "last 180 days."
         ),
+        unification=unification,
     )
 
 
@@ -1000,6 +1030,7 @@ def _metric_bot_activity(
                 f"Commits matching known bot patterns on {origin}",
                 body_text,
                 "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1022,7 +1053,8 @@ def _metric_bot_activity(
         _os_trace(
             f"Bot vs human commits on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{bot_doc_count} bot commits of {total} total",
+            f"{_plural(bot_doc_count, 'bot commit')} of {total} total",
+            index=_GIT_INDEX,
         )
     )
 
@@ -1064,7 +1096,7 @@ def _metric_bot_activity(
         examples=[
             {
                 "label": b.get("key") or "(unnamed)",
-                "detail": f"{int(b.get('doc_count') or 0)} commits",
+                "detail": _plural(int(b.get("doc_count") or 0), "commit"),
                 "source": "OpenSearch",
             }
             for b in bot_buckets[:8]
@@ -1081,6 +1113,7 @@ def _metric_bot_activity(
             "itself — it usually means Dependabot is active or "
             "release-please is signing tags."
         ),
+        unification=unification,
     )
 
 
@@ -1117,7 +1150,10 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
     if raw is None:
         traces.append(
             _os_no_response(
-                f"Lines added + removed on {origin}", body_text, "git index empty"
+                f"Lines added + removed on {origin}",
+                body_text,
+                "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1143,7 +1179,8 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
         _os_trace(
             f"Lines changed on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"+{added} −{removed} across {commits} commits / {files} files",
+            f"+{added} −{removed} across {_plural(commits, 'commit')} / {_plural(files, 'file')}",
+            index=_GIT_INDEX,
         )
     )
     if not commits:
@@ -1178,7 +1215,7 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
         label=f"lines changed (last {window_label(window_days)})",
         secondary=(
             f"+{added:,} added · −{removed:,} removed · "
-            f"{commits} commits · {files} file-changes · "
+            f"{_plural(commits, 'commit')} · {_plural(files, 'file-change')} · "
             f"~{avg_per_commit:,} lines / commit"
         ),
         series=monthly_churn,
@@ -1214,6 +1251,13 @@ def _metric_inactive_contributors(
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     cutoff_ms = int(cutoff.timestamp() * 1000)
+    unification = (
+        "**OpenSearch** composite agg over every author "
+        "(``author_uuid``, paginated via ``after_key``) with a "
+        "``max(grimoire_creation_date)`` sub-agg. Bucket is "
+        "inactive if its max-date predates the cutoff (now − "
+        f"{window_days}d), counted client-side."
+    )
     traces: list[QueryTrace] = []
 
     origin = f"https://github.com/{full}"
@@ -1223,7 +1267,10 @@ def _metric_inactive_contributors(
     if stats is None:
         traces.append(
             _os_no_response(
-                f"Last-commit per author on {origin}", body_text, "git index empty"
+                f"Last-commit per author on {origin}",
+                body_text,
+                "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1231,7 +1278,7 @@ def _metric_inactive_contributors(
             "no data",
             traces,
             notes="No git activity indexed for this repo.",
-            unification="OpenSearch paginated composite agg + max-date sub-agg.",
+            unification=unification,
         )
 
     buckets = stats["authors"]
@@ -1246,6 +1293,7 @@ def _metric_inactive_contributors(
             body_text,
             f"{n_inactive} inactive of {n_total} all-time contributors"
             + _author_truncation_note(stats),
+            index=_GIT_INDEX,
         )
     )
 
@@ -1266,29 +1314,27 @@ def _metric_inactive_contributors(
 
     # Inverse tone — high inactive share is a red flag.
     tone = "good" if ratio < 0.3 else ("warn" if ratio < 0.7 else "danger")
-    _pre = _author_recipe_prelude(1, body)
+    _pre = _author_recipe_prelude(1, traces[0])
+    # The cutoff this card used, as a literal: computing "now − window" when
+    # the script runs would count a different set of people on a later day.
+    cutoff_note = f"{cutoff_iso}, the window start this card was computed with"
     ic_recipes = _build_recipes(
         label="inactive_contributors",
         traces=traces,
         extracts=[_whole_response()],
         combine={
             "python": (
-                _pre["python"]
-                + "cutoff_ms = int((__import__('time').time() - "
-                + str(window_days)
-                + " * 86400) * 1000)\n"
+                _pre["python"] + f"cutoff_ms = {cutoff_ms}  # {cutoff_note}\n"
                 "inactive = [a for a in authors if int(a['last'] or 0) < cutoff_ms]\n"
                 "headline = len(inactive)"
             ),
             "bash": (
-                _pre["bash"]
-                + f'cutoff_ms=$(python3 -c "import time; print(int((time.time() - {window_days} * 86400) * 1000))")\n'
+                _pre["bash"] + f"cutoff_ms={cutoff_ms}  # {cutoff_note}\n"
                 'headline=$(echo "$authors" | jq --argjson c "$cutoff_ms" '
                 "'[.[] | select((.last // 0) < $c)] | length')"
             ),
             "js": (
-                _pre["js"]
-                + f"const cutoffMs = Date.now() - {window_days} * 86400 * 1000;\n"
+                _pre["js"] + f"const cutoffMs = {cutoff_ms}; // {cutoff_note}\n"
                 "const headline = authors.filter(a => (a.last || 0) < cutoffMs).length;"
             ),
         },
@@ -1307,13 +1353,7 @@ def _metric_inactive_contributors(
         recipes=ic_recipes,
         visual={"kind": "donut", "fraction": ratio, "tone": tone},
         headline_tone=tone,
-        unification=(
-            "**OpenSearch** composite agg over every author "
-            "(``author_uuid``, paginated via ``after_key``) with a "
-            "``max(grimoire_creation_date)`` sub-agg. Bucket is "
-            "inactive if its max-date predates the cutoff (now − "
-            f"{window_days}d), counted client-side."
-        ),
+        unification=unification,
         notes=(
             "Counts authors who **have** contributed at some point but "
             "whose most recent commit is older than the window. Pair "
@@ -1341,6 +1381,12 @@ def _metric_occasional_contributors(
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
     threshold = _OCCASIONAL_THRESHOLD
+    unification = (
+        f"Composite agg over every author (``author_uuid``, paginated "
+        f"via ``after_key``) filtered to the window, then "
+        f"a client-side count of authors whose commit count is at "
+        f"most {threshold}."
+    )
 
     origin = f"https://github.com/{full}"
     body = _author_page_body(_git_window_query(full, cutoff_iso))
@@ -1349,7 +1395,10 @@ def _metric_occasional_contributors(
     if stats is None:
         traces.append(
             _os_no_response(
-                f"Per-author commit counts on {origin}", body_text, "git index empty"
+                f"Per-author commit counts on {origin}",
+                body_text,
+                "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1357,8 +1406,7 @@ def _metric_occasional_contributors(
             "no data",
             traces,
             notes="No git activity indexed for this repo.",
-            unification=f"Composite agg on ``author_uuid`` (paginated) filtered to last {window_days} d, "
-            f"client-side filter to ``doc_count ≤ {threshold}``.",
+            unification=unification,
         )
 
     buckets = stats["authors"]
@@ -1373,6 +1421,7 @@ def _metric_occasional_contributors(
             body_text,
             f"{n_occasional} occasional of {n_total} active contributors"
             + _author_truncation_note(stats),
+            index=_GIT_INDEX,
         )
     )
 
@@ -1382,12 +1431,12 @@ def _metric_occasional_contributors(
         examples.append(
             {
                 "label": b["label"] or "(anonymous)",
-                "detail": f"{cnt} commit" + ("s" if cnt != 1 else ""),
+                "detail": _plural(cnt, "commit"),
                 "source": "OpenSearch",
             }
         )
 
-    _pre = _author_recipe_prelude(1, body)
+    _pre = _author_recipe_prelude(1, traces[0])
     oc_recipes = _build_recipes(
         label="occasional_contributors",
         traces=traces,
@@ -1419,12 +1468,7 @@ def _metric_occasional_contributors(
         queries=traces,
         examples=examples,
         recipes=oc_recipes,
-        unification=(
-            f"Composite agg over every author (``author_uuid``, paginated "
-            f"via ``after_key``) filtered to the window, then "
-            f"a client-side count of authors whose commit count is at "
-            f"most {threshold}."
-        ),
+        unification=unification,
         notes=(
             f"Threshold {threshold} mirrors the CHAOSS catalogue's "
             "**Occasional Contributors** definition (drive-by "
@@ -1470,7 +1514,10 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
     if raw is None:
         traces.append(
             _os_no_response(
-                f"Distinct committers on {origin}", body_text, "git index empty"
+                f"Distinct committers on {origin}",
+                body_text,
+                "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1488,7 +1535,8 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
         _os_trace(
             f"Distinct committers on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{n} committers · {len(series)} months",
+            f"{_plural(n, 'committer')} · {_plural(len(series), 'month')}",
+            index=_GIT_INDEX,
         )
     )
     return MetricResult(
@@ -1502,7 +1550,7 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
         notes=(
             "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab "
             "indexed in the window. Committers are whoever landed the "
-            "commit — narrower than *contributors* (``author_name``), "
+            "commit — narrower than *contributors* (``author_uuid``), "
             "which also counts authors whose patch someone else committed."
         ),
         unification=(unification),

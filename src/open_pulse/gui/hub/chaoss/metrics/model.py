@@ -25,7 +25,9 @@ class QueryTrace:
     ``/databases`` console understands (``cypher`` / ``sparql`` /
     ``opensearch``) so the page can ship users straight there with a
     pre-filled editor. ``mode`` only applies to OpenSearch (``sql`` or
-    ``dsl``).
+    ``dsl``), and so does ``index``: the index expression the request was
+    sent to (``git_*_enriched``). ``query`` is the request *body*, which does
+    not say where it went — the reproduce recipes need both.
     """
 
     store: str
@@ -35,6 +37,7 @@ class QueryTrace:
     result_summary: str
     mode: str | None = None
     error: str | None = None
+    index: str | None = None
 
 
 @dataclass
@@ -140,6 +143,24 @@ def _no_data(
         notes=notes,
         unification=unification,
     )
+
+
+# ── Display wording ──────────────────────────────────────────────────────
+
+
+def _plural(n: int, singular: str, plural: str | None = None) -> str:
+    """``n`` with its noun in the right number: ``"1 commit"``, ``"0
+    commits"``, ``"3 commits"``. ``plural`` only for nouns that do not just
+    take an ``s`` (``"dependency"``, ``"dependencies"``)."""
+    return f"{n} {singular if n == 1 else (plural or singular + 's')}"
+
+
+def _lower_first_word(text: str) -> str:
+    """``text`` ready to continue a sentence: a capitalised first word is
+    lowercased, everything else is left alone. ``str.lower()`` on the whole
+    label would also flatten acronyms ("Merged PRs" → "merged prs")."""
+    head, sep, rest = text.partition(" ")
+    return (head.lower() if head.istitle() else head) + sep + rest
 
 
 @dataclass

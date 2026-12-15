@@ -15,26 +15,33 @@ from __future__ import annotations
 from .model import QueryTrace
 
 
-def _os_trace(title: str, body_text: str, result_summary: str) -> QueryTrace:
-    """An OpenSearch DSL request that was answered."""
+def _os_trace(
+    title: str, body_text: str, result_summary: str, *, index: str
+) -> QueryTrace:
+    """An OpenSearch DSL request to ``/<index>/_search`` that was answered."""
     return QueryTrace(
         store="OpenSearch",
         engine="opensearch",
         mode="dsl",
+        index=index,
         title=title,
         query=body_text,
         result_summary=result_summary,
     )
 
 
-def _os_no_response(title: str, body_text: str, or_what: str) -> QueryTrace:
-    """An OpenSearch DSL request that got no answer. ``or_what`` names the
-    benign alternative (``"git index empty"``, ``"github index empty"``,
-    ``"empty"``) — from here "down" and "nothing indexed" look the same."""
+def _os_no_response(
+    title: str, body_text: str, or_what: str, *, index: str
+) -> QueryTrace:
+    """An OpenSearch DSL request to ``/<index>/_search`` that got no answer.
+    ``or_what`` names the benign alternative (``"git index empty"``,
+    ``"github index empty"``, ``"empty"``) — from here "down" and "nothing
+    indexed" look the same."""
     return QueryTrace(
         store="OpenSearch",
         engine="opensearch",
         mode="dsl",
+        index=index,
         title=title,
         query=body_text,
         result_summary="no response",

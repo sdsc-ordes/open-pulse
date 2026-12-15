@@ -17,6 +17,7 @@ from .backends import (
     _monthly_series,
     _now_minus_days,
     _percentile,
+    _percentiles_text,
     _since,
     _ttfa_aggs,
     _ttfa_read,
@@ -25,7 +26,9 @@ from .backends import (
 from .model import (
     MetricResult,
     QueryTrace,
+    _lower_first_word,
     _no_data,
+    _plural,
 )
 from .recipes import (
     _HEADLINE_IS_V1,
@@ -33,6 +36,7 @@ from .recipes import (
     _duration_headline,
     _os_field,
     _os_median,
+    _os_ttfa_median,
     _whole_response,
 )
 from .traces import (
@@ -50,6 +54,7 @@ def _metric_closure_ratio(
     """Of every pull request created on this repo in the window, what
     fraction was closed (merged or rejected)?
     """
+    unification = "`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window)."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -90,7 +95,8 @@ def _metric_closure_ratio(
             _os_trace(
                 f"PR state breakdown on {origin} since {cutoff_iso[:10]}",
                 body_text,
-                f"{total} PRs · {closed} closed · {merged} merged · {open_} open",
+                f"{_plural(total, 'PR')} · {closed} closed · {merged} merged · {open_} open",
+                index="github-pull_enriched",
             )
         )
     else:
@@ -99,6 +105,7 @@ def _metric_closure_ratio(
                 f"PR state breakdown on {origin} since {cutoff_iso[:10]}",
                 body_text,
                 "github index empty",
+                index="github-pull_enriched",
             )
         )
 
@@ -110,7 +117,7 @@ def _metric_closure_ratio(
             notes="Either no pull requests were opened in this window, "
             "or GrimoireLab hasn't ingested this repo's github "
             "stream yet.",
-            unification="`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window).",
+            unification=unification,
         )
 
     ratio = closed / total
@@ -162,6 +169,7 @@ def _metric_closure_ratio(
             "merge); the secondary line shows both so you can tell "
             "an active-reviewers project from a graveyard."
         ),
+        unification=unification,
     )
 
 
@@ -195,6 +203,7 @@ def _metric_first_response(
                 f"P50/P90 time to first response on {origin}",
                 body_text,
                 "github index empty",
+                index="github_*_enriched",
             )
         )
         return _no_data(
@@ -209,14 +218,16 @@ def _metric_first_response(
 
     aggs = raw.get("aggregations") or {}
     n, p50, p90 = _ttfa_read(aggs)
+    percentiles = _percentiles_text(p50, p90, "h")
 
     traces.append(
         _os_trace(
             f"P50/P90 time to first response on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{n} responses · P50 {p50:.1f} h · P90 {p90:.1f} h"
-            if p50 is not None and p90 is not None
-            else f"{n} responses, no percentile available",
+            f"{_plural(n, 'response')} · {percentiles}"
+            if percentiles
+            else f"{_plural(n, 'response')}, no percentile available",
+            index="github_*_enriched",
         )
     )
 
@@ -235,9 +246,8 @@ def _metric_first_response(
     fr_recipes = _build_recipes(
         label="first_response",
         traces=traces,
-        extracts=[
-            _os_median("median_0"),
-        ],
+        # Same field fallback as ``_ttfa_read`` above — not always median_0.
+        extracts=[_os_ttfa_median()],
         combine=_duration_headline("h"),
     )
     return MetricResult(
@@ -245,9 +255,9 @@ def _metric_first_response(
         slug="first_response",
         value=f"{p50:.1f} h",
         label=f"median response (last {window_label(window_days)})",
-        secondary=f"{n} responses · P90 {p90:.1f} h"
+        secondary=f"{_plural(n, 'response')} · P90 {p90:.1f} h"
         if p90 is not None
-        else f"{n} responses",
+        else _plural(n, "response"),
         queries=traces,
         notes=(
             "Median hours from PR/issue creation to the first comment "
@@ -255,6 +265,7 @@ def _metric_first_response(
             "GrimoireLab precomputes the per-document value; we just "
             "ask for the percentile."
         ),
+        unification=unification,
     )
 
 
@@ -295,6 +306,7 @@ def _metric_issue_resolution(
                 f"P50/P90 issue close duration on {origin}",
                 body_text,
                 "github index empty",
+                index="github_*_enriched",
             )
         )
         return _no_data(
@@ -309,14 +321,16 @@ def _metric_issue_resolution(
     aggs = raw.get("aggregations") or {}
     p50 = _percentile(aggs, "median_days", "50.0")
     p90 = _percentile(aggs, "p90_days", "90.0")
+    percentiles = _percentiles_text(p50, p90, "d")
 
     traces.append(
         _os_trace(
             f"Issue close duration on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} closed issues · P50 {p50:.1f} d · P90 {p90:.1f} d"
-            if p50 is not None and p90 is not None
-            else f"{total} closed issues, no percentile",
+            f"{_plural(total, 'closed issue')} · {percentiles}"
+            if percentiles
+            else f"{_plural(total, 'closed issue')}, no percentile",
+            index="github_*_enriched",
         )
     )
 
@@ -353,6 +367,7 @@ def _metric_issue_resolution(
             "GrimoireLab's ``time_open_days`` enrichment so the metric "
             "stays consistent across multiple GitHub backends."
         ),
+        unification=unification,
     )
 
 
@@ -407,6 +422,7 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
                 f"Self-merged vs merged PRs on {origin}",
                 body_text,
                 "github index empty",
+                index="github-pull_enriched",
             )
         )
         return _no_data(
@@ -425,6 +441,7 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
             f"Self-merged vs merged PRs on {origin} since {cutoff_iso[:10]}",
             body_text,
             f"{self_merged} self / {total_merged} merged",
+            index="github-pull_enriched",
         )
     )
 
@@ -469,6 +486,7 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
             "maintainers, automation merges, single-author repos) so "
             "interpret in context."
         ),
+        unification=unification,
     )
 
 
@@ -517,7 +535,12 @@ def _issues_count(
     raw = os_mod._post("/github_*_enriched/_search", body)
     if raw is None:
         traces.append(
-            _os_no_response(f"{title} on {origin}", body_text, "github index empty")
+            _os_no_response(
+                f"{title} on {origin}",
+                body_text,
+                "github index empty",
+                index="github_*_enriched",
+            )
         )
         return _no_data(
             slug,
@@ -531,7 +554,8 @@ def _issues_count(
         _os_trace(
             f"{title} on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} issues · {len(monthly)} months in series",
+            f"{_plural(total, 'issue')} · {_plural(len(monthly), 'month')} in series",
+            index="github_*_enriched",
         )
     )
     if not total:
@@ -630,7 +654,10 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
     if raw is None:
         traces.append(
             _os_no_response(
-                f"Reviewed PR count on {origin}", body_text, "github index empty"
+                f"Reviewed PR count on {origin}",
+                body_text,
+                "github index empty",
+                index="github-pull_enriched",
             )
         )
         return _no_data(
@@ -647,6 +674,7 @@ def _metric_cr_reviews(full: str, canonical_url: str, window_days: int) -> Metri
             f"PRs with at least one non-bot review on {origin} since {cutoff_iso[:10]}",
             body_text,
             f"{reviewed} reviewed of {total} PRs",
+            index="github-pull_enriched",
         )
     )
     if not total:
@@ -731,7 +759,9 @@ def _pr_count_metric(
     raw = os_mod._post(f"/{index}/_search", body)
     if raw is None:
         traces.append(
-            _os_no_response(f"{label} on {origin}", body_text, "github index empty")
+            _os_no_response(
+                f"{label} on {origin}", body_text, "github index empty", index=index
+            )
         )
         return _no_data(
             slug,
@@ -746,7 +776,8 @@ def _pr_count_metric(
         _os_trace(
             f"{label} on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} {series_unit}",
+            _plural(total, series_unit.removesuffix("s"), series_unit),
+            index=index,
         )
     )
     recipes = _build_recipes(
@@ -758,7 +789,7 @@ def _pr_count_metric(
     return MetricResult(
         slug=slug,
         value=str(total),
-        label=f"{label.lower()} (last {window_label(window_days)})",
+        label=f"{_lower_first_word(label)} (last {window_label(window_days)})",
         secondary=None,
         queries=traces,
         series=monthly,
@@ -864,7 +895,10 @@ def _pr_percentile_metric(
     if raw is None:
         traces.append(
             _os_no_response(
-                f"{label} percentiles on {origin}", body_text, "github index empty"
+                f"{label} percentiles on {origin}",
+                body_text,
+                "github index empty",
+                index=index,
             )
         )
         return _no_data(
@@ -878,14 +912,16 @@ def _pr_percentile_metric(
     aggs = raw.get("aggregations") or {}
     p50 = _percentile(aggs, "p50", "50.0")
     p90 = _percentile(aggs, "p90", "90.0")
+    percentiles = _percentiles_text(p50, p90, unit)
 
     traces.append(
         _os_trace(
             f"P50/P90 {label} on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} PRs · P50 {p50:.1f} {unit} · P90 {p90:.1f} {unit}"
-            if p50 is not None and p90 is not None
-            else f"{total} PRs · no percentile",
+            f"{_plural(total, 'PR')} · {percentiles}"
+            if percentiles
+            else f"{_plural(total, 'PR')} · no percentile",
+            index=index,
         )
     )
     if not total or p50 is None:
@@ -902,9 +938,11 @@ def _pr_percentile_metric(
     return MetricResult(
         slug=slug,
         value=f"{p50:.1f} {unit}",
-        label=f"median {label.lower()} (last {window_label(window_days)})",
+        label=f"median {_lower_first_word(label)} (last {window_label(window_days)})",
         secondary=(
-            f"{total} PRs · P90 {p90:.1f} {unit}" if p90 is not None else f"{total} PRs"
+            f"{_plural(total, 'PR')} · P90 {p90:.1f} {unit}"
+            if p90 is not None
+            else _plural(total, "PR")
         ),
         queries=traces,
         recipes=recipes,
@@ -1007,6 +1045,7 @@ def _metric_issue_response_time(
                 f"P50/P90 issue response time on {origin}",
                 body_text,
                 "github index empty",
+                index="github_*_enriched",
             )
         )
         return _no_data(
@@ -1021,13 +1060,15 @@ def _metric_issue_response_time(
 
     aggs = raw.get("aggregations") or {}
     n, p50, p90 = _ttfa_read(aggs)
+    percentiles = _percentiles_text(p50, p90, "h")
     traces.append(
         _os_trace(
             f"P50/P90 issue response time on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{n} answered issues · P50 {p50:.1f} h · P90 {p90:.1f} h"
-            if p50 is not None and p90 is not None
-            else f"{n} answered issues, no percentile available",
+            f"{_plural(n, 'answered issue')} · {percentiles}"
+            if percentiles
+            else f"{_plural(n, 'answered issue')}, no percentile available",
+            index="github_*_enriched",
         )
     )
     if not n or p50 is None:
@@ -1044,7 +1085,9 @@ def _metric_issue_response_time(
         slug="issue_response_time",
         value=f"{p50:.1f} h",
         label="median first response · issues",
-        secondary=f"P90 {p90:.1f} h · {n} answered issues" if p90 is not None else None,
+        secondary=f"P90 {p90:.1f} h · {_plural(n, 'answered issue')}"
+        if p90 is not None
+        else None,
         queries=traces,
         notes=(
             "Median hours from issue creation to the first non-author, "

@@ -16,6 +16,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "no row",
@@ -29,7 +30,7 @@
    "series_unit": "events",
    "slug": "license_coverage",
    "unavailable": false,
-   "unification": "",
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
    "value": "—",
    "visual": null
   }
@@ -59,6 +60,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",
@@ -106,6 +108,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",
@@ -153,6 +156,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "no row",
@@ -166,7 +170,7 @@
    "series_unit": "events",
    "slug": "license_coverage",
    "unavailable": false,
-   "unification": "",
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
    "value": "—",
    "visual": null
   }
@@ -196,6 +200,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",
@@ -235,6 +240,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "no row",
@@ -248,7 +254,7 @@
    "series_unit": "events",
    "slug": "license_coverage",
    "unavailable": false,
-   "unification": "",
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
    "value": "—",
    "visual": null
   }
@@ -270,6 +276,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "no row",
@@ -283,7 +290,7 @@
    "series_unit": "events",
    "slug": "license_coverage",
    "unavailable": false,
-   "unification": "",
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
    "value": "—",
    "visual": null
   }
@@ -313,6 +320,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",
@@ -360,6 +368,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",

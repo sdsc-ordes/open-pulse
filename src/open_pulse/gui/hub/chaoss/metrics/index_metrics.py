@@ -151,6 +151,9 @@ def _metric_docs_discoverability(
     ``github_repos`` index — a README, a homepage / docs link, a wiki,
     and a GitHub Pages site. CHAOSS "Documentation Discoverability".
     """
+    unification = (
+        "Fraction of four boolean signals present (README · homepage · wiki · pages)."
+    )
     row, sql = _gh_repos_index_row(full)
     trace = QueryTrace(
         store="Index · github_repos",
@@ -165,6 +168,7 @@ def _metric_docs_discoverability(
             "repo not in index",
             [trace],
             notes="No row in the github_repos index for this repository.",
+            unification=unification,
         )
 
     homepage = (row.get("homepage") or "").strip()
@@ -185,8 +189,18 @@ def _metric_docs_discoverability(
         label="documentation signals present",
         secondary=(", ".join(present) or "none"),
         queries=[trace],
+        # ``label`` / ``detail`` / ``source`` is the shape the card renders;
+        # ``signal`` / ``present`` are the keys this metric used to emit on
+        # their own and stay for API consumers.
         examples=[
-            {"signal": name, "present": "yes" if ok else "no"} for name, ok in signals
+            {
+                "label": name,
+                "detail": "present" if ok else "missing",
+                "source": "Index",
+                "signal": name,
+                "present": "yes" if ok else "no",
+            }
+            for name, ok in signals
         ],
         visual={"kind": "donut", "fraction": fraction, "tone": tone},
         notes=(
@@ -195,10 +209,7 @@ def _metric_docs_discoverability(
             "a project wiki, and a GitHub Pages site. A high score means "
             "a newcomer can find the docs without reading the source."
         ),
-        unification=(
-            "Fraction of four boolean signals present "
-            "(README · homepage · wiki · pages)."
-        ),
+        unification=unification,
         headline_tone=tone,
     )
 
@@ -216,6 +227,7 @@ def _metric_license_coverage(
     member repos reads as "share of repositories with a declared
     license". CHAOSS "License Coverage".
     """
+    unification = "1 if ``license_spdx`` is set, else 0; project mean = coverage."
     row, sql = _gh_repos_index_row(full)
     trace = QueryTrace(
         store="Index · github_repos",
@@ -230,6 +242,7 @@ def _metric_license_coverage(
             "repo not in index",
             [trace],
             notes="No row in the github_repos index for this repository.",
+            unification=unification,
         )
 
     spdx = (row.get("license_spdx") or "").strip()
@@ -252,6 +265,6 @@ def _metric_license_coverage(
             "a license. Per-*file* coverage needs file-level scanning, "
             "which isn't collected — this is the repo-level signal."
         ),
-        unification="1 if ``license_spdx`` is set, else 0; project mean = coverage.",
+        unification=unification,
         headline_tone="good" if has else "warn",
     )
