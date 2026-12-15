@@ -6,10 +6,14 @@
       icon: "i-container",
       title: "Docker (recommended)",
       summary:
-        "Pull the prebuilt image and bring up the stack with compose. Fastest path if Docker is already running on the host.",
+        "Download the latest release bundle: compose files, configuration template and helper scripts. Fastest path if Docker is already running on the host.",
       prereq: "Docker + Docker Compose",
-      command: "docker pull ghcr.io/sdsc-ordes/open-pulse:v1.0.0",
-      followUp: "Then `./scripts/op deploy up --profile hub` to bring up the hub.",
+      // Always the latest release. The ghcr.io image itself needs a registry
+      // login, so the install guide covers how to get it.
+      command:
+        "curl -fsSLO https://github.com/sdsc-ordes/open-pulse/releases/latest/download/open-pulse-stack.tar.gz\ntar -xzf open-pulse-stack.tar.gz && cd open-pulse",
+      followUp: "Then get the image, configure and start the stack:",
+      link: { label: "install guide", href: "https://github.com/sdsc-ordes/open-pulse/blob/main/INSTALL.md" },
     },
     pip: {
       icon: "i-package",
@@ -68,59 +72,65 @@
     button.classList.remove("is-copied", "is-failed");
     void button.offsetWidth;
     button.classList.add(ok ? "is-copied" : "is-failed");
-    button.textContent = ok ? "Copied" : "Copy failed";
+    button.textContent = ok ? "Copied" : "Failed";
     setTimeout(function () {
       button.classList.remove("is-copied", "is-failed");
       button.textContent = "Copy";
     }, 1250);
   }
 
-  function renderSelfDeploy(key) {
+  function panelHtml(key) {
     const info = SELF_DEPLOY[key];
-    const body = document.getElementById("self-deploy-body");
-    if (!info || !body) return;
-    body.innerHTML = [
-      '<div class="leaf-detail leaf-detail--self-deploy" data-current="' + escapeHtml(key) + '">',
+    const link = info.link
+      ? ' <a href="' + escapeHtml(info.link.href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(info.link.label) + '</a>'
+      : '';
+    return [
+      '<div class="leaf-detail" role="tabpanel" id="method-panel-' + key + '" aria-labelledby="method-tab-' + key + '" data-leaf="' + key + '">',
         '<p class="leaf-detail__summary">' + withInlineCode(info.summary) + '</p>',
-        info.prereq ? '<p class="leaf-detail__prereq">Requires ' + withInlineCode(info.prereq) + '</p>' : '',
+        '<p class="leaf-detail__prereq">Requires ' + withInlineCode(info.prereq) + '</p>',
         '<div class="leaf-detail__cmd">',
-          '<pre><code id="clone-command" data-current="' + escapeHtml(key) + '">' + escapeHtml(info.command) + '</code></pre>',
-          '<button id="clone-copy-btn" type="button" class="copy-btn" aria-label="Copy install command">Copy</button>',
+          '<pre><code>' + escapeHtml(info.command) + '</code></pre>',
+          '<button type="button" class="copy-btn" aria-label="Copy install command">Copy</button>',
         '</div>',
-        info.followUp ? '<p class="leaf-detail__followup">' + withInlineCode(info.followUp) + '</p>' : '',
+        '<p class="leaf-detail__followup">' + withInlineCode(info.followUp) + link + '</p>',
       '</div>'
     ].join("");
-    const copyButton = document.getElementById("clone-copy-btn");
-    const codeEl = document.getElementById("clone-command");
-    if (copyButton && codeEl) {
-      copyButton.addEventListener("click", async function () {
-        let ok = false;
-        try { ok = await copyText(codeEl.textContent); } catch (_) { ok = false; }
-        flashCopyState(copyButton, ok);
-      });
-    }
   }
 
-  function selfDeploySelect(target) {
-    if (!SELF_DEPLOY[target]) return;
-    document
-      .querySelectorAll("#self-deploy .method-tab")
-      .forEach(function (tab) {
-        const active = tab.dataset.leaf === target;
-        tab.classList.toggle("is-active", active);
-        tab.setAttribute("aria-selected", active ? "true" : "false");
+  // All panels are rendered at once and share one grid cell (landing.css), so
+  // the card is always as tall as the longest one and never jumps on switch.
+  function renderPanels() {
+    const body = document.getElementById("self-deploy-body");
+    if (!body) return;
+    body.innerHTML = Object.keys(SELF_DEPLOY).map(panelHtml).join("");
+    body.querySelectorAll(".leaf-detail").forEach(function (panel) {
+      const button = panel.querySelector(".copy-btn");
+      button.addEventListener("click", async function () {
+        let ok = false;
+        try { ok = await copyText(panel.querySelector("pre code").textContent); } catch (_) { ok = false; }
+        flashCopyState(button, ok);
       });
-    renderSelfDeploy(target);
+    });
+  }
+
+  function selectMethod(key) {
+    document.querySelectorAll("#self-deploy .method-tab").forEach(function (tab) {
+      const active = tab.dataset.leaf === key;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll("#self-deploy-body .leaf-detail").forEach(function (panel) {
+      panel.classList.toggle("is-active", panel.dataset.leaf === key);
+    });
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    document
-      .querySelectorAll("#self-deploy .method-tab")
-      .forEach(function (tab) {
-        tab.addEventListener("click", function () { selfDeploySelect(tab.dataset.leaf); });
-      });
-
-    // Initial render of the default self-deploy leaf (Docker).
-    renderSelfDeploy("docker");
+    renderPanels();
+    document.querySelectorAll("#self-deploy .method-tab").forEach(function (tab) {
+      tab.id = "method-tab-" + tab.dataset.leaf;
+      tab.setAttribute("aria-controls", "method-panel-" + tab.dataset.leaf);
+      tab.addEventListener("click", function () { selectMethod(tab.dataset.leaf); });
+    });
+    selectMethod("docker");
   });
 })();

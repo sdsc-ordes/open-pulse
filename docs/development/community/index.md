@@ -31,6 +31,8 @@ The roster below tracks the live landing
   Engineer, SDSC
 - [Robin Franken](https://github.com/rmfranken) — Senior Knowledge and
   Data Engineer, SDSC
+- [Hannah Casey](https://github.com/hanaCasey) — Frontend Research
+  Engineer, SDSC
 - [Eisha Mazhar](https://github.com/EishaMazhar) — UNIGE-SDSC Data
   Science Intern
 - [Oksana Riba](https://ch.linkedin.com/in/oksana80) — Head of ORDES Team

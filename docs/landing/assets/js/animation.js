@@ -19,6 +19,9 @@
   }
 
   const host = canvas.parentElement;
+  const copy = host.querySelector(".hero__copy");
+  const SIDE_QUERY = window.matchMedia("(min-width: 1025px)");
+  const COPY_GAP = 48; // px kept clear between the hero text and the graph
 
   const MOBILE_QUERY = "(max-width: 1199px), (max-height: 760px), (pointer: coarse)";
   const MOBILE_MIN_FRAME_DELTA = 33;
@@ -57,6 +60,7 @@
 
   let width = 0;
   let height = 0;
+  let graphLeft = 0; // the graph stays right of this x (0 on small screens)
   let rafId = 0;
   let lastPulseAt = 0;
   let lastHoverPulseAt = 0;
@@ -78,10 +82,10 @@
         starMin: 140,
         starMax: 300,
         starDivisor: 6500,
-        nodeMin: 26,
+        nodeMin: 18,
         nodeMax: 46,
         nodeDivisor: 42000,
-        astronautMin: 5,
+        astronautMin: 4,
         astronautMax: 9,
         astronautDivisor: 190000,
         pulseIntervalMs: 520,
@@ -124,6 +128,11 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // On wide screens the text has the left side to itself; on small ones the
+    // graph runs behind it, faded in landing.css.
+    graphLeft = copy && SIDE_QUERY.matches
+      ? Math.min(width * 0.7, copy.getBoundingClientRect().right - rect.left + COPY_GAP)
+      : 0;
   }
 
   function createStar() {
@@ -142,7 +151,7 @@
 
   function createNode() {
     return {
-      x: rand(0, width),
+      x: rand(graphLeft, width),
       y: rand(0, height),
       vx: rand(-0.16, 0.16),
       vy: rand(-0.16, 0.16),
@@ -154,7 +163,7 @@
   function createAstronaut(face) {
     return {
       face: face,
-      x: rand(width * 0.1, width * 0.9),
+      x: rand(graphLeft + (width - graphLeft) * 0.1, width - (width - graphLeft) * 0.1),
       y: rand(height * 0.1, height * 0.9),
       vx: rand(-0.06, 0.06),
       vy: rand(-0.06, 0.06),
@@ -170,6 +179,7 @@
   function initializeScene() {
     const profile = getProfile();
     const area = width * height;
+    const graphArea = (width - graphLeft) * height;
     const clamp = function (min, max, v) { return Math.max(min, Math.min(max, Math.round(v))); };
 
     stars.length = 0;
@@ -180,8 +190,8 @@
     hovered = null;
 
     const starCount = clamp(profile.starMin, profile.starMax, area / profile.starDivisor);
-    const nodeCount = clamp(profile.nodeMin, profile.nodeMax, area / profile.nodeDivisor);
-    const astronautCount = clamp(profile.astronautMin, profile.astronautMax, area / profile.astronautDivisor);
+    const nodeCount = clamp(profile.nodeMin, profile.nodeMax, graphArea / profile.nodeDivisor);
+    const astronautCount = clamp(profile.astronautMin, profile.astronautMax, graphArea / profile.astronautDivisor);
 
     for (let i = 0; i < starCount; i += 1) stars.push(createStar());
     for (let i = 0; i < nodeCount; i += 1) graphNodes.push(createNode());
@@ -193,9 +203,10 @@
   }
 
   function clampBounce(node, margin) {
-    if (node.x <= margin || node.x >= width - margin) {
+    const left = graphLeft + margin;
+    if (node.x <= left || node.x >= width - margin) {
       node.vx *= -1;
-      node.x = Math.min(width - margin, Math.max(margin, node.x));
+      node.x = Math.min(width - margin, Math.max(left, node.x));
     }
     if (node.y <= margin || node.y >= height - margin) {
       node.vy *= -1;

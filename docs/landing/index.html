@@ -53,6 +53,9 @@
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
       <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
       <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
       <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
       <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
       <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.08.55-.17.55-.38v-1.49c-2.01.43-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52 0-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.57 7.57 0 0 1 8 4.2c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
@@ -72,6 +75,7 @@
         <span class="brand__name">Open Pulse</span>
       </a>
       <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link" href="#what-it-does">What it does</a>
         <a class="nav-link" href="#get-started">Get started</a>
         <a class="nav-link" href="#repositories">Repositories</a>
         <a class="nav-link" href="#news">News</a>
@@ -121,6 +125,34 @@
       </div>
     </section>
 
+    <!-- ── What it does ─────────────────────────────────── -->
+    <section class="section section--alt" id="what-it-does" aria-labelledby="what-title">
+      <div class="container">
+        <p class="section-label">What it does</p>
+        <h2 id="what-title">See the communities behind research software</h2>
+        <div class="grid grid--3">
+          <article class="card feature">
+            <svg class="icon feature__icon" aria-hidden="true"><use href="#i-share"/></svg>
+            <h3>Map communities</h3>
+            <p>See who builds what, and with whom. A graph links repositories, contributors and organisations.</p>
+            <a href="./docs/development/concepts/graph-and-semantic-data">About the graph</a>
+          </article>
+          <article class="card feature">
+            <svg class="icon feature__icon" aria-hidden="true"><use href="#i-tag"/></svg>
+            <h3>Describe projects</h3>
+            <p>Find out what each project is about. Metadata follows a shared ontology, so you can search across institutions.</p>
+            <a href="./docs/development/concepts/metadata-and-ontology">About the metadata</a>
+          </article>
+          <article class="card feature">
+            <svg class="icon feature__icon" aria-hidden="true"><use href="#i-activity"/></svg>
+            <h3>Follow activity</h3>
+            <p>Watch how projects evolve. CHAOSS metrics track commits, issues, pull requests and contributors over time.</p>
+            <a href="./docs/development/concepts/metrics-and-chaoss">About the metrics</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- ── Get started ──────────────────────────────────── -->
     <section class="section" id="get-started" aria-labelledby="start-title">
       <div class="container">
@@ -155,8 +187,8 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Source
               </button>
             </div>
-            <div id="self-deploy-body" role="tabpanel">
-              <!-- populated by main.js based on the active method -->
+            <div id="self-deploy-body" class="method-panels">
+              <!-- one panel per method, rendered by main.js -->
             </div>
           </article>
         </div>
@@ -164,7 +196,7 @@
     </section>
 
     <!-- ── Repositories ─────────────────────────────────── -->
-    <section class="section" id="repositories" aria-labelledby="repos-title">
+    <section class="section section--alt" id="repositories" aria-labelledby="repos-title">
       <div class="container">
         <p class="section-label">Repositories</p>
         <h2 id="repos-title">The code behind Open Pulse</h2>
@@ -173,7 +205,6 @@
             <svg class="icon repo-card__icon"><use href="#i-github"/></svg>
             <h3>open-pulse</h3>
             <p>Core repository for community-network metrics and pipeline orchestration.</p>
-            <span class="tag tag--muted">Public soon</span>
           </a>
           <a class="card card--link repo-card" href="https://github.com/sdsc-ordes/open-pulse-quickstart" target="_blank" rel="noopener noreferrer">
             <svg class="icon repo-card__icon"><use href="#i-github"/></svg>
@@ -199,7 +230,7 @@
       <div class="container">
         <p class="section-label">News</p>
         <h2 id="news-title">Milestones</h2>
-        <ol class="card news-list">
+        <ol class="timeline">
           <li>
             <time datetime="2026-01-01">Jan 2026</time>
             <div>
@@ -237,19 +268,20 @@
     </section>
 
     <!-- ── People ───────────────────────────────────────── -->
-    <section class="section" id="people" aria-labelledby="people-title">
+    <section class="section section--alt" id="people" aria-labelledby="people-title">
       <div class="container">
         <p class="section-label">People</p>
         <h2 id="people-title">The team</h2>
-        <ul class="grid grid--4 people">
-          <li class="card person"><a href="https://github.com/caviri" target="_blank" rel="noopener noreferrer">Carlos Vivar Rios</a><span>SDSC Project Lead</span></li>
-          <li class="card person"><a href="https://fr.linkedin.com/in/aruni-p-senaratne-2a591b1ba" target="_blank" rel="noopener noreferrer">Aruni Senaratne</a><span>EPFL Open Science Project Lead</span></li>
-          <li class="card person"><a href="https://github.com/vancauwe" target="_blank" rel="noopener noreferrer">Laure Vancauwenberghe</a><span>Senior Data Engineer, SDSC</span></li>
-          <li class="card person"><a href="https://github.com/rmfranken" target="_blank" rel="noopener noreferrer">Robin Franken</a><span>Senior Knowledge and Data Engineer, SDSC</span></li>
-          <li class="card person"><a href="https://github.com/EishaMazhar" target="_blank" rel="noopener noreferrer">Eisha Mazhar</a><span>UNIGE-SDSC Data Science Intern</span></li>
-          <li class="card person"><a href="https://ch.linkedin.com/in/oksana80" target="_blank" rel="noopener noreferrer">Oksana Riba</a><span>Head of ORDES Team</span></li>
-          <li class="card person"><a href="https://people.epfl.ch/gilles.dubochet?lang=en&amp;cvlang=en" target="_blank" rel="noopener noreferrer">Gilles Dubochet</a><span>Head of Open Science</span></li>
-          <li class="card person"><a href="https://ch.linkedin.com/in/noemie-mazare-2b960699" target="_blank" rel="noopener noreferrer">Noémie Mazaré</a><span>Former EPFL Open Science Project Lead</span></li>
+        <ul class="people">
+          <li class="person"><a href="https://github.com/caviri" target="_blank" rel="noopener noreferrer">Carlos Vivar Rios</a><span>SDSC Project Lead</span></li>
+          <li class="person"><a href="https://fr.linkedin.com/in/aruni-p-senaratne-2a591b1ba" target="_blank" rel="noopener noreferrer">Aruni Senaratne</a><span>EPFL Open Science Project Lead</span></li>
+          <li class="person"><a href="https://github.com/vancauwe" target="_blank" rel="noopener noreferrer">Laure Vancauwenberghe</a><span>Senior Data Engineer, SDSC</span></li>
+          <li class="person"><a href="https://github.com/rmfranken" target="_blank" rel="noopener noreferrer">Robin Franken</a><span>Senior Knowledge and Data Engineer, SDSC</span></li>
+          <li class="person"><a href="https://github.com/hanaCasey" target="_blank" rel="noopener noreferrer">Hannah Casey</a><span>Frontend Research Engineer, SDSC</span></li>
+          <li class="person"><a href="https://github.com/EishaMazhar" target="_blank" rel="noopener noreferrer">Eisha Mazhar</a><span>UNIGE-SDSC Data Science Intern</span></li>
+          <li class="person"><a href="https://ch.linkedin.com/in/oksana80" target="_blank" rel="noopener noreferrer">Oksana Riba</a><span>Head of ORDES Team</span></li>
+          <li class="person"><a href="https://people.epfl.ch/gilles.dubochet?lang=en&amp;cvlang=en" target="_blank" rel="noopener noreferrer">Gilles Dubochet</a><span>Head of Open Science</span></li>
+          <li class="person"><a href="https://ch.linkedin.com/in/noemie-mazare-2b960699" target="_blank" rel="noopener noreferrer">Noémie Mazaré</a><span>Former EPFL Open Science Project Lead</span></li>
         </ul>
         <p class="collabs">
           <span class="collabs__label">Collaborations</span>
@@ -295,8 +327,7 @@
       </p>
       <p class="site-footer__meta">
         <a href="https://github.com/sdsc-ordes" target="_blank" rel="noopener noreferrer">sdsc-ordes</a> ·
-        <a href="https://github.com/EPFL-Open-Science" target="_blank" rel="noopener noreferrer">EPFL-Open-Science</a> ·
-        Last update: May 2026
+        <a href="https://github.com/EPFL-Open-Science" target="_blank" rel="noopener noreferrer">EPFL-Open-Science</a>
       </p>
     </div>
   </footer>
