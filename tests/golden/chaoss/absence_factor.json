@@ -225,7 +225,7 @@
    "series_unit": "events",
    "slug": "absence_factor",
    "unavailable": false,
-   "unification": "",
+   "unification": "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share.",
    "value": "2",
    "visual": {
     "bars": [
@@ -401,7 +401,7 @@
    "series_unit": "events",
    "slug": "absence_factor",
    "unavailable": false,
-   "unification": "",
+   "unification": "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share.",
    "value": "2",
    "visual": {
     "bars": [
@@ -705,7 +705,7 @@
    "series_unit": "events",
    "slug": "absence_factor",
    "unavailable": false,
-   "unification": "",
+   "unification": "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share.",
    "value": "6",
    "visual": {
     "bars": [
@@ -1091,7 +1091,7 @@
    "series_unit": "events",
    "slug": "absence_factor",
    "unavailable": false,
-   "unification": "",
+   "unification": "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share.",
    "value": "1",
    "visual": {
     "bars": [
@@ -1225,7 +1225,7 @@
    "series_unit": "events",
    "slug": "absence_factor",
    "unavailable": false,
-   "unification": "",
+   "unification": "Walk **OpenSearch** per-author commit counts (paginated composite agg, sorted descending) until cumulative commits ≥ 50 % of all commits in the window. Headline = N at threshold; example list shows each top contributor's share.",
    "value": "2",
    "visual": {
     "bars": [

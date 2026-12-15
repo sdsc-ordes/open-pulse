@@ -29,7 +29,7 @@
    "series_unit": "events",
    "slug": "license_coverage",
    "unavailable": false,
-   "unification": "",
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
    "value": "—",
    "visual": null
   }
@@ -166,7 +166,7 @@
    "series_unit": "events",
    "slug": "license_coverage",
    "unavailable": false,
-   "unification": "",
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
    "value": "—",
    "visual": null
   }
@@ -248,7 +248,7 @@
    "series_unit": "events",
    "slug": "license_coverage",
    "unavailable": false,
-   "unification": "",
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
    "value": "—",
    "visual": null
   }
@@ -283,7 +283,7 @@
    "series_unit": "events",
    "slug": "license_coverage",
    "unavailable": false,
-   "unification": "",
+   "unification": "1 if ``license_spdx`` is set, else 0; project mean = coverage.",
    "value": "—",
    "visual": null
   }

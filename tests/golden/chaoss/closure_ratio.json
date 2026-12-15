@@ -152,7 +152,7 @@
    "series_unit": "events",
    "slug": "closure_ratio",
    "unavailable": false,
-   "unification": "",
+   "unification": "`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window).",
    "value": "81%",
    "visual": {
     "fraction": 0.8125,
@@ -237,7 +237,7 @@
    "series_unit": "events",
    "slug": "closure_ratio",
    "unavailable": false,
-   "unification": "",
+   "unification": "`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window).",
    "value": "81%",
    "visual": {
     "fraction": 0.8125,
@@ -399,7 +399,7 @@
    "series_unit": "events",
    "slug": "closure_ratio",
    "unavailable": false,
-   "unification": "",
+   "unification": "`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window).",
    "value": "81%",
    "visual": {
     "fraction": 0.8125,
@@ -638,7 +638,7 @@
    "series_unit": "events",
    "slug": "closure_ratio",
    "unavailable": false,
-   "unification": "",
+   "unification": "`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window).",
    "value": "0%",
    "visual": {
     "fraction": 0.0,
@@ -723,7 +723,7 @@
    "series_unit": "events",
    "slug": "closure_ratio",
    "unavailable": false,
-   "unification": "",
+   "unification": "`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window).",
    "value": "81%",
    "visual": {
     "fraction": 0.8125,

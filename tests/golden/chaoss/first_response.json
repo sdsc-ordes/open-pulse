@@ -206,7 +206,7 @@
    "series_unit": "events",
    "slug": "first_response",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
    "value": "5.2 h",
    "visual": null
   }
@@ -314,7 +314,7 @@
    "series_unit": "events",
    "slug": "first_response",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
    "value": "5.2 h",
    "visual": null
   }
@@ -526,7 +526,7 @@
    "series_unit": "events",
    "slug": "first_response",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
    "value": "5.2 h",
    "visual": null
   }
@@ -842,7 +842,7 @@
    "series_unit": "events",
    "slug": "first_response",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
    "value": "6.8 h",
    "visual": null
   }
@@ -950,7 +950,7 @@
    "series_unit": "events",
    "slug": "first_response",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
    "value": "5.2 h",
    "visual": null
   }

@@ -43,6 +43,7 @@ def _metric_technical_fork(
     count from inbound FORK_OF edges in Neo4j, and the GitHub-reported
     count materialised as ``pulse:githubRepoForks`` in the RDF graph.
     """
+    unification = "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal."
     traces: list[QueryTrace] = []
     values: dict[str, int | None] = {"neo4j": None, "sparql": None}
 
@@ -97,7 +98,7 @@ def _metric_technical_fork(
             "no fork data",
             traces,
             notes="No fork count available from either store.",
-            unification="**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+            unification=unification,
         )
     bits = []
     if values["sparql"] is not None:
@@ -134,6 +135,7 @@ def _metric_technical_fork(
             "(SPARQL) is authoritative; the Neo4j count is the subset "
             "the crawler has actually enqueued and walked."
         ),
+        unification=unification,
     )
 
 
@@ -144,6 +146,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
     """FAIR/quality snapshot: does the repo declare a license, and
     which one(s)?
     """
+    unification = "Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise."
     traces: list[QueryTrace] = []
 
     sparql = (
@@ -182,7 +185,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
             notes="An undeclared license isn't the same as 'no license' — "
             "it just means the metadata extractor didn't find one. "
             "Triggering enrichment may surface it.",
-            unification="Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise.",
+            unification=unification,
             value="✗",
         )
 
@@ -219,6 +222,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
             "A ✓ here doesn't guarantee the license is OSI-approved "
             "(that's a separate CHAOSS metric)."
         ),
+        unification=unification,
     )
 
 
@@ -403,6 +407,7 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
     extractor stores one ``schema:programmingLanguage`` triple per
     detected language, so this is a simple set query.
     """
+    unification = "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade)."
     traces: list[QueryTrace] = []
     languages: list[str] = []
 
@@ -440,7 +445,7 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
             notes="The metadata extractor didn't surface any language "
             "for this repo. Re-running enrichment will refresh "
             "the triples.",
-            unification="Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
+            unification=unification,
         )
 
     pl_recipes = _build_recipes(
@@ -468,6 +473,7 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
             "'Programming Language Distribution' spec wants byte-level "
             "shares; that's Phase 3 once the extractor emits them."
         ),
+        unification=unification,
     )
 
 
@@ -492,6 +498,13 @@ def _metric_org_diversity(
     "where do these people work, GitHub-wise" view, derived purely
     from clean ownership edges.
     """
+    unification = (
+        "Distinct organisations reachable from the repo's "
+        "contributors via the **Path-1** ownership chain: "
+        "`Contributor → other repos they touch → pulse:ownedBy → Org`. "
+        "Ignores self-declared affiliations (Path 2) until upstream "
+        "name-canonicalisation lands."
+    )
     traces: list[QueryTrace] = []
     org_names: list[str] = []
     org_count = 0
@@ -542,9 +555,7 @@ def _metric_org_diversity(
             "any other repo whose owner is an ``org:Organization``. "
             "For a personal-account repo with no cross-org "
             "contribution, this is the expected zero.",
-            unification="Distinct organisations reachable from the repo's "
-            "contributors via the **Path-1** ownership chain: "
-            "`Contributor → other repos they touch → pulse:ownedBy → Org`.",
+            unification=unification,
         )
 
     od_recipes = _build_recipes(
@@ -575,13 +586,7 @@ def _metric_org_diversity(
             "self-declared institutional names are not yet "
             "canonicalised upstream."
         ),
-        unification=(
-            "Distinct organisations reachable from the repo's "
-            "contributors via the **Path-1** ownership chain: "
-            "`Contributor → other repos they touch → pulse:ownedBy → Org`. "
-            "Ignores self-declared affiliations (Path 2) until upstream "
-            "name-canonicalisation lands."
-        ),
+        unification=unification,
     )
 
 
@@ -613,6 +618,7 @@ def _metric_academic_impact(
     No vector store / RAG. Everything is reproducible by pasting the
     query into the ``/databases`` console.
     """
+    unification = "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet)."
     traces: list[QueryTrace] = []
 
     sparql = (
@@ -658,7 +664,7 @@ def _metric_academic_impact(
             "are crawled but with un-matched author IDs, or simply "
             "that there are none. It does NOT mean no paper cites "
             "the software.",
-            unification="Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+            unification=unification,
             value="0",
         )
 
@@ -720,6 +726,7 @@ def _metric_academic_impact(
             "schema:codeRepository / schema:citation), this metric "
             "will switch to it and become exact."
         ),
+        unification=unification,
     )
 
 
@@ -736,6 +743,10 @@ def _metric_upstream_dependencies(
     ``pyproject.toml``, ``package.json``, …) onto concrete upstream
     repositories. CHAOSS "Upstream Code Dependencies".
     """
+    unification = (
+        "Single Cypher ``count(DISTINCT dep)`` over outbound "
+        "``DEPENDS_ON`` edges from the repo node."
+    )
     traces: list[QueryTrace] = []
     repo_url = _to_gh_url(full)
     cypher = (
@@ -773,6 +784,7 @@ def _metric_upstream_dependencies(
             "no dependency data",
             traces,
             notes="No resolved upstream dependencies in the graph for this repo.",
+            unification=unification,
         )
 
     return MetricResult(
@@ -790,10 +802,7 @@ def _metric_upstream_dependencies(
             "lock-file count. Edge data carries no version, so an "
             "'outdated' breakdown isn't available."
         ),
-        unification=(
-            "Single Cypher ``count(DISTINCT dep)`` over outbound "
-            "``DEPENDS_ON`` edges from the repo node."
-        ),
+        unification=unification,
         headline_tone="info",
     )
 
@@ -849,6 +858,8 @@ def _metric_release_frequency(
             "query error",
             traces,
             notes="SPARQL error reading release scalars.",
+            unification="``gme-internal:release_count`` / ``first_release_date`` / "
+            "``latest_release_date`` → releases per year over the span.",
         )
 
     if count is None:

@@ -106,7 +106,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
    "value": "4",
    "visual": null
   }
@@ -183,7 +183,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
    "value": "4",
    "visual": null
   }
@@ -295,7 +295,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
    "value": "4",
    "visual": null
   }
@@ -372,7 +372,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
    "value": "4",
    "visual": null
   }
@@ -452,7 +452,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
    "value": "1",
    "visual": null
   }

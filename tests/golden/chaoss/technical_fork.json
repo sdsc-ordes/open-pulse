@@ -49,7 +49,7 @@
    "series_unit": "events",
    "slug": "technical_fork",
    "unavailable": true,
-   "unification": "",
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
    "value": "—",
    "visual": null
   }
@@ -104,7 +104,7 @@
    "series_unit": "events",
    "slug": "technical_fork",
    "unavailable": false,
-   "unification": "",
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
    "value": "42",
    "visual": null
   }
@@ -159,7 +159,7 @@
    "series_unit": "events",
    "slug": "technical_fork",
    "unavailable": false,
-   "unification": "",
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
    "value": "42",
    "visual": null
   }
@@ -214,7 +214,7 @@
    "series_unit": "events",
    "slug": "technical_fork",
    "unavailable": false,
-   "unification": "",
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
    "value": "0",
    "visual": null
   }
@@ -269,7 +269,7 @@
    "series_unit": "events",
    "slug": "technical_fork",
    "unavailable": false,
-   "unification": "",
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
    "value": "42",
    "visual": null
   }
@@ -324,7 +324,7 @@
    "series_unit": "events",
    "slug": "technical_fork",
    "unavailable": false,
-   "unification": "",
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
    "value": "42",
    "visual": null
   }
@@ -430,7 +430,7 @@
    "series_unit": "events",
    "slug": "technical_fork",
    "unavailable": false,
-   "unification": "",
+   "unification": "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
    "value": "2",
    "visual": null
   }

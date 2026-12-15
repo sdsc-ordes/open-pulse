@@ -29,7 +29,7 @@
    "series_unit": "events",
    "slug": "docs_discoverability",
    "unavailable": false,
-   "unification": "",
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
    "value": "—",
    "visual": null
   }
@@ -200,7 +200,7 @@
    "series_unit": "events",
    "slug": "docs_discoverability",
    "unavailable": false,
-   "unification": "",
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
    "value": "—",
    "visual": null
   }
@@ -299,7 +299,7 @@
    "series_unit": "events",
    "slug": "docs_discoverability",
    "unavailable": false,
-   "unification": "",
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
    "value": "—",
    "visual": null
   }
@@ -334,7 +334,7 @@
    "series_unit": "events",
    "slug": "docs_discoverability",
    "unavailable": false,
-   "unification": "",
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
    "value": "—",
    "visual": null
   }

@@ -212,7 +212,7 @@
    "series_unit": "events",
    "slug": "project_demographics",
    "unavailable": false,
-   "unification": "",
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
    "value": "8",
    "visual": {
     "kind": "stacked_bar",
@@ -347,7 +347,7 @@
    "series_unit": "events",
    "slug": "project_demographics",
    "unavailable": false,
-   "unification": "",
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
    "value": "8",
    "visual": {
     "kind": "stacked_bar",
@@ -589,7 +589,7 @@
    "series_unit": "events",
    "slug": "project_demographics",
    "unavailable": false,
-   "unification": "",
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
    "value": "12",
    "visual": {
     "kind": "stacked_bar",
@@ -937,7 +937,7 @@
    "series_unit": "events",
    "slug": "project_demographics",
    "unavailable": false,
-   "unification": "",
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
    "value": "1",
    "visual": {
     "kind": "stacked_bar",
@@ -1072,7 +1072,7 @@
    "series_unit": "events",
    "slug": "project_demographics",
    "unavailable": false,
-   "unification": "",
+   "unification": "**OpenSearch** paginated composite agg with `min`/`max` sub-aggs per author. Buckets (`core`/`active`/`recent`/`dormant`) partitioned client-side.",
    "value": "8",
    "visual": {
     "kind": "stacked_bar",

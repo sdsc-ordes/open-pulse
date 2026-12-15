@@ -29,7 +29,7 @@
    "series_unit": "events",
    "slug": "org_diversity",
    "unavailable": true,
-   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`.",
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`. Ignores self-declared affiliations (Path 2) until upstream name-canonicalisation lands.",
    "value": "—",
    "visual": null
   }
@@ -214,7 +214,7 @@
    "series_unit": "events",
    "slug": "org_diversity",
    "unavailable": false,
-   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`.",
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`. Ignores self-declared affiliations (Path 2) until upstream name-canonicalisation lands.",
    "value": "—",
    "visual": null
   }
@@ -399,7 +399,7 @@
    "series_unit": "events",
    "slug": "org_diversity",
    "unavailable": false,
-   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`.",
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`. Ignores self-declared affiliations (Path 2) until upstream name-canonicalisation lands.",
    "value": "—",
    "visual": null
   }
@@ -479,7 +479,7 @@
    "series_unit": "events",
    "slug": "org_diversity",
    "unavailable": false,
-   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`.",
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`. Ignores self-declared affiliations (Path 2) until upstream name-canonicalisation lands.",
    "value": "—",
    "visual": null
   }

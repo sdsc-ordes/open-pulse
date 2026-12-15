@@ -50,6 +50,7 @@ def _metric_closure_ratio(
     """Of every pull request created on this repo in the window, what
     fraction was closed (merged or rejected)?
     """
+    unification = "`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window)."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -110,7 +111,7 @@ def _metric_closure_ratio(
             notes="Either no pull requests were opened in this window, "
             "or GrimoireLab hasn't ingested this repo's github "
             "stream yet.",
-            unification="`closed / total` from one **OpenSearch** PR aggregation (`state.terms` + `merged` filter on PRs created in window).",
+            unification=unification,
         )
 
     ratio = closed / total
@@ -162,6 +163,7 @@ def _metric_closure_ratio(
             "merge); the secondary line shows both so you can tell "
             "an active-reviewers project from a graveyard."
         ),
+        unification=unification,
     )
 
 
@@ -255,6 +257,7 @@ def _metric_first_response(
             "GrimoireLab precomputes the per-document value; we just "
             "ask for the percentile."
         ),
+        unification=unification,
     )
 
 
@@ -353,6 +356,7 @@ def _metric_issue_resolution(
             "GrimoireLab's ``time_open_days`` enrichment so the metric "
             "stays consistent across multiple GitHub backends."
         ),
+        unification=unification,
     )
 
 
@@ -469,6 +473,7 @@ def _metric_self_merge(full: str, canonical_url: str, window_days: int) -> Metri
             "maintainers, automation merges, single-author repos) so "
             "interpret in context."
         ),
+        unification=unification,
     )
 
 

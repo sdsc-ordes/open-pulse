@@ -238,6 +238,7 @@ def _metric_new_contributors(
     """Contributors whose *first* contribution to this repo happened
     inside the window.
     """
+    unification = "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side)."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -331,7 +332,7 @@ def _metric_new_contributors(
                 "no data",
                 traces,
                 notes="Couldn't reach either store with first-contribution data.",
-                unification="Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
+                unification=unification,
             )
         winner = observed[0]
     headline, label = winner
@@ -385,6 +386,7 @@ def _metric_new_contributors(
             "metric counts; ``author_name`` only where a commit has no "
             "uuid). Every author is read (paginated), not a top-N."
         ),
+        unification=unification,
         examples=examples,
     )
 
@@ -398,6 +400,7 @@ def _metric_activity_dates(
     """Monthly commit activity from GrimoireLab's git index. Returns a
     series so the card can render a sparkline.
     """
+    unification = "Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
@@ -439,7 +442,7 @@ def _metric_activity_dates(
             notes="Either this repo isn't indexed by GrimoireLab or it "
             "had no commits in the selected window. The /hub entity "
             "page's sparkline runs the same agg over all time.",
-            unification="Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`.",
+            unification=unification,
             value="0",
         )
 
@@ -472,6 +475,7 @@ def _metric_activity_dates(
             "(release-tag spikes) tell a different story from steady "
             "monthly contributions."
         ),
+        unification=unification,
     )
 
 
@@ -625,6 +629,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
             "approximation of the per-commit measure CHAOSS defines. "
             "The query shown above is exactly what ran."
         ),
+        unification=unification,
     )
 
 
@@ -774,6 +779,7 @@ def _metric_absence_factor(
             "means a single person could disappear and the project "
             "loses half its bandwidth overnight."
         ),
+        unification=unification,
     )
 
 
@@ -930,6 +936,7 @@ def _metric_demographics(
             "marks people whose last commit on this repo predates the "
             "last 180 days."
         ),
+        unification=unification,
     )
 
 
@@ -1081,6 +1088,7 @@ def _metric_bot_activity(
             "itself — it usually means Dependabot is active or "
             "release-please is signing tags."
         ),
+        unification=unification,
     )
 
 
@@ -1214,6 +1222,13 @@ def _metric_inactive_contributors(
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     cutoff_ms = int(cutoff.timestamp() * 1000)
+    unification = (
+        "**OpenSearch** composite agg over every author "
+        "(``author_uuid``, paginated via ``after_key``) with a "
+        "``max(grimoire_creation_date)`` sub-agg. Bucket is "
+        "inactive if its max-date predates the cutoff (now − "
+        f"{window_days}d), counted client-side."
+    )
     traces: list[QueryTrace] = []
 
     origin = f"https://github.com/{full}"
@@ -1231,7 +1246,7 @@ def _metric_inactive_contributors(
             "no data",
             traces,
             notes="No git activity indexed for this repo.",
-            unification="OpenSearch paginated composite agg + max-date sub-agg.",
+            unification=unification,
         )
 
     buckets = stats["authors"]
@@ -1307,13 +1322,7 @@ def _metric_inactive_contributors(
         recipes=ic_recipes,
         visual={"kind": "donut", "fraction": ratio, "tone": tone},
         headline_tone=tone,
-        unification=(
-            "**OpenSearch** composite agg over every author "
-            "(``author_uuid``, paginated via ``after_key``) with a "
-            "``max(grimoire_creation_date)`` sub-agg. Bucket is "
-            "inactive if its max-date predates the cutoff (now − "
-            f"{window_days}d), counted client-side."
-        ),
+        unification=unification,
         notes=(
             "Counts authors who **have** contributed at some point but "
             "whose most recent commit is older than the window. Pair "
@@ -1341,6 +1350,12 @@ def _metric_occasional_contributors(
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
     threshold = _OCCASIONAL_THRESHOLD
+    unification = (
+        f"Composite agg over every author (``author_uuid``, paginated "
+        f"via ``after_key``) filtered to the window, then "
+        f"a client-side count of authors whose commit count is at "
+        f"most {threshold}."
+    )
 
     origin = f"https://github.com/{full}"
     body = _author_page_body(_git_window_query(full, cutoff_iso))
@@ -1357,8 +1372,7 @@ def _metric_occasional_contributors(
             "no data",
             traces,
             notes="No git activity indexed for this repo.",
-            unification=f"Composite agg on ``author_uuid`` (paginated) filtered to last {window_days} d, "
-            f"client-side filter to ``doc_count ≤ {threshold}``.",
+            unification=unification,
         )
 
     buckets = stats["authors"]
@@ -1419,12 +1433,7 @@ def _metric_occasional_contributors(
         queries=traces,
         examples=examples,
         recipes=oc_recipes,
-        unification=(
-            f"Composite agg over every author (``author_uuid``, paginated "
-            f"via ``after_key``) filtered to the window, then "
-            f"a client-side count of authors whose commit count is at "
-            f"most {threshold}."
-        ),
+        unification=unification,
         notes=(
             f"Threshold {threshold} mirrors the CHAOSS catalogue's "
             "**Occasional Contributors** definition (drive-by "

@@ -412,7 +412,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "",
+   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
    "value": "—",
    "visual": null
   }
@@ -488,7 +488,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "",
+   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
    "value": "—",
    "visual": null
   }

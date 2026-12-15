@@ -84,7 +84,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "3",
    "visual": {
     "kind": "pill_cloud",
@@ -146,7 +146,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "3",
    "visual": {
     "kind": "pill_cloud",
@@ -243,7 +243,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "3",
    "visual": {
     "kind": "pill_cloud",
@@ -305,7 +305,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "3",
    "visual": {
     "kind": "pill_cloud",
@@ -392,7 +392,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "1",
    "visual": {
     "kind": "pill_cloud",

@@ -491,7 +491,7 @@
    "series_unit": "bot commits",
    "slug": "bot_activity",
    "unavailable": false,
-   "unification": "",
+   "unification": "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
    "value": "10%",
    "visual": {
     "fraction": 0.10245464247598719,
@@ -846,7 +846,7 @@
    "series_unit": "bot commits",
    "slug": "bot_activity",
    "unavailable": false,
-   "unification": "",
+   "unification": "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
    "value": "10%",
    "visual": {
     "fraction": 0.10245464247598719,
@@ -1347,7 +1347,7 @@
    "series_unit": "bot commits",
    "slug": "bot_activity",
    "unavailable": false,
-   "unification": "",
+   "unification": "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
    "value": "10%",
    "visual": {
     "fraction": 0.10245464247598719,
@@ -2049,7 +2049,7 @@
    "series_unit": "bot commits",
    "slug": "bot_activity",
    "unavailable": false,
-   "unification": "",
+   "unification": "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
    "value": "0%",
    "visual": {
     "fraction": 0.0,
@@ -2320,7 +2320,7 @@
    "series_unit": "bot commits",
    "slug": "bot_activity",
    "unavailable": false,
-   "unification": "",
+   "unification": "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
    "value": "10%",
    "visual": {
     "fraction": 0.10245464247598719,

@@ -168,7 +168,7 @@
    "series_unit": "events",
    "slug": "issue_resolution",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
    "value": "3.4 d",
    "visual": null
   }
@@ -257,7 +257,7 @@
    "series_unit": "events",
    "slug": "issue_resolution",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
    "value": "3.4 d",
    "visual": null
   }
@@ -431,7 +431,7 @@
    "series_unit": "events",
    "slug": "issue_resolution",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
    "value": "3.4 d",
    "visual": null
   }
@@ -690,7 +690,7 @@
    "series_unit": "events",
    "slug": "issue_resolution",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
    "value": "3.4 d",
    "visual": null
   }
@@ -779,7 +779,7 @@
    "series_unit": "events",
    "slug": "issue_resolution",
    "unavailable": false,
-   "unification": "",
+   "unification": "P50 of GrimoireLab's `time_open_days` for issues (`pull_request:false`) that closed in the window — via **OpenSearch** percentiles agg.",
    "value": "3.4 d",
    "visual": null
   }

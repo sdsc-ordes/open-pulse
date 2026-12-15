@@ -113,7 +113,7 @@
    "series_unit": "events",
    "slug": "new_contributors",
    "unavailable": true,
-   "unification": "",
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
    "value": "—",
    "visual": null
   }
@@ -258,7 +258,7 @@
    "series_unit": "events",
    "slug": "new_contributors",
    "unavailable": false,
-   "unification": "",
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
    "value": "3",
    "visual": null
   }
@@ -423,7 +423,7 @@
    "series_unit": "events",
    "slug": "new_contributors",
    "unavailable": false,
-   "unification": "",
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
    "value": "3",
    "visual": null
   }
@@ -542,7 +542,7 @@
    "series_unit": "events",
    "slug": "new_contributors",
    "unavailable": false,
-   "unification": "",
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
    "value": "0",
    "visual": null
   }
@@ -677,7 +677,7 @@
    "series_unit": "events",
    "slug": "new_contributors",
    "unavailable": false,
-   "unification": "",
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
    "value": "3",
    "visual": null
   }
@@ -812,7 +812,7 @@
    "series_unit": "events",
    "slug": "new_contributors",
    "unavailable": false,
-   "unification": "",
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
    "value": "3",
    "visual": null
   }
@@ -1051,7 +1051,7 @@
    "series_unit": "events",
    "slug": "new_contributors",
    "unavailable": false,
-   "unification": "",
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
    "value": "1",
    "visual": null
   }
@@ -1181,7 +1181,7 @@
    "series_unit": "events",
    "slug": "new_contributors",
    "unavailable": false,
-   "unification": "",
+   "unification": "Largest non-zero of windowed **SPARQL** (`pulse:firstContributionDate` filter) and **OpenSearch** (paginated composite agg + min commit date per author, filtered client-side).",
    "value": "2",
    "visual": null
   }

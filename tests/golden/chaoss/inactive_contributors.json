@@ -96,7 +96,7 @@
    "series_unit": "events",
    "slug": "inactive_contributors",
    "unavailable": true,
-   "unification": "OpenSearch paginated composite agg + max-date sub-agg.",
+   "unification": "**OpenSearch** composite agg over every author (``author_uuid``, paginated via ``after_key``) with a ``max(grimoire_creation_date)`` sub-agg. Bucket is inactive if its max-date predates the cutoff (now − 90d), counted client-side.",
    "value": "—",
    "visual": null
   }
@@ -660,7 +660,7 @@
    "series_unit": "events",
    "slug": "inactive_contributors",
    "unavailable": false,
-   "unification": "OpenSearch paginated composite agg + max-date sub-agg.",
+   "unification": "**OpenSearch** composite agg over every author (``author_uuid``, paginated via ``after_key``) with a ``max(grimoire_creation_date)`` sub-agg. Bucket is inactive if its max-date predates the cutoff (now − 90d), counted client-side.",
    "value": "—",
    "visual": null
   }
@@ -762,7 +762,7 @@
    "series_unit": "events",
    "slug": "inactive_contributors",
    "unavailable": false,
-   "unification": "OpenSearch paginated composite agg + max-date sub-agg.",
+   "unification": "**OpenSearch** composite agg over every author (``author_uuid``, paginated via ``after_key``) with a ``max(grimoire_creation_date)`` sub-agg. Bucket is inactive if its max-date predates the cutoff (now − 90d), counted client-side.",
    "value": "—",
    "visual": null
   }

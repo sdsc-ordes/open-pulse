@@ -239,7 +239,7 @@
    "series_unit": "events",
    "slug": "release_frequency",
    "unavailable": false,
-   "unification": "",
+   "unification": "``gme-internal:release_count`` / ``first_release_date`` / ``latest_release_date`` → releases per year over the span.",
    "value": "—",
    "visual": null
   }
@@ -309,7 +309,7 @@
    "series_unit": "events",
    "slug": "release_frequency",
    "unavailable": false,
-   "unification": "",
+   "unification": "``gme-internal:release_count`` / ``first_release_date`` / ``latest_release_date`` → releases per year over the span.",
    "value": "—",
    "visual": null
   }

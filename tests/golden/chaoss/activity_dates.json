@@ -197,7 +197,7 @@
    "series_unit": "commits",
    "slug": "activity_dates",
    "unavailable": false,
-   "unification": "",
+   "unification": "Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`.",
    "value": "172",
    "visual": null
   }
@@ -393,7 +393,7 @@
    "series_unit": "commits",
    "slug": "activity_dates",
    "unavailable": false,
-   "unification": "",
+   "unification": "Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`.",
    "value": "742",
    "visual": null
   }
@@ -596,7 +596,7 @@
    "series_unit": "commits",
    "slug": "activity_dates",
    "unavailable": false,
-   "unification": "",
+   "unification": "Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`.",
    "value": "172",
    "visual": null
   }
@@ -877,7 +877,7 @@
    "series_unit": "commits",
    "slug": "activity_dates",
    "unavailable": false,
-   "unification": "",
+   "unification": "Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`.",
    "value": "60",
    "visual": null
   }
@@ -989,7 +989,7 @@
    "series_unit": "commits",
    "slug": "activity_dates",
    "unavailable": false,
-   "unification": "",
+   "unification": "Sum of monthly bucket counts from one **OpenSearch** `date_histogram` on `grimoire_creation_date`.",
    "value": "172",
    "visual": null
   }

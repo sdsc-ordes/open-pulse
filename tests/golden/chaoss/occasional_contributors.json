@@ -102,7 +102,7 @@
    "series_unit": "events",
    "slug": "occasional_contributors",
    "unavailable": true,
-   "unification": "Composite agg on ``author_uuid`` (paginated) filtered to last 90 d, client-side filter to ``doc_count ≤ 4``.",
+   "unification": "Composite agg over every author (``author_uuid``, paginated via ``after_key``) filtered to the window, then a client-side count of authors whose commit count is at most 4.",
    "value": "—",
    "visual": null
   }
@@ -690,7 +690,7 @@
    "series_unit": "events",
    "slug": "occasional_contributors",
    "unavailable": false,
-   "unification": "Composite agg on ``author_uuid`` (paginated) filtered to last 90 d, client-side filter to ``doc_count ≤ 4``.",
+   "unification": "Composite agg over every author (``author_uuid``, paginated via ``after_key``) filtered to the window, then a client-side count of authors whose commit count is at most 4.",
    "value": "—",
    "visual": null
   }
@@ -798,7 +798,7 @@
    "series_unit": "events",
    "slug": "occasional_contributors",
    "unavailable": false,
-   "unification": "Composite agg on ``author_uuid`` (paginated) filtered to last 90 d, client-side filter to ``doc_count ≤ 4``.",
+   "unification": "Composite agg over every author (``author_uuid``, paginated via ``after_key``) filtered to the window, then a client-side count of authors whose commit count is at most 4.",
    "value": "—",
    "visual": null
   }

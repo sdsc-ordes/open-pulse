@@ -180,7 +180,7 @@
    "series_unit": "events",
    "slug": "burstiness",
    "unavailable": false,
-   "unification": "",
+   "unification": "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
    "value": "+0.02",
    "visual": {
     "kind": "gauge",
@@ -281,7 +281,7 @@
    "series_unit": "events",
    "slug": "burstiness",
    "unavailable": false,
-   "unification": "",
+   "unification": "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
    "value": "+0.35",
    "visual": {
     "kind": "gauge",
@@ -473,7 +473,7 @@
    "series_unit": "events",
    "slug": "burstiness",
    "unavailable": false,
-   "unification": "",
+   "unification": "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
    "value": "-1.00",
    "visual": {
     "kind": "gauge",
@@ -846,7 +846,7 @@
    "series_unit": "events",
    "slug": "burstiness",
    "unavailable": false,
-   "unification": "",
+   "unification": "B = (σ − μ) / (σ + μ) on inter-arrival days between commit-days. Daily histogram from **OpenSearch**, post-processed in Python (`statistics.pstdev` + mean).",
    "value": "+0.02",
    "visual": {
     "kind": "gauge",

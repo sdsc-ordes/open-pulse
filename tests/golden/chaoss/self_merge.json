@@ -154,7 +154,7 @@
    "series_unit": "events",
    "slug": "self_merge",
    "unavailable": false,
-   "unification": "",
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
    "value": "19%",
    "visual": {
     "fraction": 0.1875,
@@ -240,7 +240,7 @@
    "series_unit": "events",
    "slug": "self_merge",
    "unavailable": false,
-   "unification": "",
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
    "value": "19%",
    "visual": {
     "fraction": 0.1875,
@@ -404,7 +404,7 @@
    "series_unit": "events",
    "slug": "self_merge",
    "unavailable": false,
-   "unification": "",
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
    "value": "19%",
    "visual": {
     "fraction": 0.1875,
@@ -646,7 +646,7 @@
    "series_unit": "events",
    "slug": "self_merge",
    "unavailable": false,
-   "unification": "",
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
    "value": "100%",
    "visual": {
     "fraction": 1.0,
@@ -732,7 +732,7 @@
    "series_unit": "events",
    "slug": "self_merge",
    "unavailable": false,
-   "unification": "",
+   "unification": "`self-merged / total-merged` — Painless script compares `user_login` vs `merge_author_login` inside an **OpenSearch** filter agg.",
    "value": "19%",
    "visual": {
     "fraction": 0.1875,
