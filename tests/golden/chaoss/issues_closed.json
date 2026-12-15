@@ -734,7 +734,7 @@
      "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"closed_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
-     "result_summary": "5 issues · 1 months in series",
+     "result_summary": "5 issues · 1 month in series",
      "store": "OpenSearch",
      "title": "Issues closed on https://github.com/acme-labs/widget.py since 2026-03-17"
     }

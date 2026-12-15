@@ -1052,7 +1052,7 @@
      "index": "git_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
-     "result_summary": "1 new authors out of 1 total",
+     "result_summary": "1 new author out of 1 total",
      "store": "OpenSearch",
      "title": "First commit per author on https://github.com/acme-labs/widget.py; filter buckets with first ≥ 2026-03-17 client-side"
     }

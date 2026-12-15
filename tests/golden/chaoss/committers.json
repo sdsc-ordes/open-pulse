@@ -949,7 +949,7 @@
      "index": "git_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
-     "result_summary": "1 committers · 1 months",
+     "result_summary": "1 committer · 1 month",
      "store": "OpenSearch",
      "title": "Distinct committers on https://github.com/acme-labs/widget.py since 2026-03-17"
     }

@@ -262,7 +262,7 @@
    "error": null,
    "examples": [],
    "headline_tone": "info",
-   "label": "releases (no cadence yet)",
+   "label": "release (no cadence yet)",
    "notes": "Fewer than two dated releases (or all on one day), so a per-year cadence isn't defined yet — the total count is shown.",
    "queries": [
     {
@@ -271,7 +271,7 @@
      "index": null,
      "mode": null,
      "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
-     "result_summary": "1 releases",
+     "result_summary": "1 release",
      "store": "SPARQL",
      "title": "GME release scalars for acme-labs/widget.py"
     }

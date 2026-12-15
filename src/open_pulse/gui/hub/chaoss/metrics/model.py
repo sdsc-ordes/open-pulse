@@ -148,6 +148,13 @@ def _no_data(
 # ── Display wording ──────────────────────────────────────────────────────
 
 
+def _plural(n: int, singular: str, plural: str | None = None) -> str:
+    """``n`` with its noun in the right number: ``"1 commit"``, ``"0
+    commits"``, ``"3 commits"``. ``plural`` only for nouns that do not just
+    take an ``s`` (``"dependency"``, ``"dependencies"``)."""
+    return f"{n} {singular if n == 1 else (plural or singular + 's')}"
+
+
 def _lower_first_word(text: str) -> str:
     """``text`` ready to continue a sentence: a capitalised first word is
     lowercased, everything else is left alone. ``str.lower()`` on the whole

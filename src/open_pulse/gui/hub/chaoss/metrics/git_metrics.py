@@ -33,6 +33,7 @@ from .model import (
     MetricResult,
     QueryTrace,
     _no_data,
+    _plural,
 )
 from .recipes import (
     _HEADLINE_IS_V1,
@@ -83,7 +84,7 @@ def _metric_contributors(
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("contributors") or 0) if rows else 0
         values["neo4j"] = n
-        traces.append(_cypher_trace(title, cypher, f"{n} distinct users"))
+        traces.append(_cypher_trace(title, cypher, _plural(n, "distinct user")))
     except Exception as exc:  # noqa: BLE001
         traces.append(_cypher_error(title, cypher, exc))
 
@@ -108,7 +109,7 @@ def _metric_contributors(
         rows = stores.sparql_select(sparql)
         n = int(rows[0]["n"]["value"]) if rows else 0
         values["sparql"] = n
-        traces.append(_sparql_trace(title, sparql, f"{n} distinct persons"))
+        traces.append(_sparql_trace(title, sparql, _plural(n, "distinct person")))
     except Exception as exc:  # noqa: BLE001
         traces.append(_sparql_error(title, sparql, exc))
 
@@ -147,7 +148,7 @@ def _metric_contributors(
             _os_trace(
                 title,
                 body_text,
-                f"{n} distinct authors · {len(contrib_series)} months",
+                f"{_plural(n, 'distinct author')} · {_plural(len(contrib_series), 'month')}",
                 index=_GIT_INDEX,
             )
         )
@@ -276,7 +277,9 @@ def _metric_new_contributors(
             }
             for r in rows[:8]
         )
-        traces.append(_sparql_trace(title, sparql, f"{len(rows)} new contributors"))
+        traces.append(
+            _sparql_trace(title, sparql, _plural(len(rows), "new contributor"))
+        )
     except Exception as exc:  # noqa: BLE001
         traces.append(_sparql_error(title, sparql, exc))
 
@@ -308,7 +311,7 @@ def _metric_new_contributors(
                 f"First commit per author on {origin}; filter buckets "
                 f"with first ≥ {cutoff_iso[:10]} client-side",
                 body_text,
-                f"{len(new)} new authors out of {len(buckets)} total"
+                f"{_plural(len(new), 'new author')} out of {len(buckets)} total"
                 + _author_truncation_note(stats),
                 index=_GIT_INDEX,
             )
@@ -429,7 +432,7 @@ def _metric_activity_dates(
             _os_trace(
                 f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
                 body_text,
-                f"{total} commits in {len(series)} months",
+                f"{_plural(total, 'commit')} in {_plural(len(series), 'month')}",
                 index=_GIT_INDEX,
             )
         )
@@ -474,7 +477,7 @@ def _metric_activity_dates(
         slug="activity_dates",
         value=str(total),
         label=f"commits (last {window_label(window_days)})",
-        secondary=f"busiest month: {busiest['date']} ({busiest['value']} commits)",
+        secondary=f"busiest month: {busiest['date']} ({_plural(busiest['value'], 'commit')})",
         series=series,
         series_unit="commits",
         queries=traces,
@@ -546,13 +549,13 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
             _os_trace(
                 f"Daily commit histogram on {origin} for burstiness",
                 body_text,
-                f"{active_days} active days — too few for burstiness",
+                f"{_plural(active_days, 'active day')} — too few for burstiness",
                 index=_GIT_INDEX,
             )
         )
         return _no_data(
             "burstiness",
-            f"only {active_days} active days",
+            f"only {_plural(active_days, 'active day')}",
             traces,
             notes="Burstiness needs at least three active days in the "
             "window to compute inter-arrival gaps. Widen the "
@@ -716,7 +719,7 @@ def _metric_absence_factor(
         top_share.append(
             {
                 "label": b["label"] or "(anonymous)",
-                "detail": f"{cnt} commits · {cnt / total:.0%}",
+                "detail": f"{_plural(cnt, 'commit')} · {cnt / total:.0%}",
                 "source": "OpenSearch",
             }
         )
@@ -738,8 +741,9 @@ def _metric_absence_factor(
         _os_trace(
             f"Per-author commit counts on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{len(buckets)} contributors · top {factor} = "
-            f"{cumul / total:.0%} of {total} commits" + _author_truncation_note(stats),
+            f"{_plural(len(buckets), 'contributor')} · top {factor} = "
+            f"{cumul / total:.0%} of {_plural(total, 'commit')}"
+            + _author_truncation_note(stats),
             index=_GIT_INDEX,
         )
     )
@@ -781,7 +785,8 @@ def _metric_absence_factor(
         label=regime,
         secondary=(
             f"top {factor} of {len(buckets)} contributors carry "
-            f"{cumul / total:.0%} of {total} commits" + _author_truncation_note(stats)
+            f"{cumul / total:.0%} of {_plural(total, 'commit')}"
+            + _author_truncation_note(stats)
         ),
         queries=traces,
         examples=top_share[:8],
@@ -884,7 +889,7 @@ def _metric_demographics(
         _os_trace(
             f"Per-author first/last commit + count on {origin}",
             body_text,
-            f"{total_contribs} contributors · core {core} · "
+            f"{_plural(total_contribs, 'contributor')} · core {core} · "
             f"recent {recent} · dormant {dormant}" + _author_truncation_note(stats),
             index=_GIT_INDEX,
         )
@@ -940,7 +945,7 @@ def _metric_demographics(
             else "total contributors (all-time, OpenSearch)"
         ),
         secondary=(
-            f"core {core} (80 % of {total_commits} commits) · "
+            f"core {core} (80 % of {_plural(total_commits, 'commit')}) · "
             f"recent arrivals {recent} (last 90 d) · "
             f"dormant {dormant} (no commit in 180 d)" + _author_truncation_note(stats)
         ),
@@ -1048,7 +1053,7 @@ def _metric_bot_activity(
         _os_trace(
             f"Bot vs human commits on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{bot_doc_count} bot commits of {total} total",
+            f"{_plural(bot_doc_count, 'bot commit')} of {total} total",
             index=_GIT_INDEX,
         )
     )
@@ -1091,7 +1096,7 @@ def _metric_bot_activity(
         examples=[
             {
                 "label": b.get("key") or "(unnamed)",
-                "detail": f"{int(b.get('doc_count') or 0)} commits",
+                "detail": _plural(int(b.get("doc_count") or 0), "commit"),
                 "source": "OpenSearch",
             }
             for b in bot_buckets[:8]
@@ -1174,7 +1179,7 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
         _os_trace(
             f"Lines changed on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"+{added} −{removed} across {commits} commits / {files} files",
+            f"+{added} −{removed} across {_plural(commits, 'commit')} / {_plural(files, 'file')}",
             index=_GIT_INDEX,
         )
     )
@@ -1210,7 +1215,7 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
         label=f"lines changed (last {window_label(window_days)})",
         secondary=(
             f"+{added:,} added · −{removed:,} removed · "
-            f"{commits} commits · {files} file-changes · "
+            f"{_plural(commits, 'commit')} · {_plural(files, 'file-change')} · "
             f"~{avg_per_commit:,} lines / commit"
         ),
         series=monthly_churn,
@@ -1426,7 +1431,7 @@ def _metric_occasional_contributors(
         examples.append(
             {
                 "label": b["label"] or "(anonymous)",
-                "detail": f"{cnt} commit" + ("s" if cnt != 1 else ""),
+                "detail": _plural(cnt, "commit"),
                 "source": "OpenSearch",
             }
         )
@@ -1530,7 +1535,7 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
         _os_trace(
             f"Distinct committers on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{n} committers · {len(series)} months",
+            f"{_plural(n, 'committer')} · {_plural(len(series), 'month')}",
             index=_GIT_INDEX,
         )
     )

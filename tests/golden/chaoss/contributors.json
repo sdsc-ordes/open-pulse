@@ -1221,7 +1221,7 @@
      "index": "git_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"cardinality\": {\n        \"field\": \"author_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_authors\": {\n          \"cardinality\": {\n            \"field\": \"author_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
-     "result_summary": "1 distinct authors · 1 months",
+     "result_summary": "1 distinct author · 1 month",
      "store": "OpenSearch",
      "title": "Cardinality of git authors on https://github.com/acme-labs/widget.py since 2026-03-17 (with monthly trend)"
     }

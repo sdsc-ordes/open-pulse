@@ -736,3 +736,75 @@ def test_contributors_trace_title_is_the_same_on_success_and_error(
     assert answered.query == unanswered.query
     assert answered.title == unanswered.title
     assert answered.title.endswith("(with monthly trend)")
+
+
+# ── Counts agree with their nouns ────────────────────────────────────────
+
+
+def test_plural_helper() -> None:
+    from open_pulse.gui.hub.chaoss.metrics.model import _plural
+
+    assert _plural(0, "commit") == "0 commits"
+    assert _plural(1, "commit") == "1 commit"
+    assert _plural(2, "commit") == "2 commits"
+    assert _plural(1, "direct dependency", "direct dependencies") == (
+        "1 direct dependency"
+    )
+    assert _plural(3, "direct dependency", "direct dependencies") == (
+        "3 direct dependencies"
+    )
+
+
+@pytest.mark.parametrize(
+    ("slug", "expected"),
+    [
+        ("contributors", "1 distinct author · 1 month"),
+        ("committers", "1 committer · 1 month"),
+        ("activity_dates", "60 commits in 1 month"),
+        ("absence_factor", "1 contributor · top 1 = 100% of 3 commits"),
+        ("project_demographics", "1 contributor · core 1 · recent 1 · dormant 0"),
+        ("new_contributors", "1 new author out of 1 total"),
+        ("issues_new", "5 issues · 1 month in series"),
+        ("release_frequency", "1 release"),
+    ],
+)
+def test_singular_counts_in_trace_summaries(
+    slug: str, expected: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``sparse`` has one author, one month and one release: the summaries
+    read "1 contributors", "1 months", "1 releases"."""
+    result = _run(slug, "sparse", monkeypatch, tmp_path)
+    assert result.queries[-1].result_summary == expected
+
+
+def test_single_release_is_labelled_in_the_singular(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    result = _run("release_frequency", "sparse", monkeypatch, tmp_path)
+    assert (result.value, result.label) == ("1", "release (no cadence yet)")
+
+
+_ONE_OF_SOMETHING = (
+    r"(?<![\d.,:/−+-])(?<!of )\b1 (?:new |distinct |active |bot |closed |answered |total "
+    r"|direct |declared |merged |declined )*"
+    r"(?:contributors|committers|authors|users|persons|months|days|releases"
+    r"|commits|issues|PRs|responses|forks|stars|dependents|dependencies|files"
+    r"|file-changes|licenses|languages|articles|organisations)\b"
+)
+
+
+@pytest.mark.parametrize("scenario", list(SCENARIOS))
+@pytest.mark.parametrize("slug", SLUGS)
+def test_no_summary_counts_one_of_a_plural(
+    slug: str, scenario: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """No trace summary or example detail says "1 <plural noun>". Partitive
+    "N of M things" is left as it is, there and in ``secondary`` (which the
+    project roll-up parses)."""
+    import re
+
+    result = _run(slug, scenario, monkeypatch, tmp_path)
+    texts = [q.result_summary for q in result.queries]
+    texts += [ex.get("detail", "") for ex in result.examples]
+    for text in texts:
+        assert not re.search(_ONE_OF_SOMETHING, text), (slug, text)

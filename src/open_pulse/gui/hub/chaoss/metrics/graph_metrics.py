@@ -16,6 +16,7 @@ from .model import (
     MetricResult,
     QueryTrace,
     _no_data,
+    _plural,
 )
 from .recipes import (
     _HEADLINE_IS_LEN_V1,
@@ -62,7 +63,7 @@ def _metric_technical_fork(
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("observed_forks") or 0) if rows else 0
         values["neo4j"] = n
-        traces.append(_cypher_trace(title, cypher, f"{n} forks in graph"))
+        traces.append(_cypher_trace(title, cypher, f"{_plural(n, 'fork')} in graph"))
     except Exception as exc:  # noqa: BLE001
         traces.append(_cypher_error(title, cypher, exc))
 
@@ -84,7 +85,9 @@ def _metric_technical_fork(
         if rows:
             n = int(rows[0]["forks"]["value"])
             values["sparql"] = n
-            traces.append(_sparql_trace(title, sparql, f"{n} forks (GitHub)"))
+            traces.append(
+                _sparql_trace(title, sparql, f"{_plural(n, 'fork')} (GitHub)")
+            )
         else:
             traces.append(_sparql_trace(title, sparql, "no triple matched"))
     except Exception as exc:  # noqa: BLE001
@@ -175,8 +178,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
             _sparql_trace(
                 title,
                 sparql,
-                f"{len(licenses)} declared license"
-                + ("s" if len(licenses) != 1 else ""),
+                _plural(len(licenses), "declared license"),
             )
         )
     except Exception as exc:  # noqa: BLE001
@@ -268,7 +270,11 @@ def _metric_project_popularity(
             stars = int(rows[0]["stars"]["value"]) if rows[0].get("stars") else None
             forks = int(rows[0]["forks"]["value"]) if rows[0].get("forks") else None
             traces.append(
-                _sparql_trace(title, sparql, f"{stars or 0} stars · {forks or 0} forks")
+                _sparql_trace(
+                    title,
+                    sparql,
+                    f"{_plural(stars or 0, 'star')} · {_plural(forks or 0, 'fork')}",
+                )
             )
         else:
             traces.append(_sparql_trace(title, sparql, "repo not in graph"))
@@ -304,7 +310,9 @@ def _metric_project_popularity(
         count_rows = _neo4j_repo_run(count_cypher, full)
         dependents = int(count_rows[0].get("n") or 0) if count_rows else 0
         traces.append(
-            _cypher_trace(title, cypher, f"{dependents} total dependents in graph")
+            _cypher_trace(
+                title, cypher, f"{_plural(dependents, 'total dependent')} in graph"
+            )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(_cypher_error(title, cypher, exc))
@@ -326,11 +334,11 @@ def _metric_project_popularity(
 
     bits: list[str] = []
     if stars is not None:
-        bits.append(f"⭐ {stars} stars")
+        bits.append(f"⭐ {_plural(stars, 'star')}")
     if forks is not None:
-        bits.append(f"⑂ {forks} forks")
+        bits.append(f"⑂ {_plural(forks, 'fork')}")
     if dependents:
-        bits.append(f"↘ {dependents} dependents")
+        bits.append(f"↘ {_plural(dependents, 'dependent')}")
 
     # Three-tile mini stat row so each component is glanceable.
     tiles = []
@@ -444,7 +452,7 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
             _sparql_trace(
                 title,
                 sparql,
-                f"{len(languages)} language" + ("s" if len(languages) != 1 else ""),
+                _plural(len(languages), "language"),
             )
         )
     except Exception as exc:  # noqa: BLE001
@@ -553,7 +561,7 @@ def _metric_org_diversity(
             _sparql_trace(
                 title,
                 sparql,
-                f"{org_count} distinct organisation" + ("s" if org_count != 1 else ""),
+                _plural(org_count, "distinct organisation"),
             )
         )
     except Exception as exc:  # noqa: BLE001
@@ -656,11 +664,7 @@ def _metric_academic_impact(
     title = f"Scholarly articles authored by contributors of {full}"
     try:
         rows = stores.sparql_select(sparql) or []
-        traces.append(
-            _sparql_trace(
-                title, sparql, f"{len(rows)} article" + ("s" if len(rows) != 1 else "")
-            )
-        )
+        traces.append(_sparql_trace(title, sparql, _plural(len(rows), "article")))
     except Exception as exc:  # noqa: BLE001
         traces.append(_sparql_error(title, sparql, exc))
 
@@ -779,7 +783,11 @@ def _metric_upstream_dependencies(
     try:
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("direct_dependencies") or 0) if rows else 0
-        traces.append(_cypher_trace(title, cypher, f"{n} direct dependencies"))
+        traces.append(
+            _cypher_trace(
+                title, cypher, _plural(n, "direct dependency", "direct dependencies")
+            )
+        )
         if n:
             rows2 = _neo4j_repo_run(top_cypher, full)
             tops = [_from_gh_url(r.get("dep")) for r in rows2 if r.get("dep")]
@@ -864,7 +872,7 @@ def _metric_release_frequency(
             _sparql_trace(
                 title,
                 sparql,
-                f"{count} releases"
+                _plural(count, "release")
                 if count is not None
                 else "no release triple yet (repo not re-extracted with develop GME)",
             )
@@ -908,7 +916,7 @@ def _metric_release_frequency(
         except ValueError:
             per_year = None
 
-    secondary_bits = [f"{count} release{'s' if count != 1 else ''} total"]
+    secondary_bits = [f"{_plural(count, 'release')} total"]
     if date_range:
         secondary_bits.append(date_range)
 
@@ -936,7 +944,11 @@ def _metric_release_frequency(
     return MetricResult(
         slug="release_frequency",
         value=str(count),
-        label="releases (no cadence yet)" if count else "no releases",
+        label=(
+            ("release" if count == 1 else "releases") + " (no cadence yet)"
+            if count
+            else "no releases"
+        ),
         secondary=date_range,
         queries=traces,
         notes=(

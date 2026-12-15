@@ -930,7 +930,7 @@
      "index": "git_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"terms\": {\n      \"origin\": [\n        \"https://github.com/acme-labs/widget.py\"\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_author\": {\n      \"composite\": {\n        \"size\": 5000,\n        \"sources\": [\n          {\n            \"uuid\": {\n              \"terms\": {\n                \"field\": \"author_uuid\",\n                \"missing_bucket\": true\n              }\n            }\n          },\n          {\n            \"name\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"missing_bucket\": true\n              }\n            }\n          }\n        ]\n      },\n      \"aggs\": {\n        \"first\": {\n          \"min\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        },\n        \"last\": {\n          \"max\": {\n            \"field\": \"grimoire_creation_date\"\n          }\n        }\n      }\n    }\n  }\n}",
-     "result_summary": "1 contributors · core 1 · recent 1 · dormant 0",
+     "result_summary": "1 contributor · core 1 · recent 1 · dormant 0",
      "store": "OpenSearch",
      "title": "Per-author first/last commit + count on https://github.com/acme-labs/widget.py"
     }

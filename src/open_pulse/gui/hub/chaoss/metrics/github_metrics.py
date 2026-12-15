@@ -28,6 +28,7 @@ from .model import (
     QueryTrace,
     _lower_first_word,
     _no_data,
+    _plural,
 )
 from .recipes import (
     _HEADLINE_IS_V1,
@@ -94,7 +95,7 @@ def _metric_closure_ratio(
             _os_trace(
                 f"PR state breakdown on {origin} since {cutoff_iso[:10]}",
                 body_text,
-                f"{total} PRs · {closed} closed · {merged} merged · {open_} open",
+                f"{_plural(total, 'PR')} · {closed} closed · {merged} merged · {open_} open",
                 index="github-pull_enriched",
             )
         )
@@ -223,9 +224,9 @@ def _metric_first_response(
         _os_trace(
             f"P50/P90 time to first response on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{n} responses · {percentiles}"
+            f"{_plural(n, 'response')} · {percentiles}"
             if percentiles
-            else f"{n} responses, no percentile available",
+            else f"{_plural(n, 'response')}, no percentile available",
             index="github_*_enriched",
         )
     )
@@ -254,9 +255,9 @@ def _metric_first_response(
         slug="first_response",
         value=f"{p50:.1f} h",
         label=f"median response (last {window_label(window_days)})",
-        secondary=f"{n} responses · P90 {p90:.1f} h"
+        secondary=f"{_plural(n, 'response')} · P90 {p90:.1f} h"
         if p90 is not None
-        else f"{n} responses",
+        else _plural(n, "response"),
         queries=traces,
         notes=(
             "Median hours from PR/issue creation to the first comment "
@@ -326,9 +327,9 @@ def _metric_issue_resolution(
         _os_trace(
             f"Issue close duration on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} closed issues · {percentiles}"
+            f"{_plural(total, 'closed issue')} · {percentiles}"
             if percentiles
-            else f"{total} closed issues, no percentile",
+            else f"{_plural(total, 'closed issue')}, no percentile",
             index="github_*_enriched",
         )
     )
@@ -553,7 +554,7 @@ def _issues_count(
         _os_trace(
             f"{title} on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} issues · {len(monthly)} months in series",
+            f"{_plural(total, 'issue')} · {_plural(len(monthly), 'month')} in series",
             index="github_*_enriched",
         )
     )
@@ -775,7 +776,7 @@ def _pr_count_metric(
         _os_trace(
             f"{label} on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} {series_unit}",
+            _plural(total, series_unit.removesuffix("s"), series_unit),
             index=index,
         )
     )
@@ -917,9 +918,9 @@ def _pr_percentile_metric(
         _os_trace(
             f"P50/P90 {label} on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{total} PRs · {percentiles}"
+            f"{_plural(total, 'PR')} · {percentiles}"
             if percentiles
-            else f"{total} PRs · no percentile",
+            else f"{_plural(total, 'PR')} · no percentile",
             index=index,
         )
     )
@@ -939,7 +940,9 @@ def _pr_percentile_metric(
         value=f"{p50:.1f} {unit}",
         label=f"median {_lower_first_word(label)} (last {window_label(window_days)})",
         secondary=(
-            f"{total} PRs · P90 {p90:.1f} {unit}" if p90 is not None else f"{total} PRs"
+            f"{_plural(total, 'PR')} · P90 {p90:.1f} {unit}"
+            if p90 is not None
+            else _plural(total, "PR")
         ),
         queries=traces,
         recipes=recipes,
@@ -1062,9 +1065,9 @@ def _metric_issue_response_time(
         _os_trace(
             f"P50/P90 issue response time on {origin} since {cutoff_iso[:10]}",
             body_text,
-            f"{n} answered issues · {percentiles}"
+            f"{_plural(n, 'answered issue')} · {percentiles}"
             if percentiles
-            else f"{n} answered issues, no percentile available",
+            else f"{_plural(n, 'answered issue')}, no percentile available",
             index="github_*_enriched",
         )
     )
@@ -1082,7 +1085,9 @@ def _metric_issue_response_time(
         slug="issue_response_time",
         value=f"{p50:.1f} h",
         label="median first response · issues",
-        secondary=f"P90 {p90:.1f} h · {n} answered issues" if p90 is not None else None,
+        secondary=f"P90 {p90:.1f} h · {_plural(n, 'answered issue')}"
+        if p90 is not None
+        else None,
         queries=traces,
         notes=(
             "Median hours from issue creation to the first non-author, "
