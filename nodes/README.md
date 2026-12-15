@@ -2,7 +2,7 @@
 
 Each hosted Open Pulse instance lives as a single YAML file in this
 directory. They are rendered on the project landing page
-(`docs/index.html`) under **Try a hosted instance**.
+(`docs/landing/index.html`) under **Try a hosted instance**.
 
 ## Add your node
 
@@ -16,7 +16,7 @@ If you'd rather work from a clone:
 1. Copy `epfl.yaml` to `<your-org>.yaml`.
 2. Fill in the fields (see schema below).
 3. Run `node scripts/build-nodes.mjs` from the repo root to regenerate
-   `docs/data/nodes.json`.
+   `docs/landing/data/nodes.json`.
 4. Open a PR. Once merged, the docs-pages-deploy workflow publishes
    your node to the landing automatically (CI re-runs the build
    script before deploy, so a stale JSON is not fatal).

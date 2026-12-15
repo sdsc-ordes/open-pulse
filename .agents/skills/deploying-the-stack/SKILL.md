@@ -20,7 +20,7 @@ Files:
 `<repo>/.env` is for the Python CLI used as a client against someone else's
 infrastructure. Compose never loads it — do not put stack secrets there.
 
-The long-form operator guide is `docs-site/docs/operations/deployment.md`
+The long-form operator guide is `docs/development/operations/deployment.md`
 (host prerequisites, swap, the reference port layout, permission fixes). This
 skill is the short procedure plus the things that go wrong.
 

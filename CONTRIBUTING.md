@@ -48,7 +48,7 @@ Thanks for helping improve this project.
   - devcontainer image archive
   - release checksums
   - open-pulse wheel artifact
-- Follow `docs-site/docs/operations/release-checklist.md` before publishing any draft release.
+- Follow `docs/development/operations/release-checklist.md` before publishing any draft release.
 
 ## Local Development Expectations
 

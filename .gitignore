@@ -24,8 +24,8 @@ infra/services/airflow/src/env_variables.json
 data/
 # Whitelist the docs landing's data dir (hosts the generated nodes.json
 # and any other static JSON the landing fetches).
-!docs/data/
-!docs/data/**
+!docs/landing/data/
+!docs/landing/data/**
 infra/services/graphdb/graphdb-data/
 
 # Tentris local data and licenses
@@ -77,13 +77,13 @@ Thumbs.db
 
 # JavaScript/docs tooling artifacts
 node_modules/
-docs-site/build/
-docs-site/.docusaurus/
-docs-site/.cache/
-docs-site/.pnpm-store/
-# Docusaurus build is staged here by docs-pages-deploy.yml at deploy time;
-# do not track the generated content.
-docs/docs/
+# Docusaurus (docs/) build output and caches
+docs/site/build/
+docs/site/.docusaurus/
+docs/site/.cache/
+docs/site/.pnpm-store/
+# Pages artifact assembled by the docs workflows (landing + docs build)
+_site/
 
 # Backup files (timestamped .bak from sed -i / cp -a operations)
 *.bak

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Pulse | Open Science Community Constellations</title>
+  <meta
+    name="description"
+    content="Open Pulse maps and connects the living software communities behind Open Science across institutions."
+  >
+  <meta name="theme-color" content="#26235c">
+  <meta property="og:site_name" content="Open Pulse">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Open Pulse | Open Science Community Constellations">
+  <meta
+    property="og:description"
+    content="Mapping and connecting the living software ecosystems that power Open Science."
+  >
+  <meta property="og:url" content="https://sdsc-ordes.github.io/open-pulse/">
+  <meta property="og:image" content="https://sdsc-ordes.github.io/open-pulse/statics/og-image.svg">
+  <meta property="og:image:type" content="image/svg+xml">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Open Pulse social preview card">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Open Pulse | Open Science Community Constellations">
+  <meta
+    name="twitter:description"
+    content="Mapping and connecting the living software ecosystems that power Open Science."
+  >
+  <meta name="twitter:image" content="https://sdsc-ordes.github.io/open-pulse/statics/og-image.svg">
+  <link rel="canonical" href="https://sdsc-ordes.github.io/open-pulse/">
+  <link rel="icon" type="image/svg+xml" href="./statics/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./assets/css/landing.css">
+  <script src="./assets/js/theme.js"></script>
+</head>
+<body>
+  <!-- Lucide icons (ISC licence), inlined as a sprite so JS-rendered markup can reuse them. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+      <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+      <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+      <symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+      <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+      <symbol id="i-container" viewBox="0 0 24 24"><path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z"/><path d="M10 21.9V14L2.1 9.1"/><path d="m10 14 11.9-6.9"/><path d="M14 19.8v-8.1"/><path d="M18 17.5V9.4"/></symbol>
+      <symbol id="i-package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+      <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.08.55-.17.55-.38v-1.49c-2.01.43-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52 0-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.57 7.57 0 0 1 8 4.2c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+    </defs>
+  </svg>
+
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container site-header__row">
+      <a class="brand" href="./" aria-label="Open Pulse home">
+        <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2.5"/>
+          <circle cx="16" cy="16" r="4.5" fill="currentColor"/>
+          <circle cx="25" cy="9" r="2.5" class="brand__dot"/>
+        </svg>
+        <span class="brand__name">Open Pulse</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link" href="#get-started">Get started</a>
+        <a class="nav-link" href="#repositories">Repositories</a>
+        <a class="nav-link" href="#news">News</a>
+        <a class="nav-link" href="#people">People</a>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle theme">
+          <svg class="icon theme-toggle__sun"><use href="#i-sun"/></svg>
+          <svg class="icon theme-toggle__moon"><use href="#i-moon"/></svg>
+        </button>
+        <a class="btn btn--primary" href="./docs/">Docs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- ── Hero ─────────────────────────────────────────── -->
+    <section class="hero" aria-labelledby="hero-title">
+      <canvas id="constellation-canvas" aria-hidden="true"></canvas>
+      <div class="container hero__inner">
+        <div class="hero__copy">
+          <p class="section-label">The living ecosystems of Open Science</p>
+          <h1 id="hero-title">Open Pulse</h1>
+          <p class="hero__lead">Monitoring the living communities behind Open Science software.</p>
+          <p class="hero__body">
+            Open Pulse maps, connects and valorizes open-source software ecosystems emerging from
+            research institutions. It captures development activity, community structure and semantic
+            metadata beyond traditional publication metrics.
+          </p>
+          <div class="hero__actions">
+            <a class="btn btn--primary" href="./docs/">
+              Read the docs
+              <svg class="icon"><use href="#i-arrow-right"/></svg>
+            </a>
+            <a class="btn btn--secondary" href="https://github.com/sdsc-ordes/open-pulse" target="_blank" rel="noopener noreferrer">
+              <svg class="icon"><use href="#i-github"/></svg>
+              GitHub
+            </a>
+          </div>
+          <p class="hero__hint" aria-hidden="true">Move your cursor through the network · click to send a pulse</p>
+          <p class="hero__note">
+            <span class="tag">Ongoing initiative</span>
+            A shared project between
+            <a href="https://datascience.ch" target="_blank" rel="noopener noreferrer">SDSC</a>
+            and
+            <a href="https://www.epfl.ch/research/open-science/" target="_blank" rel="noopener noreferrer">EPFL Open Science</a>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Get started ──────────────────────────────────── -->
+    <section class="section" id="get-started" aria-labelledby="start-title">
+      <div class="container">
+        <p class="section-label">Get started</p>
+        <h2 id="start-title">Use a hosted node or run your own</h2>
+        <div class="grid grid--2 start">
+          <article class="card start-card" aria-labelledby="hosted-title">
+            <svg class="icon start-card__icon" aria-hidden="true"><use href="#i-server"/></svg>
+            <h3 id="hosted-title">Use a hosted node</h3>
+            <p class="start-card__intro">Explore an existing Open Pulse instance. Nothing to install.</p>
+            <ul class="node-list" id="nodes-list">
+              <li class="node-list__placeholder">Loading hosted nodes…</li>
+            </ul>
+            <a class="start-card__more" href="./node-builder/">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+              Add your own node
+            </a>
+          </article>
+
+          <article class="card start-card" id="self-deploy" aria-labelledby="self-title">
+            <svg class="icon start-card__icon" aria-hidden="true"><use href="#i-wrench"/></svg>
+            <h3 id="self-title">Run your own</h3>
+            <p class="start-card__intro">Deploy the stack on your own infrastructure.</p>
+            <div class="method-tabs" role="tablist" aria-label="Install methods">
+              <button class="method-tab is-active" data-leaf="docker" type="button" role="tab" aria-selected="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-container"/></svg>Docker
+              </button>
+              <button class="method-tab" data-leaf="pip" type="button" role="tab" aria-selected="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-package"/></svg>pip
+              </button>
+              <button class="method-tab" data-leaf="source" type="button" role="tab" aria-selected="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Source
+              </button>
+            </div>
+            <div id="self-deploy-body" role="tabpanel">
+              <!-- populated by main.js based on the active method -->
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Repositories ─────────────────────────────────── -->
+    <section class="section" id="repositories" aria-labelledby="repos-title">
+      <div class="container">
+        <p class="section-label">Repositories</p>
+        <h2 id="repos-title">The code behind Open Pulse</h2>
+        <div class="grid grid--4">
+          <a class="card card--link repo-card" href="https://github.com/sdsc-ordes/open-pulse" target="_blank" rel="noopener noreferrer">
+            <svg class="icon repo-card__icon"><use href="#i-github"/></svg>
+            <h3>open-pulse</h3>
+            <p>Core repository for community-network metrics and pipeline orchestration.</p>
+            <span class="tag tag--muted">Public soon</span>
+          </a>
+          <a class="card card--link repo-card" href="https://github.com/sdsc-ordes/open-pulse-quickstart" target="_blank" rel="noopener noreferrer">
+            <svg class="icon repo-card__icon"><use href="#i-github"/></svg>
+            <h3>open-pulse-quickstart</h3>
+            <p>Minimal setup to deploy and test Open Pulse quickly.</p>
+          </a>
+          <a class="card card--link repo-card" href="https://github.com/sdsc-ordes/open-pulse-ontology" target="_blank" rel="noopener noreferrer">
+            <svg class="icon repo-card__icon"><use href="#i-github"/></svg>
+            <h3>open-pulse-ontology</h3>
+            <p>Semantic layer describing entities, roles and project relations.</p>
+          </a>
+          <a class="card card--link repo-card" href="https://github.com/sdsc-ordes/open-pulse-crawler" target="_blank" rel="noopener noreferrer">
+            <svg class="icon repo-card__icon"><use href="#i-github"/></svg>
+            <h3>open-pulse-crawler</h3>
+            <p>Data collection service for software ecosystem and contributor signals.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── News ─────────────────────────────────────────── -->
+    <section class="section" id="news" aria-labelledby="news-title">
+      <div class="container">
+        <p class="section-label">News</p>
+        <h2 id="news-title">Milestones</h2>
+        <ol class="card news-list">
+          <li>
+            <time datetime="2026-01-01">Jan 2026</time>
+            <div>
+              <a href="https://www.swissuniversities.ch/en/topics/open-science/open-science-programme" target="_blank" rel="noopener noreferrer">Swissuniversities Programme Open Science II</a>
+              <p>PulseNext: Translating Research Software Impact Indicators into Actionable Narratives (EPFL – SDSC).</p>
+            </div>
+          </li>
+          <li>
+            <time datetime="2025-11-25">Nov 2025</time>
+            <div>
+              <a href="https://memento.epfl.ch/event/open-pulse-mini-hackathon/" target="_blank" rel="noopener noreferrer">Open Pulse Mini Hackathon</a>
+            </div>
+          </li>
+          <li>
+            <time datetime="2025-10-10">Oct 2025</time>
+            <div>
+              <a href="https://ethz.ch/staffnet/en/news-and-events/internal-news/archive/2025/07/swiss-open-academic-data-day-soad.html" target="_blank" rel="noopener noreferrer">Presentation at Swiss Open Academic Data Day (SOAD)</a>
+            </div>
+          </li>
+          <li>
+            <time datetime="2024-07-01">Jul 2024</time>
+            <div>
+              <a href="https://open-research-data-portal.ch/projects/openpulse-assessing-open-science-community-metrics-for-open-source-software/" target="_blank" rel="noopener noreferrer">ETH Domain ORD Explore Grant: OpenPulse</a>
+              <p>Assessing Open Science community metrics for open source software (EPFL – SDSC).</p>
+            </div>
+          </li>
+          <li>
+            <time datetime="2023-03-15">Mar 2023</time>
+            <div>
+              <a href="https://github.com/EPFL-Open-Science/EPFL_OS_Analysis" target="_blank" rel="noopener noreferrer">Preliminary GitHub analysis project sponsored by EPFL Open Science</a>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ── People ───────────────────────────────────────── -->
+    <section class="section" id="people" aria-labelledby="people-title">
+      <div class="container">
+        <p class="section-label">People</p>
+        <h2 id="people-title">The team</h2>
+        <ul class="grid grid--4 people">
+          <li class="card person"><a href="https://github.com/caviri" target="_blank" rel="noopener noreferrer">Carlos Vivar Rios</a><span>SDSC Project Lead</span></li>
+          <li class="card person"><a href="https://fr.linkedin.com/in/aruni-p-senaratne-2a591b1ba" target="_blank" rel="noopener noreferrer">Aruni Senaratne</a><span>EPFL Open Science Project Lead</span></li>
+          <li class="card person"><a href="https://github.com/vancauwe" target="_blank" rel="noopener noreferrer">Laure Vancauwenberghe</a><span>Senior Data Engineer, SDSC</span></li>
+          <li class="card person"><a href="https://github.com/rmfranken" target="_blank" rel="noopener noreferrer">Robin Franken</a><span>Senior Knowledge and Data Engineer, SDSC</span></li>
+          <li class="card person"><a href="https://github.com/EishaMazhar" target="_blank" rel="noopener noreferrer">Eisha Mazhar</a><span>UNIGE-SDSC Data Science Intern</span></li>
+          <li class="card person"><a href="https://ch.linkedin.com/in/oksana80" target="_blank" rel="noopener noreferrer">Oksana Riba</a><span>Head of ORDES Team</span></li>
+          <li class="card person"><a href="https://people.epfl.ch/gilles.dubochet?lang=en&amp;cvlang=en" target="_blank" rel="noopener noreferrer">Gilles Dubochet</a><span>Head of Open Science</span></li>
+          <li class="card person"><a href="https://ch.linkedin.com/in/noemie-mazare-2b960699" target="_blank" rel="noopener noreferrer">Noémie Mazaré</a><span>Former EPFL Open Science Project Lead</span></li>
+        </ul>
+        <p class="collabs">
+          <span class="collabs__label">Collaborations</span>
+          <a class="tag tag--link" href="https://www.epfl.ch/schools/enac/about/data-at-enac/enac-it4research/" target="_blank" rel="noopener noreferrer">EPFL ENAC-IT4R</a>
+          <a class="tag tag--link" href="https://c4dt.epfl.ch/" target="_blank" rel="noopener noreferrer">EPFL C4DT</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- ── Partners ─────────────────────────────────────── -->
+    <section class="section section--partners" aria-label="Institutions and funding">
+      <div class="container partners">
+        <div class="partners__group">
+          <p class="section-label">A project by</p>
+          <div class="partners__logos">
+            <a href="https://datascience.ch" target="_blank" rel="noopener noreferrer">
+              <img src="./statics/sdsc-logo-color.svg" class="logo logo--sdsc logo--on-light" alt="Swiss Data Science Center">
+              <img src="./statics/sdsc-logo-reversed.svg" class="logo logo--sdsc logo--on-dark" alt="Swiss Data Science Center">
+            </a>
+            <a href="https://www.epfl.ch/research/open-science/" target="_blank" rel="noopener noreferrer">
+              <img src="./statics/Logo_EPFL_2019.svg" class="logo logo--epfl" alt="EPFL">
+            </a>
+          </div>
+        </div>
+        <div class="partners__group">
+          <p class="section-label">Funded by</p>
+          <div class="partners__logos">
+            <img src="./statics/swissuniversities-seeklogo.svg" class="logo logo--swiss" alt="swissuniversities">
+            <img src="./statics/eth-board-seeklogo-2.svg" class="logo logo--eth" alt="ETH Board">
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__row">
+      <p>
+        <svg class="icon"><use href="#i-mail"/></svg>
+        Interested? Get in touch:
+        <a href="mailto:carlos.vivarrios@epfl.ch">carlos.vivarrios@epfl.ch</a> ·
+        <a href="mailto:aruni.senaratne@epfl.ch">aruni.senaratne@epfl.ch</a>
+      </p>
+      <p class="site-footer__meta">
+        <a href="https://github.com/sdsc-ordes" target="_blank" rel="noopener noreferrer">sdsc-ordes</a> ·
+        <a href="https://github.com/EPFL-Open-Science" target="_blank" rel="noopener noreferrer">EPFL-Open-Science</a> ·
+        Last update: May 2026
+      </p>
+    </div>
+  </footer>
+
+  <script src="./assets/js/animation.js" defer></script>
+  <script src="./assets/js/nodes.js" defer></script>
+  <script src="./assets/js/main.js" defer></script>
+</body>
+</html>

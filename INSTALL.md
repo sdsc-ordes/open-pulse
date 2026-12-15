@@ -470,5 +470,5 @@ existing data without the operator's explicit confirmation.
 | Extractor worker killed mid-run | Out of memory: raise `EXTRACTOR_MEM_LIMIT`, run the metadata step with one worker. |
 | Hub quick links point at `localhost` | Set `HUB_PUBLIC_HOST` and the `HUB_*_BROWSER_URL` values (step 3.4). |
 
-More detail: `docs-site/docs/operations/deployment.md` in the repository, and
+More detail: `docs/development/operations/deployment.md` in the repository, and
 <https://openpulse.science>.

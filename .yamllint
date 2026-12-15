@@ -2,8 +2,8 @@ extends: default
 
 ignore: |
   .venv/
-  docs-site/node_modules/
-  docs-site/pnpm-lock.yaml
+  docs/site/node_modules/
+  docs/site/pnpm-lock.yaml
 
 rules:
   document-start: disable
