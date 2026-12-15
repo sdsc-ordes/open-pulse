@@ -1,0 +1,699 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "reviewed": {
+       "filter": {
+        "range": {
+         "num_review_comments": {
+          "gt": 0
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "github_*_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"reviewed\": {\n      \"filter\": {\n        \"range\": {\n          \"num_review_comments\": {\n            \"gt\": 0\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Reviewed PR count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_reviews",
+   "unavailable": true,
+   "unification": "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "reviewed": {
+       "filter": {
+        "range": {
+         "num_review_comments": {
+          "gt": 0
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "reviewed PRs (last 90 days)",
+   "notes": "Counts PRs whose ``num_review_comments`` is positive — i.e. at least one review comment from a human. Pair with self_merge to read code-review culture.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"reviewed\": {\n      \"filter\": {\n        \"range\": {\n          \"num_review_comments\": {\n            \"gt\": 0\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "38 reviewed of 64 PRs",
+     "store": "OpenSearch",
+     "title": "PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_reviews' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"reviewed\": {\n        \"filter\": {\n          \"range\": {\n            \"num_review_comments\": {\n              \"gt\": 0\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.reviewed.doc_count // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_reviews = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"reviewed\": {\n          \"filter\": {\n            \"range\": {\n              \"num_review_comments\": {\n                \"gt\": 0\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.reviewed?.doc_count ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_reviews = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"reviewed\": {\n                \"filter\": {\n                    \"range\": {\n                        \"num_review_comments\": {\n                            \"gt\": 0\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('reviewed', {}).get('doc_count', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_reviews = {headline}\")"
+   },
+   "secondary": "38 of 64 PRs (59%) had a non-bot review",
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_reviews",
+   "unavailable": false,
+   "unification": "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+   "value": "38",
+   "visual": {
+    "fraction": 0.59375,
+    "kind": "donut",
+    "tone": "warn"
+   }
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "reviewed": {
+       "filter": {
+        "range": {
+         "num_review_comments": {
+          "gt": 0
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "reviewed PRs (last 2 years)",
+   "notes": "Counts PRs whose ``num_review_comments`` is positive — i.e. at least one review comment from a human. Pair with self_merge to read code-review culture.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"reviewed\": {\n      \"filter\": {\n        \"range\": {\n          \"num_review_comments\": {\n            \"gt\": 0\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "38 reviewed of 64 PRs",
+     "store": "OpenSearch",
+     "title": "PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2024-06-15"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_reviews' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2024-06-15T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"reviewed\": {\n        \"filter\": {\n          \"range\": {\n            \"num_review_comments\": {\n              \"gt\": 0\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.reviewed.doc_count // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_reviews = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2024-06-15 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2024-06-15T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"reviewed\": {\n          \"filter\": {\n            \"range\": {\n              \"num_review_comments\": {\n                \"gt\": 0\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.reviewed?.doc_count ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_reviews = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2024-06-15T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"reviewed\": {\n                \"filter\": {\n                    \"range\": {\n                        \"num_review_comments\": {\n                            \"gt\": 0\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('reviewed', {}).get('doc_count', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_reviews = {headline}\")"
+   },
+   "secondary": "38 of 64 PRs (59%) had a non-bot review",
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_reviews",
+   "unavailable": false,
+   "unification": "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+   "value": "38",
+   "visual": {
+    "fraction": 0.59375,
+    "kind": "donut",
+    "tone": "warn"
+   }
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "reviewed": {
+       "filter": {
+        "range": {
+         "num_review_comments": {
+          "gt": 0
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no PRs in window",
+   "notes": "No pull requests opened on this repo in the window.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"reviewed\": {\n      \"filter\": {\n        \"range\": {\n          \"num_review_comments\": {\n            \"gt\": 0\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 reviewed of 0 PRs",
+     "store": "OpenSearch",
+     "title": "PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_reviews",
+   "unavailable": false,
+   "unification": "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "reviewed": {
+       "filter": {
+        "range": {
+         "num_review_comments": {
+          "gt": 0
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "reviewed PRs (last 90 days)",
+   "notes": "Counts PRs whose ``num_review_comments`` is positive — i.e. at least one review comment from a human. Pair with self_merge to read code-review culture.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"reviewed\": {\n      \"filter\": {\n        \"range\": {\n          \"num_review_comments\": {\n            \"gt\": 0\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "38 reviewed of 64 PRs",
+     "store": "OpenSearch",
+     "title": "PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_reviews' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"reviewed\": {\n        \"filter\": {\n          \"range\": {\n            \"num_review_comments\": {\n              \"gt\": 0\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.reviewed.doc_count // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_reviews = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"reviewed\": {\n          \"filter\": {\n            \"range\": {\n              \"num_review_comments\": {\n                \"gt\": 0\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.reviewed?.doc_count ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_reviews = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"reviewed\": {\n                \"filter\": {\n                    \"range\": {\n                        \"num_review_comments\": {\n                            \"gt\": 0\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('reviewed', {}).get('doc_count', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_reviews = {headline}\")"
+   },
+   "secondary": "38 of 64 PRs (59%) had a non-bot review",
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_reviews",
+   "unavailable": false,
+   "unification": "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+   "value": "38",
+   "visual": {
+    "fraction": 0.59375,
+    "kind": "donut",
+    "tone": "warn"
+   }
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "reviewed": {
+       "filter": {
+        "range": {
+         "num_review_comments": {
+          "gt": 0
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "github_*_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"reviewed\": {\n      \"filter\": {\n        \"range\": {\n          \"num_review_comments\": {\n            \"gt\": 0\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Reviewed PR count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_reviews",
+   "unavailable": false,
+   "unification": "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "reviewed": {
+       "filter": {
+        "range": {
+         "num_review_comments": {
+          "gt": 0
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "github_*_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"reviewed\": {\n      \"filter\": {\n        \"range\": {\n          \"num_review_comments\": {\n            \"gt\": 0\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Reviewed PR count on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_reviews",
+   "unavailable": false,
+   "unification": "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "reviewed": {
+       "filter": {
+        "range": {
+         "num_review_comments": {
+          "gt": 0
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "reviewed PRs (last 90 days)",
+   "notes": "Counts PRs whose ``num_review_comments`` is positive — i.e. at least one review comment from a human. Pair with self_merge to read code-review culture.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"reviewed\": {\n      \"filter\": {\n        \"range\": {\n          \"num_review_comments\": {\n            \"gt\": 0\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 reviewed of 2 PRs",
+     "store": "OpenSearch",
+     "title": "PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_reviews' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"reviewed\": {\n        \"filter\": {\n          \"range\": {\n            \"num_review_comments\": {\n              \"gt\": 0\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.reviewed.doc_count // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_reviews = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"reviewed\": {\n          \"filter\": {\n            \"range\": {\n              \"num_review_comments\": {\n                \"gt\": 0\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.reviewed?.doc_count ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_reviews = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"reviewed\": {\n                \"filter\": {\n                    \"range\": {\n                        \"num_review_comments\": {\n                            \"gt\": 0\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('reviewed', {}).get('doc_count', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_reviews = {headline}\")"
+   },
+   "secondary": "0 of 2 PRs (0%) had a non-bot review",
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_reviews",
+   "unavailable": false,
+   "unification": "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+   "value": "0",
+   "visual": {
+    "fraction": 0.0,
+    "kind": "donut",
+    "tone": "danger"
+   }
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "reviewed": {
+       "filter": {
+        "range": {
+         "num_review_comments": {
+          "gt": 0
+         }
+        }
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "reviewed PRs (last 90 days)",
+   "notes": "Counts PRs whose ``num_review_comments`` is positive — i.e. at least one review comment from a human. Pair with self_merge to read code-review culture.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"reviewed\": {\n      \"filter\": {\n        \"range\": {\n          \"num_review_comments\": {\n            \"gt\": 0\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "38 reviewed of 64 PRs",
+     "store": "OpenSearch",
+     "title": "PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'cr_reviews' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"reviewed\": {\n        \"filter\": {\n          \"range\": {\n            \"num_review_comments\": {\n              \"gt\": 0\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.reviewed.doc_count // 0')\n\n# ── unification ──\nheadline=$v1\necho \"cr_reviews = $headline\"",
+    "js": "// Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"reviewed\": {\n          \"filter\": {\n            \"range\": {\n              \"num_review_comments\": {\n                \"gt\": 0\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.reviewed?.doc_count ?? 0;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`cr_reviews = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'cr_reviews' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: PRs with at least one non-bot review on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"reviewed\": {\n                \"filter\": {\n                    \"range\": {\n                        \"num_review_comments\": {\n                            \"gt\": 0\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('reviewed', {}).get('doc_count', 0)\n\n# ── unification ──\nheadline = v1\nprint(f\"cr_reviews = {headline}\")"
+   },
+   "secondary": "38 of 64 PRs (59%) had a non-bot review",
+   "series": [],
+   "series_unit": "events",
+   "slug": "cr_reviews",
+   "unavailable": false,
+   "unification": "PRs where **OpenSearch** `github-pull_enriched.num_review_comments > 0` — filter agg inside a windowed PR query.",
+   "value": "38",
+   "visual": {
+    "fraction": 0.59375,
+    "kind": "donut",
+    "tone": "warn"
+   }
+  }
+ }
+}

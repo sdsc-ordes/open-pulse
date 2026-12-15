@@ -1,0 +1,983 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": false
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "GrimoireLab hasn't indexed issue traffic for this repo. The query above is what we'd run once github_*_enriched starts receiving documents.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "P50/P90 issue response time on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "issue_response_time",
+   "unavailable": true,
+   "unification": "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": false
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "median first response · issues",
+   "notes": "Median hours from issue creation to the first non-author, non-bot response. Pull requests are excluded (``pull_request:false``) — the PR-and-issue blend is the separate ``first_response`` metric.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "57 answered issues · P50 5.2 h · P90 71.5 h",
+     "store": "OpenSearch",
+     "title": "P50/P90 issue response time on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": "P90 71.5 h · 57 answered issues",
+   "series": [],
+   "series_unit": "events",
+   "slug": "issue_response_time",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg.",
+   "value": "5.2 h",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": false
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "median first response · issues",
+   "notes": "Median hours from issue creation to the first non-author, non-bot response. Pull requests are excluded (``pull_request:false``) — the PR-and-issue blend is the separate ``first_response`` metric.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "57 answered issues · P50 5.2 h · P90 71.5 h",
+     "store": "OpenSearch",
+     "title": "P50/P90 issue response time on https://github.com/acme-labs/widget.py since 2024-06-15"
+    }
+   ],
+   "recipes": null,
+   "secondary": "P90 71.5 h · 57 answered issues",
+   "series": [],
+   "series_unit": "events",
+   "slug": "issue_response_time",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg.",
+   "value": "5.2 h",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": false
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no answered issues in window",
+   "notes": "No issues in the window carried a time_to_first_attention_without_bot value — either no issues opened, or none answered yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 answered issues, no percentile available",
+     "store": "OpenSearch",
+     "title": "P50/P90 issue response time on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "issue_response_time",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": false
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "median first response · issues",
+   "notes": "Median hours from issue creation to the first non-author, non-bot response. Pull requests are excluded (``pull_request:false``) — the PR-and-issue blend is the separate ``first_response`` metric.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "57 answered issues · P50 5.2 h · P90 71.5 h",
+     "store": "OpenSearch",
+     "title": "P50/P90 issue response time on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": "P90 71.5 h · 57 answered issues",
+   "series": [],
+   "series_unit": "events",
+   "slug": "issue_response_time",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg.",
+   "value": "5.2 h",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": false
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "GrimoireLab hasn't indexed issue traffic for this repo. The query above is what we'd run once github_*_enriched starts receiving documents.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "P50/P90 issue response time on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "issue_response_time",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": false
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "GrimoireLab hasn't indexed issue traffic for this repo. The query above is what we'd run once github_*_enriched starts receiving documents.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "P50/P90 issue response time on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "issue_response_time",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": false
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "median first response · issues",
+   "notes": "Median hours from issue creation to the first non-author, non-bot response. Pull requests are excluded (``pull_request:false``) — the PR-and-issue blend is the separate ``first_response`` metric.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "4 answered issues, no percentile available",
+     "store": "OpenSearch",
+     "title": "P50/P90 issue response time on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "issue_response_time",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg.",
+   "value": "6.8 h",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": false
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "median first response · issues",
+   "notes": "Median hours from issue creation to the first non-author, non-bot response. Pull requests are excluded (``pull_request:false``) — the PR-and-issue blend is the separate ``first_response`` metric.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "57 answered issues · P50 5.2 h · P90 71.5 h",
+     "store": "OpenSearch",
+     "title": "P50/P90 issue response time on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": "P90 71.5 h · 57 answered issues",
+   "series": [],
+   "series_unit": "events",
+   "slug": "issue_response_time",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's `time_to_first_attention_without_bot` on issues (`pull_request:false`) via an **OpenSearch** percentiles agg.",
+   "value": "5.2 h",
+   "visual": null
+  }
+ }
+}

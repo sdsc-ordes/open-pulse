@@ -146,7 +146,13 @@ def test_declared_rule(slug: str, rule: str) -> None:
 def test_extractors_match_the_strings_metrics_emit() -> None:
     """Some extractors key on display strings the metric functions emit.
     Guard against those drifting apart."""
-    src = inspect.getsource(metrics_mod)
+    # ``metrics`` is a package: the metric bodies live in its submodules.
+    src = "\n".join(
+        inspect.getsource(mod)
+        for mod in vars(metrics_mod).values()
+        if inspect.ismodule(mod)
+        and mod.__name__.startswith(metrics_mod.__name__ + ".")
+    )
     for needle in (
         'label = "stars"',
         'label="releases / year"',

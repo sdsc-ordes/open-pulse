@@ -1,0 +1,317 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: sparql timeout",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "No ``gme-internal:release_count`` triple for this repo yet. It populates once the repo is extracted with the develop GME (which derives flat release scalars from the GitHub releases list).",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "SPARQL timeout",
+     "mode": null,
+     "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
+     "result_summary": "no release triple yet (repo not re-extracted with develop GME)",
+     "store": "SPARQL",
+     "title": "GME release scalars for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "sparql timeout — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "release_frequency",
+   "unavailable": true,
+   "unification": "``gme-internal:release_count`` / ``first_release_date`` / ``latest_release_date`` → releases per year over the span.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "releases / year",
+   "notes": "Lifetime release cadence: total releases divided by the years between the first and latest release (``gme-internal`` release scalars). A windowed releases-in-last-12-months view needs per-release dates, which the flat scalars don't carry.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
+     "result_summary": "24 releases",
+     "store": "SPARQL",
+     "title": "GME release scalars for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "24 releases total · 2021-03-01 → 2026-04-10",
+   "series": [],
+   "series_unit": "events",
+   "slug": "release_frequency",
+   "unavailable": false,
+   "unification": "``release_count`` ÷ years(``first_release_date`` → ``latest_release_date``).",
+   "value": "4.7",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "releases / year",
+   "notes": "Lifetime release cadence: total releases divided by the years between the first and latest release (``gme-internal`` release scalars). A windowed releases-in-last-12-months view needs per-release dates, which the flat scalars don't carry.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
+     "result_summary": "24 releases",
+     "store": "SPARQL",
+     "title": "GME release scalars for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "24 releases total · 2021-03-01 → 2026-04-10",
+   "series": [],
+   "series_unit": "events",
+   "slug": "release_frequency",
+   "unavailable": false,
+   "unification": "``release_count`` ÷ years(``first_release_date`` → ``latest_release_date``).",
+   "value": "4.7",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no release data",
+   "notes": "No ``gme-internal:release_count`` triple for this repo yet. It populates once the repo is extracted with the develop GME (which derives flat release scalars from the GitHub releases list).",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
+     "result_summary": "no release triple yet (repo not re-extracted with develop GME)",
+     "store": "SPARQL",
+     "title": "GME release scalars for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "release_frequency",
+   "unavailable": false,
+   "unification": "``gme-internal:release_count`` / ``first_release_date`` / ``latest_release_date`` → releases per year over the span.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "releases / year",
+   "notes": "Lifetime release cadence: total releases divided by the years between the first and latest release (``gme-internal`` release scalars). A windowed releases-in-last-12-months view needs per-release dates, which the flat scalars don't carry.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
+     "result_summary": "24 releases",
+     "store": "SPARQL",
+     "title": "GME release scalars for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "24 releases total · 2021-03-01 → 2026-04-10",
+   "series": [],
+   "series_unit": "events",
+   "slug": "release_frequency",
+   "unavailable": false,
+   "unification": "``release_count`` ÷ years(``first_release_date`` → ``latest_release_date``).",
+   "value": "4.7",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "good",
+   "label": "releases / year",
+   "notes": "Lifetime release cadence: total releases divided by the years between the first and latest release (``gme-internal`` release scalars). A windowed releases-in-last-12-months view needs per-release dates, which the flat scalars don't carry.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
+     "result_summary": "24 releases",
+     "store": "SPARQL",
+     "title": "GME release scalars for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "24 releases total · 2021-03-01 → 2026-04-10",
+   "series": [],
+   "series_unit": "events",
+   "slug": "release_frequency",
+   "unavailable": false,
+   "unification": "``release_count`` ÷ years(``first_release_date`` → ``latest_release_date``).",
+   "value": "4.7",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "query error",
+   "notes": "SPARQL error reading release scalars.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "GME release scalars for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "release_frequency",
+   "unavailable": false,
+   "unification": "",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "releases (no cadence yet)",
+   "notes": "Fewer than two dated releases (or all on one day), so a per-year cadence isn't defined yet — the total count is shown.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
+     "result_summary": "1 releases",
+     "store": "SPARQL",
+     "title": "GME release scalars for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "2025-01-10 → 2025-01-10",
+   "series": [],
+   "series_unit": "events",
+   "slug": "release_frequency",
+   "unavailable": false,
+   "unification": "``release_count`` ÷ years(``first_release_date`` → ``latest_release_date``); count shown when the span is ~0.",
+   "value": "1",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "query error",
+   "notes": "SPARQL error reading release scalars.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Flat release scalars the GME derives from the GitHub releases\n# list (the raw list-of-objects can't be queried as triples).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?count ?first ?latest WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo gme:release_count ?count }\n  OPTIONAL { ?repo gme:first_release_date ?first }\n  OPTIONAL { ?repo gme:latest_release_date ?latest }\n} LIMIT 1",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "GME release scalars for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "release_frequency",
+   "unavailable": false,
+   "unification": "",
+   "value": "—",
+   "visual": null
+  }
+ }
+}
