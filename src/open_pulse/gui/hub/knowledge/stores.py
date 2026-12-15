@@ -20,6 +20,7 @@ from typing import Any, TypeVar
 import httpx
 
 from ..auth import get_settings
+from . import sparql
 
 log = logging.getLogger(__name__)
 
@@ -150,24 +151,28 @@ _T = TypeVar("_T")
 
 
 def carry_failures(fn: Callable[..., _T]) -> Callable[..., _T]:
-    """Bind the caller's active failure collectors to ``fn`` so it still
-    reports to them when run on another thread::
+    """Bind the caller's failure collectors and named-graph ceiling to ``fn``
+    so both still apply when it runs on another thread::
 
         pool.submit(stores.carry_failures(work), arg)
         pool.map(stores.carry_failures(work), items)
 
-    Only the failure collectors are carried — deliberately *not* the whole
-    context, so this never changes which named graphs a worker queries.
-    Call it in the submitting thread (that is when the collectors are read).
+    Pool workers do not inherit context variables, so without this a scoped
+    reader token's graph restriction would be dropped inside the worker and
+    the query would read the whole store. Call it in the submitting thread
+    (that is when both values are read).
     """
     logs = _failure_logs.get()
+    scope = _scope_graphs.get()
 
     @functools.wraps(fn)
     def _carried(*args: Any, **kwargs: Any) -> _T:
         token = _failure_logs.set(logs)
+        scope_token = _scope_graphs.set(scope)
         try:
             return fn(*args, **kwargs)
         finally:
+            _scope_graphs.reset(scope_token)
             _failure_logs.reset(token)
 
     return _carried
@@ -366,47 +371,33 @@ def sparql_select(query: str) -> list[dict[str, Any]]:
     caller tells "store down" from "no rows".
     """
     settings = get_settings()
-    url = settings.sparql_url.rstrip("/")
-    if not url.endswith("/query"):
-        url += "/query"
-
-    auth = None
-    if settings.sparql_user or settings.sparql_password:
-        auth = (settings.sparql_user, settings.sparql_password)
-
-    params: dict[str, Any] = {"query": query}
-    ceiling = _scope_graphs.get()
-    if ceiling:
-        # Restrict the queryable RDF dataset at the endpoint: the query can only
-        # ever see these graphs (merged as the default graph AND exposed as
-        # named graphs), regardless of its text. Enforced by Oxigraph, so a
-        # scoped reader cannot reach data outside its allow-list.
-        params["default-graph-uri"] = list(ceiling)
-        params["named-graph-uri"] = list(ceiling)
-
+    # The caller's named-graph ceiling restricts the queryable RDF dataset at
+    # the endpoint: the query can only ever see these graphs (merged as the
+    # default graph AND exposed as named graphs), regardless of its text.
+    # Enforced by Oxigraph, so a scoped reader cannot reach data outside its
+    # allow-list.
+    req = sparql.build_request(
+        settings.sparql_url,
+        query,
+        graphs=_scope_graphs.get(),
+        auth=sparql.store_auth(settings, require_both=False),
+        timeout=_SPARQL_TIMEOUT,
+    )
     try:
-        r = httpx.get(
-            url,
-            params=params,
-            headers={"Accept": "application/sparql-results+json"},
-            auth=auth,
-            timeout=_SPARQL_TIMEOUT,
-        )
-    except httpx.HTTPError as exc:
-        log.warning("sparql request failed: %s", exc)
-        record_failure("sparql", failure_reason(exc))
+        doc = sparql.run(req)
+    except sparql.SparqlError as exc:
+        if exc.kind == "http":
+            log.warning("sparql HTTP %s: %s", exc.status, exc.body[:200])
+            record_failure("sparql", f"HTTP {exc.status}")
+        elif exc.kind == "invalid_response":
+            log.warning("sparql returned a non-JSON body")
+            record_failure("sparql", "invalid response")
+        else:
+            cause = exc.__cause__ or exc
+            log.warning("sparql request failed: %s", cause)
+            record_failure("sparql", failure_reason(cause))
         return []
-    if r.status_code != 200:
-        log.warning("sparql HTTP %s: %s", r.status_code, r.text[:200])
-        record_failure("sparql", f"HTTP {r.status_code}")
-        return []
-    try:
-        body = r.json()
-    except ValueError:
-        log.warning("sparql returned a non-JSON body")
-        record_failure("sparql", "invalid response")
-        return []
-    return list((body.get("results") or {}).get("bindings") or [])
+    return list(sparql.bindings(doc))
 
 
 def list_named_graphs() -> list[dict[str, Any]]:

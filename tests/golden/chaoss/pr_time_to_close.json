@@ -1,0 +1,787 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "p50": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "github-pull_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"p50\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Days from PR open to close percentiles on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "pr_time_to_close",
+   "unavailable": true,
+   "unification": "P50 of GrimoireLab's ``time_open_days`` on ``github-pull_enriched`` PRs where ``state:closed`` (merged or declined) and ``closed_at`` is in the window.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "p50": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median days from pr open to close (last 90 days)",
+   "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"p50\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
+     "result_summary": "64 PRs · P50 2.1 d · P90 15.6 d",
+     "store": "OpenSearch",
+     "title": "P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'pr_time_to_close' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"p50\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            90\n          ]\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.p50.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f d\", v) }'); else headline=\"—\"; fi\necho \"pr_time_to_close = $headline\"",
+    "js": "// Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"p50\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              90\n            ]\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.p50?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} d` : '—';\n  console.log(`pr_time_to_close = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"p50\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('p50', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} d' if v1 else '—'\nprint(f\"pr_time_to_close = {headline}\")"
+   },
+   "secondary": "64 PRs · P90 15.6 d",
+   "series": [],
+   "series_unit": "events",
+   "slug": "pr_time_to_close",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's ``time_open_days`` on ``github-pull_enriched`` PRs where ``state:closed`` (merged or declined) and ``closed_at`` is in the window.",
+   "value": "2.1 d",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "p50": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median days from pr open to close (last 2 years)",
+   "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"p50\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
+     "result_summary": "64 PRs · P50 2.1 d · P90 15.6 d",
+     "store": "OpenSearch",
+     "title": "P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2024-06-15"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'pr_time_to_close' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2024-06-15T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"p50\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            90\n          ]\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.p50.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f d\", v) }'); else headline=\"—\"; fi\necho \"pr_time_to_close = $headline\"",
+    "js": "// Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2024-06-15 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2024-06-15T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"p50\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              90\n            ]\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.p50?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} d` : '—';\n  console.log(`pr_time_to_close = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2024-06-15T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"p50\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('p50', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} d' if v1 else '—'\nprint(f\"pr_time_to_close = {headline}\")"
+   },
+   "secondary": "64 PRs · P90 15.6 d",
+   "series": [],
+   "series_unit": "events",
+   "slug": "pr_time_to_close",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's ``time_open_days`` on ``github-pull_enriched`` PRs where ``state:closed`` (merged or declined) and ``closed_at`` is in the window.",
+   "value": "2.1 d",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "p50": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no PRs in window",
+   "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"p50\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
+     "result_summary": "0 PRs · no percentile",
+     "store": "OpenSearch",
+     "title": "P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "pr_time_to_close",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's ``time_open_days`` on ``github-pull_enriched`` PRs where ``state:closed`` (merged or declined) and ``closed_at`` is in the window.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "p50": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median days from pr open to close (last 90 days)",
+   "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"p50\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
+     "result_summary": "64 PRs · P50 2.1 d · P90 15.6 d",
+     "store": "OpenSearch",
+     "title": "P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'pr_time_to_close' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"p50\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            90\n          ]\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.p50.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f d\", v) }'); else headline=\"—\"; fi\necho \"pr_time_to_close = $headline\"",
+    "js": "// Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"p50\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              90\n            ]\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.p50?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} d` : '—';\n  console.log(`pr_time_to_close = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"p50\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('p50', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} d' if v1 else '—'\nprint(f\"pr_time_to_close = {headline}\")"
+   },
+   "secondary": "64 PRs · P90 15.6 d",
+   "series": [],
+   "series_unit": "events",
+   "slug": "pr_time_to_close",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's ``time_open_days`` on ``github-pull_enriched`` PRs where ``state:closed`` (merged or declined) and ``closed_at`` is in the window.",
+   "value": "2.1 d",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "p50": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "github-pull_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"p50\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Days from PR open to close percentiles on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "pr_time_to_close",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's ``time_open_days`` on ``github-pull_enriched`` PRs where ``state:closed`` (merged or declined) and ``closed_at`` is in the window.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "p50": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "github-pull_enriched has no documents for this repo yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"p50\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Days from PR open to close percentiles on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "pr_time_to_close",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's ``time_open_days`` on ``github-pull_enriched`` PRs where ``state:closed`` (merged or declined) and ``closed_at`` is in the window.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "p50": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median days from pr open to close (last 90 days)",
+   "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"p50\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
+     "result_summary": "2 PRs · no percentile",
+     "store": "OpenSearch",
+     "title": "P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'pr_time_to_close' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"p50\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            90\n          ]\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.p50.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f d\", v) }'); else headline=\"—\"; fi\necho \"pr_time_to_close = $headline\"",
+    "js": "// Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"p50\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              90\n            ]\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.p50?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} d` : '—';\n  console.log(`pr_time_to_close = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"p50\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('p50', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} d' if v1 else '—'\nprint(f\"pr_time_to_close = {headline}\")"
+   },
+   "secondary": "2 PRs",
+   "series": [],
+   "series_unit": "events",
+   "slug": "pr_time_to_close",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's ``time_open_days`` on ``github-pull_enriched`` PRs where ``state:closed`` (merged or declined) and ``closed_at`` is in the window.",
+   "value": "2.1 d",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "p50": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90": {
+       "percentiles": {
+        "field": "time_open_days",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "term": {
+          "pull_request": true
+         }
+        },
+        {
+         "term": {
+          "state": "closed"
+         }
+        },
+        {
+         "range": {
+          "closed_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/github-pull_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median days from pr open to close (last 90 days)",
+   "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": true\n          }\n        },\n        {\n          \"term\": {\n            \"state\": \"closed\"\n          }\n        },\n        {\n          \"range\": {\n            \"closed_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"p50\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90\": {\n      \"percentiles\": {\n        \"field\": \"time_open_days\",\n        \"percents\": [\n          90\n        ]\n      }\n    }\n  }\n}",
+     "result_summary": "64 PRs · P50 2.1 d · P90 15.6 d",
+     "store": "OpenSearch",
+     "title": "P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'pr_time_to_close' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"term\": {\n              \"pull_request\": true\n            }\n          },\n          {\n            \"term\": {\n              \"state\": \"closed\"\n            }\n          },\n          {\n            \"range\": {\n              \"closed_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"p50\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90\": {\n        \"percentiles\": {\n          \"field\": \"time_open_days\",\n          \"percents\": [\n            90\n          ]\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.p50.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f d\", v) }'); else headline=\"—\"; fi\necho \"pr_time_to_close = $headline\"",
+    "js": "// Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"term\": {\n                \"pull_request\": true\n              }\n            },\n            {\n              \"term\": {\n                \"state\": \"closed\"\n              }\n            },\n            {\n              \"range\": {\n                \"closed_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"p50\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90\": {\n          \"percentiles\": {\n            \"field\": \"time_open_days\",\n            \"percents\": [\n              90\n            ]\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.p50?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} d` : '—';\n  console.log(`pr_time_to_close = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'pr_time_to_close' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 Days from PR open to close on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"pull_request\": True\n                        }\n                    },\n                    {\n                        \"term\": {\n                            \"state\": \"closed\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"closed_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"p50\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90\": {\n                \"percentiles\": {\n                    \"field\": \"time_open_days\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('p50', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} d' if v1 else '—'\nprint(f\"pr_time_to_close = {headline}\")"
+   },
+   "secondary": "64 PRs · P90 15.6 d",
+   "series": [],
+   "series_unit": "events",
+   "slug": "pr_time_to_close",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's ``time_open_days`` on ``github-pull_enriched`` PRs where ``state:closed`` (merged or declined) and ``closed_at`` is in the window.",
+   "value": "2.1 d",
+   "visual": null
+  }
+ }
+}

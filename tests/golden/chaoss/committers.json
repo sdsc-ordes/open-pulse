@@ -1,0 +1,1085 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_committer": {
+       "cardinality": {
+        "field": "Commit_uuid"
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "unique_committers": {
+         "cardinality": {
+          "field": "Commit_uuid"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "No git commits indexed for this repo in the window.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Distinct committers on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "committers",
+   "unavailable": true,
+   "unification": "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_committer": {
+       "cardinality": {
+        "field": "Commit_uuid"
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "unique_committers": {
+         "cardinality": {
+          "field": "Commit_uuid"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "committers · last 90 days",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "9 committers · 4 months",
+     "store": "OpenSearch",
+     "title": "Distinct committers on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 3
+    },
+    {
+     "date": "2026-04",
+     "value": 4
+    },
+    {
+     "date": "2026-05",
+     "value": 2
+    },
+    {
+     "date": "2026-06",
+     "value": 3
+    }
+   ],
+   "series_unit": "committers",
+   "slug": "committers",
+   "unavailable": false,
+   "unification": "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg.",
+   "value": "9",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_committer": {
+       "cardinality": {
+        "field": "Commit_uuid"
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "unique_committers": {
+         "cardinality": {
+          "field": "Commit_uuid"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "committers · last 730 days",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "9 committers · 25 months",
+     "store": "OpenSearch",
+     "title": "Distinct committers on https://github.com/acme-labs/widget.py since 2024-06-15"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [
+    {
+     "date": "2024-06",
+     "value": 3
+    },
+    {
+     "date": "2024-07",
+     "value": 4
+    },
+    {
+     "date": "2024-08",
+     "value": 2
+    },
+    {
+     "date": "2024-09",
+     "value": 3
+    },
+    {
+     "date": "2024-10",
+     "value": 7
+    },
+    {
+     "date": "2024-11",
+     "value": 7
+    },
+    {
+     "date": "2024-12",
+     "value": 6
+    },
+    {
+     "date": "2025-01",
+     "value": 3
+    },
+    {
+     "date": "2025-02",
+     "value": 1
+    },
+    {
+     "date": "2025-03",
+     "value": 2
+    },
+    {
+     "date": "2025-04",
+     "value": 1
+    },
+    {
+     "date": "2025-05",
+     "value": 2
+    },
+    {
+     "date": "2025-06",
+     "value": 4
+    },
+    {
+     "date": "2025-07",
+     "value": 6
+    },
+    {
+     "date": "2025-08",
+     "value": 2
+    },
+    {
+     "date": "2025-09",
+     "value": 1
+    },
+    {
+     "date": "2025-10",
+     "value": 2
+    },
+    {
+     "date": "2025-11",
+     "value": 4
+    },
+    {
+     "date": "2025-12",
+     "value": 1
+    },
+    {
+     "date": "2026-01",
+     "value": 3
+    },
+    {
+     "date": "2026-02",
+     "value": 7
+    },
+    {
+     "date": "2026-03",
+     "value": 3
+    },
+    {
+     "date": "2026-04",
+     "value": 6
+    },
+    {
+     "date": "2026-05",
+     "value": 5
+    },
+    {
+     "date": "2026-06",
+     "value": 1
+    }
+   ],
+   "series_unit": "committers",
+   "slug": "committers",
+   "unavailable": false,
+   "unification": "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg.",
+   "value": "9",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_committer": {
+       "cardinality": {
+        "field": "Commit_uuid"
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "unique_committers": {
+         "cardinality": {
+          "field": "Commit_uuid"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "committers · last 90 days",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 committers · 0 months",
+     "store": "OpenSearch",
+     "title": "Distinct committers on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "committers",
+   "slug": "committers",
+   "unavailable": false,
+   "unification": "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg.",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_committer": {
+       "cardinality": {
+        "field": "Commit_uuid"
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "unique_committers": {
+         "cardinality": {
+          "field": "Commit_uuid"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "committers · last 90 days",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "9 committers · 4 months",
+     "store": "OpenSearch",
+     "title": "Distinct committers on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 3
+    },
+    {
+     "date": "2026-04",
+     "value": 4
+    },
+    {
+     "date": "2026-05",
+     "value": 2
+    },
+    {
+     "date": "2026-06",
+     "value": 3
+    }
+   ],
+   "series_unit": "committers",
+   "slug": "committers",
+   "unavailable": false,
+   "unification": "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg.",
+   "value": "9",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_committer": {
+       "cardinality": {
+        "field": "Commit_uuid"
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "unique_committers": {
+         "cardinality": {
+          "field": "Commit_uuid"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git commits indexed for this repo in the window.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Distinct committers on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "committers",
+   "unavailable": false,
+   "unification": "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_committer": {
+       "cardinality": {
+        "field": "Commit_uuid"
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "unique_committers": {
+         "cardinality": {
+          "field": "Commit_uuid"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git commits indexed for this repo in the window.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Distinct committers on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "committers",
+   "unavailable": false,
+   "unification": "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_committer": {
+       "cardinality": {
+        "field": "Commit_uuid"
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "unique_committers": {
+         "cardinality": {
+          "field": "Commit_uuid"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "committers · last 90 days",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "1 committers · 1 months",
+     "store": "OpenSearch",
+     "title": "Distinct committers on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [
+    {
+     "date": "2026-06",
+     "value": 3
+    }
+   ],
+   "series_unit": "committers",
+   "slug": "committers",
+   "unavailable": false,
+   "unification": "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg.",
+   "value": "1",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "by_committer": {
+       "cardinality": {
+        "field": "Commit_uuid"
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "unique_committers": {
+         "cardinality": {
+          "field": "Commit_uuid"
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "committers · last 90 days",
+   "notes": "Distinct committer identities (``Commit_uuid``) on commits GrimoireLab indexed in the window. Committers are whoever landed the commit — narrower than *contributors* (``author_name``), which also counts authors whose patch someone else committed.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_committer\": {\n      \"cardinality\": {\n        \"field\": \"Commit_uuid\"\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"unique_committers\": {\n          \"cardinality\": {\n            \"field\": \"Commit_uuid\"\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "9 committers · 4 months",
+     "store": "OpenSearch",
+     "title": "Distinct committers on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 3
+    },
+    {
+     "date": "2026-04",
+     "value": 4
+    },
+    {
+     "date": "2026-05",
+     "value": 2
+    },
+    {
+     "date": "2026-06",
+     "value": 3
+    }
+   ],
+   "series_unit": "committers",
+   "slug": "committers",
+   "unavailable": false,
+   "unification": "Distinct committer identities (``Commit_uuid``) on windowed commits via an **OpenSearch** cardinality agg.",
+   "value": "9",
+   "visual": null
+  }
+ }
+}

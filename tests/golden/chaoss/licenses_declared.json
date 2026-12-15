@@ -1,0 +1,427 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: sparql timeout",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "An undeclared license isn't the same as 'no license' — it just means the metadata extractor didn't find one. Triggering enrichment may surface it.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "SPARQL timeout",
+     "mode": null,
+     "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
+     "result_summary": "0 declared licenses",
+     "store": "SPARQL",
+     "title": "License IRIs / strings declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "sparql timeout — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "licenses_declared",
+   "unavailable": true,
+   "unification": "Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "https://spdx.org/licenses/Apache-2.0.html",
+     "label": "Apache-2.0",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "MIT",
+     "label": "MIT",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "https://spdx.org/licenses/BSD-3-Clause/",
+     "label": "BSD-3-Clause",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "https://spdx.org/licenses/CC-BY-4.0.json",
+     "label": "CC-BY-4.0",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "Apache-2.0, MIT, BSD-3-Clause, +1",
+   "notes": "Snapshot — the SPARQL store keeps the latest crawl's license triple. Re-enriching this repo will update it. A ✓ here doesn't guarantee the license is OSI-approved (that's a separate CHAOSS metric).",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
+     "result_summary": "4 declared licenses",
+     "store": "SPARQL",
+     "title": "License IRIs / strings declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'licenses_declared' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Pulls every schema:license object attached to the repo. The\\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\\n# a string from the GitHub API when the gimie extractor\\n# couldn't normalise it.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?license WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:license ?license .\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nif [ \"$(echo \"$v1\" | jq length)\" -gt 0 ]; then headline=\"✓\"; else headline=\"✗\"; fi\necho \"licenses_declared = $headline\"",
+    "js": "// Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length ? '✓' : '✗';\n  console.log(`licenses_declared = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = '✓' if v1 else '✗'\nprint(f\"licenses_declared = {headline}\")"
+   },
+   "secondary": "4 declared",
+   "series": [],
+   "series_unit": "events",
+   "slug": "licenses_declared",
+   "unavailable": false,
+   "unification": "",
+   "value": "✓",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "https://spdx.org/licenses/Apache-2.0.html",
+     "label": "Apache-2.0",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "MIT",
+     "label": "MIT",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "https://spdx.org/licenses/BSD-3-Clause/",
+     "label": "BSD-3-Clause",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "https://spdx.org/licenses/CC-BY-4.0.json",
+     "label": "CC-BY-4.0",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "Apache-2.0, MIT, BSD-3-Clause, +1",
+   "notes": "Snapshot — the SPARQL store keeps the latest crawl's license triple. Re-enriching this repo will update it. A ✓ here doesn't guarantee the license is OSI-approved (that's a separate CHAOSS metric).",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
+     "result_summary": "4 declared licenses",
+     "store": "SPARQL",
+     "title": "License IRIs / strings declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'licenses_declared' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Pulls every schema:license object attached to the repo. The\\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\\n# a string from the GitHub API when the gimie extractor\\n# couldn't normalise it.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?license WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:license ?license .\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nif [ \"$(echo \"$v1\" | jq length)\" -gt 0 ]; then headline=\"✓\"; else headline=\"✗\"; fi\necho \"licenses_declared = $headline\"",
+    "js": "// Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length ? '✓' : '✗';\n  console.log(`licenses_declared = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = '✓' if v1 else '✗'\nprint(f\"licenses_declared = {headline}\")"
+   },
+   "secondary": "4 declared",
+   "series": [],
+   "series_unit": "events",
+   "slug": "licenses_declared",
+   "unavailable": false,
+   "unification": "",
+   "value": "✓",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no license declared",
+   "notes": "An undeclared license isn't the same as 'no license' — it just means the metadata extractor didn't find one. Triggering enrichment may surface it.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
+     "result_summary": "0 declared licenses",
+     "store": "SPARQL",
+     "title": "License IRIs / strings declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "licenses_declared",
+   "unavailable": false,
+   "unification": "Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise.",
+   "value": "✗",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "https://spdx.org/licenses/Apache-2.0.html",
+     "label": "Apache-2.0",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "MIT",
+     "label": "MIT",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "https://spdx.org/licenses/BSD-3-Clause/",
+     "label": "BSD-3-Clause",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "https://spdx.org/licenses/CC-BY-4.0.json",
+     "label": "CC-BY-4.0",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "Apache-2.0, MIT, BSD-3-Clause, +1",
+   "notes": "Snapshot — the SPARQL store keeps the latest crawl's license triple. Re-enriching this repo will update it. A ✓ here doesn't guarantee the license is OSI-approved (that's a separate CHAOSS metric).",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
+     "result_summary": "4 declared licenses",
+     "store": "SPARQL",
+     "title": "License IRIs / strings declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'licenses_declared' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Pulls every schema:license object attached to the repo. The\\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\\n# a string from the GitHub API when the gimie extractor\\n# couldn't normalise it.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?license WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:license ?license .\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nif [ \"$(echo \"$v1\" | jq length)\" -gt 0 ]; then headline=\"✓\"; else headline=\"✗\"; fi\necho \"licenses_declared = $headline\"",
+    "js": "// Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length ? '✓' : '✗';\n  console.log(`licenses_declared = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = '✓' if v1 else '✗'\nprint(f\"licenses_declared = {headline}\")"
+   },
+   "secondary": "4 declared",
+   "series": [],
+   "series_unit": "events",
+   "slug": "licenses_declared",
+   "unavailable": false,
+   "unification": "",
+   "value": "✓",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "https://spdx.org/licenses/Apache-2.0.html",
+     "label": "Apache-2.0",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "MIT",
+     "label": "MIT",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "https://spdx.org/licenses/BSD-3-Clause/",
+     "label": "BSD-3-Clause",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "https://spdx.org/licenses/CC-BY-4.0.json",
+     "label": "CC-BY-4.0",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "Apache-2.0, MIT, BSD-3-Clause, +1",
+   "notes": "Snapshot — the SPARQL store keeps the latest crawl's license triple. Re-enriching this repo will update it. A ✓ here doesn't guarantee the license is OSI-approved (that's a separate CHAOSS metric).",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
+     "result_summary": "4 declared licenses",
+     "store": "SPARQL",
+     "title": "License IRIs / strings declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'licenses_declared' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Pulls every schema:license object attached to the repo. The\\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\\n# a string from the GitHub API when the gimie extractor\\n# couldn't normalise it.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?license WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:license ?license .\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nif [ \"$(echo \"$v1\" | jq length)\" -gt 0 ]; then headline=\"✓\"; else headline=\"✗\"; fi\necho \"licenses_declared = $headline\"",
+    "js": "// Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length ? '✓' : '✗';\n  console.log(`licenses_declared = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = '✓' if v1 else '✗'\nprint(f\"licenses_declared = {headline}\")"
+   },
+   "secondary": "4 declared",
+   "series": [],
+   "series_unit": "events",
+   "slug": "licenses_declared",
+   "unavailable": false,
+   "unification": "",
+   "value": "✓",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no license declared",
+   "notes": "An undeclared license isn't the same as 'no license' — it just means the metadata extractor didn't find one. Triggering enrichment may surface it.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "License IRIs / strings declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "licenses_declared",
+   "unavailable": false,
+   "unification": "Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise.",
+   "value": "✗",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "MIT",
+     "label": "MIT",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "MIT",
+   "notes": "Snapshot — the SPARQL store keeps the latest crawl's license triple. Re-enriching this repo will update it. A ✓ here doesn't guarantee the license is OSI-approved (that's a separate CHAOSS metric).",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
+     "result_summary": "1 declared license",
+     "store": "SPARQL",
+     "title": "License IRIs / strings declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'licenses_declared' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Pulls every schema:license object attached to the repo. The\\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\\n# a string from the GitHub API when the gimie extractor\\n# couldn't normalise it.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?license WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:license ?license .\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nif [ \"$(echo \"$v1\" | jq length)\" -gt 0 ]; then headline=\"✓\"; else headline=\"✗\"; fi\necho \"licenses_declared = $headline\"",
+    "js": "// Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length ? '✓' : '✗';\n  console.log(`licenses_declared = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'licenses_declared' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: License IRIs / strings declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = '✓' if v1 else '✗'\nprint(f\"licenses_declared = {headline}\")"
+   },
+   "secondary": "1 declared",
+   "series": [],
+   "series_unit": "events",
+   "slug": "licenses_declared",
+   "unavailable": false,
+   "unification": "",
+   "value": "✓",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no license declared",
+   "notes": "An undeclared license isn't the same as 'no license' — it just means the metadata extractor didn't find one. Triggering enrichment may surface it.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "License IRIs / strings declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "licenses_declared",
+   "unavailable": false,
+   "unification": "Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise.",
+   "value": "✗",
+   "visual": null
+  }
+ }
+}

@@ -1,0 +1,495 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: sparql timeout",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "The current ontology has no direct article ↔ repo predicate, so this metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "SPARQL timeout",
+     "mode": null,
+     "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
+     "result_summary": "0 articles",
+     "store": "SPARQL",
+     "title": "Scholarly articles authored by contributors of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "sparql timeout — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "academic_impact",
+   "unavailable": true,
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2023-11-02",
+     "label": "Widgets at scale: a reproducible pipeline",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2023-01-15",
+     "label": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2020-06-30",
+     "label": "(no title)",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Undated preprint",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "papers by contributors",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
+     "result_summary": "4 articles",
+     "store": "SPARQL",
+     "title": "Scholarly articles authored by contributors of acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'academic_impact' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Shared-author chain: scholarly articles whose author has\\n# contributed to the target repo. The OPTIONAL clauses pull\\n# title and publication date so the examples row stays\\n# readable and the secondary line can show the year span.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib .\\n  ?contrib pulse:contributionTo ?repo .\\n  ?article a schema:ScholarlyArticle ;\\n           schema:author ?person .\\n  OPTIONAL { ?article schema:name ?title }\\n  OPTIONAL { ?article schema:datePublished ?datePublished }\\n}\\nORDER BY DESC(?datePublished)\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── unification ──\nheadline=$v1\necho \"academic_impact = $headline\"",
+    "js": "// Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`academic_impact = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nquery1 = \"\"\"# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── unification ──\nheadline = v1\nprint(f\"academic_impact = {headline}\")"
+   },
+   "secondary": "publication span: 2020 → 2023",
+   "series": [
+    {
+     "date": "2020",
+     "value": 1
+    },
+    {
+     "date": "2021",
+     "value": 0
+    },
+    {
+     "date": "2022",
+     "value": 0
+    },
+    {
+     "date": "2023",
+     "value": 2
+    }
+   ],
+   "series_unit": "papers",
+   "slug": "academic_impact",
+   "unavailable": false,
+   "unification": "",
+   "value": "4",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2023-11-02",
+     "label": "Widgets at scale: a reproducible pipeline",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2023-01-15",
+     "label": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2020-06-30",
+     "label": "(no title)",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Undated preprint",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "papers by contributors",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
+     "result_summary": "4 articles",
+     "store": "SPARQL",
+     "title": "Scholarly articles authored by contributors of acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'academic_impact' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Shared-author chain: scholarly articles whose author has\\n# contributed to the target repo. The OPTIONAL clauses pull\\n# title and publication date so the examples row stays\\n# readable and the secondary line can show the year span.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib .\\n  ?contrib pulse:contributionTo ?repo .\\n  ?article a schema:ScholarlyArticle ;\\n           schema:author ?person .\\n  OPTIONAL { ?article schema:name ?title }\\n  OPTIONAL { ?article schema:datePublished ?datePublished }\\n}\\nORDER BY DESC(?datePublished)\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── unification ──\nheadline=$v1\necho \"academic_impact = $headline\"",
+    "js": "// Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`academic_impact = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nquery1 = \"\"\"# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── unification ──\nheadline = v1\nprint(f\"academic_impact = {headline}\")"
+   },
+   "secondary": "publication span: 2020 → 2023",
+   "series": [
+    {
+     "date": "2020",
+     "value": 1
+    },
+    {
+     "date": "2021",
+     "value": 0
+    },
+    {
+     "date": "2022",
+     "value": 0
+    },
+    {
+     "date": "2023",
+     "value": 2
+    }
+   ],
+   "series_unit": "papers",
+   "slug": "academic_impact",
+   "unavailable": false,
+   "unification": "",
+   "value": "4",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no linked academic articles",
+   "notes": "The current ontology has no direct article ↔ repo predicate, so this metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
+     "result_summary": "0 articles",
+     "store": "SPARQL",
+     "title": "Scholarly articles authored by contributors of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "academic_impact",
+   "unavailable": false,
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2023-11-02",
+     "label": "Widgets at scale: a reproducible pipeline",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2023-01-15",
+     "label": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2020-06-30",
+     "label": "(no title)",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Undated preprint",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "papers by contributors",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
+     "result_summary": "4 articles",
+     "store": "SPARQL",
+     "title": "Scholarly articles authored by contributors of acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'academic_impact' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Shared-author chain: scholarly articles whose author has\\n# contributed to the target repo. The OPTIONAL clauses pull\\n# title and publication date so the examples row stays\\n# readable and the secondary line can show the year span.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib .\\n  ?contrib pulse:contributionTo ?repo .\\n  ?article a schema:ScholarlyArticle ;\\n           schema:author ?person .\\n  OPTIONAL { ?article schema:name ?title }\\n  OPTIONAL { ?article schema:datePublished ?datePublished }\\n}\\nORDER BY DESC(?datePublished)\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── unification ──\nheadline=$v1\necho \"academic_impact = $headline\"",
+    "js": "// Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`academic_impact = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nquery1 = \"\"\"# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── unification ──\nheadline = v1\nprint(f\"academic_impact = {headline}\")"
+   },
+   "secondary": "publication span: 2020 → 2023",
+   "series": [
+    {
+     "date": "2020",
+     "value": 1
+    },
+    {
+     "date": "2021",
+     "value": 0
+    },
+    {
+     "date": "2022",
+     "value": 0
+    },
+    {
+     "date": "2023",
+     "value": 2
+    }
+   ],
+   "series_unit": "papers",
+   "slug": "academic_impact",
+   "unavailable": false,
+   "unification": "",
+   "value": "4",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "2023-11-02",
+     "label": "Widgets at scale: a reproducible pipeline",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2023-01-15",
+     "label": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "2020-06-30",
+     "label": "(no title)",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Undated preprint",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "papers by contributors",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
+     "result_summary": "4 articles",
+     "store": "SPARQL",
+     "title": "Scholarly articles authored by contributors of acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'academic_impact' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Shared-author chain: scholarly articles whose author has\\n# contributed to the target repo. The OPTIONAL clauses pull\\n# title and publication date so the examples row stays\\n# readable and the secondary line can show the year span.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib .\\n  ?contrib pulse:contributionTo ?repo .\\n  ?article a schema:ScholarlyArticle ;\\n           schema:author ?person .\\n  OPTIONAL { ?article schema:name ?title }\\n  OPTIONAL { ?article schema:datePublished ?datePublished }\\n}\\nORDER BY DESC(?datePublished)\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── unification ──\nheadline=$v1\necho \"academic_impact = $headline\"",
+    "js": "// Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`academic_impact = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nquery1 = \"\"\"# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── unification ──\nheadline = v1\nprint(f\"academic_impact = {headline}\")"
+   },
+   "secondary": "publication span: 2020 → 2023",
+   "series": [
+    {
+     "date": "2020",
+     "value": 1
+    },
+    {
+     "date": "2021",
+     "value": 0
+    },
+    {
+     "date": "2022",
+     "value": 0
+    },
+    {
+     "date": "2023",
+     "value": 2
+    }
+   ],
+   "series_unit": "papers",
+   "slug": "academic_impact",
+   "unavailable": false,
+   "unification": "",
+   "value": "4",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no linked academic articles",
+   "notes": "The current ontology has no direct article ↔ repo predicate, so this metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Scholarly articles authored by contributors of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "academic_impact",
+   "unavailable": false,
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Undated preprint",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "papers by contributors",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
+     "result_summary": "1 article",
+     "store": "SPARQL",
+     "title": "Scholarly articles authored by contributors of acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'academic_impact' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Shared-author chain: scholarly articles whose author has\\n# contributed to the target repo. The OPTIONAL clauses pull\\n# title and publication date so the examples row stays\\n# readable and the secondary line can show the year span.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?contrib .\\n  ?contrib pulse:contributionTo ?repo .\\n  ?article a schema:ScholarlyArticle ;\\n           schema:author ?person .\\n  OPTIONAL { ?article schema:name ?title }\\n  OPTIONAL { ?article schema:datePublished ?datePublished }\\n}\\nORDER BY DESC(?datePublished)\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[]] | length')\n\n# ── unification ──\nheadline=$v1\necho \"academic_impact = $headline\"",
+    "js": "// Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)`,\n  });\n  const v1 = (r1.rows || []).length;\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`academic_impact = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'academic_impact' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Scholarly articles authored by contributors of acme-labs/widget.py ──\nquery1 = \"\"\"# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = len(r1.get('rows', []))\n\n# ── unification ──\nheadline = v1\nprint(f\"academic_impact = {headline}\")"
+   },
+   "secondary": null,
+   "series": [],
+   "series_unit": "papers",
+   "slug": "academic_impact",
+   "unavailable": false,
+   "unification": "",
+   "value": "1",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no linked academic articles",
+   "notes": "The current ontology has no direct article ↔ repo predicate, so this metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Scholarly articles authored by contributors of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "academic_impact",
+   "unavailable": false,
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "value": "0",
+   "visual": null
+  }
+ }
+}

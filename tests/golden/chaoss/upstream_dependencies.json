@@ -1,0 +1,496 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: neo4j unreachable",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": "Neo4j unreachable",
+     "mode": null,
+     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "result_summary": "0 direct dependencies",
+     "store": "Neo4j",
+     "title": "Direct upstream dependencies of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "neo4j unreachable — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "upstream_dependencies",
+   "unavailable": true,
+   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "neo4j",
+    "cypher": "MATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "dependency": "upstream/lib-a"
+    },
+    {
+     "dependency": "upstream/lib-b"
+    },
+    {
+     "dependency": "upstream/lib-c"
+    },
+    {
+     "dependency": "upstream/lib-d"
+    },
+    {
+     "dependency": "upstream/lib-e"
+    },
+    {
+     "dependency": "upstream/lib-f"
+    },
+    {
+     "dependency": "upstream/lib-g"
+    }
+   ],
+   "headline_tone": "info",
+   "label": "direct upstream dependencies",
+   "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "result_summary": "7 direct dependencies",
+     "store": "Neo4j",
+     "title": "Direct upstream dependencies of acme-labs/widget.py"
+    },
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+     "result_summary": "7 shown",
+     "store": "Neo4j",
+     "title": "Sample upstream dependencies of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "upstream/lib-a, upstream/lib-b, upstream/lib-c, upstream/lib-d, upstream/lib-e…",
+   "series": [],
+   "series_unit": "events",
+   "slug": "upstream_dependencies",
+   "unavailable": false,
+   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "value": "7",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "neo4j",
+    "cypher": "MATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "dependency": "upstream/lib-a"
+    },
+    {
+     "dependency": "upstream/lib-b"
+    },
+    {
+     "dependency": "upstream/lib-c"
+    },
+    {
+     "dependency": "upstream/lib-d"
+    },
+    {
+     "dependency": "upstream/lib-e"
+    },
+    {
+     "dependency": "upstream/lib-f"
+    },
+    {
+     "dependency": "upstream/lib-g"
+    }
+   ],
+   "headline_tone": "info",
+   "label": "direct upstream dependencies",
+   "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "result_summary": "7 direct dependencies",
+     "store": "Neo4j",
+     "title": "Direct upstream dependencies of acme-labs/widget.py"
+    },
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+     "result_summary": "7 shown",
+     "store": "Neo4j",
+     "title": "Sample upstream dependencies of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "upstream/lib-a, upstream/lib-b, upstream/lib-c, upstream/lib-d, upstream/lib-e…",
+   "series": [],
+   "series_unit": "events",
+   "slug": "upstream_dependencies",
+   "unavailable": false,
+   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "value": "7",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "direct upstream dependencies",
+   "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "result_summary": "0 direct dependencies",
+     "store": "Neo4j",
+     "title": "Direct upstream dependencies of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "upstream_dependencies",
+   "unavailable": false,
+   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "neo4j",
+    "cypher": "MATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "dependency": "upstream/lib-a"
+    },
+    {
+     "dependency": "upstream/lib-b"
+    },
+    {
+     "dependency": "upstream/lib-c"
+    },
+    {
+     "dependency": "upstream/lib-d"
+    },
+    {
+     "dependency": "upstream/lib-e"
+    },
+    {
+     "dependency": "upstream/lib-f"
+    },
+    {
+     "dependency": "upstream/lib-g"
+    }
+   ],
+   "headline_tone": "info",
+   "label": "direct upstream dependencies",
+   "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "result_summary": "7 direct dependencies",
+     "store": "Neo4j",
+     "title": "Direct upstream dependencies of acme-labs/widget.py"
+    },
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+     "result_summary": "7 shown",
+     "store": "Neo4j",
+     "title": "Sample upstream dependencies of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "upstream/lib-a, upstream/lib-b, upstream/lib-c, upstream/lib-d, upstream/lib-e…",
+   "series": [],
+   "series_unit": "events",
+   "slug": "upstream_dependencies",
+   "unavailable": false,
+   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "value": "7",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   },
+   {
+    "backend": "neo4j",
+    "cypher": "MATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "dependency": "upstream/lib-a"
+    },
+    {
+     "dependency": "upstream/lib-b"
+    },
+    {
+     "dependency": "upstream/lib-c"
+    },
+    {
+     "dependency": "upstream/lib-d"
+    },
+    {
+     "dependency": "upstream/lib-e"
+    },
+    {
+     "dependency": "upstream/lib-f"
+    },
+    {
+     "dependency": "upstream/lib-g"
+    }
+   ],
+   "headline_tone": "info",
+   "label": "direct upstream dependencies",
+   "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "result_summary": "7 direct dependencies",
+     "store": "Neo4j",
+     "title": "Direct upstream dependencies of acme-labs/widget.py"
+    },
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+     "result_summary": "7 shown",
+     "store": "Neo4j",
+     "title": "Sample upstream dependencies of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "upstream/lib-a, upstream/lib-b, upstream/lib-c, upstream/lib-d, upstream/lib-e…",
+   "series": [],
+   "series_unit": "events",
+   "slug": "upstream_dependencies",
+   "unavailable": false,
+   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "value": "7",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no dependency data",
+   "notes": "No resolved upstream dependencies in the graph for this repo.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": "neo4j exploded",
+     "mode": null,
+     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "result_summary": "error",
+     "store": "Neo4j",
+     "title": "Direct upstream dependencies of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "upstream_dependencies",
+   "unavailable": false,
+   "unification": "",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": "info",
+   "label": "direct upstream dependencies",
+   "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": null,
+     "mode": null,
+     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "result_summary": "0 direct dependencies",
+     "store": "Neo4j",
+     "title": "Direct upstream dependencies of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "upstream_dependencies",
+   "unavailable": false,
+   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "neo4j",
+    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+    "params": {
+     "repo": "https://github.com/acme-labs/widget.py"
+    }
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no dependency data",
+   "notes": "No resolved upstream dependencies in the graph for this repo.",
+   "queries": [
+    {
+     "engine": "cypher",
+     "error": "neo4j exploded",
+     "mode": null,
+     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "result_summary": "error",
+     "store": "Neo4j",
+     "title": "Direct upstream dependencies of acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "upstream_dependencies",
+   "unavailable": false,
+   "unification": "",
+   "value": "—",
+   "visual": null
+  }
+ }
+}

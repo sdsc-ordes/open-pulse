@@ -66,14 +66,20 @@ def _memo(cache: TTLCache, key: str, fn: Callable[[], tuple[Any, bool]]) -> Any:
     """Memoise ``fn`` under ``key``. ``fn`` returns ``(value, ok)``; the value
     is cached only when ``ok`` *and* no backend failure was swallowed by the
     stores while it ran (``stores.track_failures``). Concurrent callers for
-    one key share a single computation."""
+    one key share a single computation.
+
+    Entries are held per named-graph ceiling of the caller
+    (``stores.get_scope_graphs``): the lookups read the RDF store, so a value
+    computed for an unrestricted caller must not be served to a graph-scoped
+    reader token (same rule as ``qdrant.cached_panel``)."""
 
     def _run() -> tuple[Any, bool]:
         with stores.track_failures() as failures:
             value, ok = fn()
         return value, ok and not failures
 
-    return cache.get_or_compute(key, _run, cache_if=lambda r: r[1])[0]
+    scoped_key = (key, tuple(sorted(stores.get_scope_graphs())))
+    return cache.get_or_compute(scoped_key, _run, cache_if=lambda r: r[1])[0]
 
 
 _ORCID_INFO_CACHE = _lookup_cache()

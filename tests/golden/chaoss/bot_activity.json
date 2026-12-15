@@ -1,0 +1,2332 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "bots": {
+       "aggs": {
+        "by_bot": {
+         "terms": {
+          "field": "author_name",
+          "size": 10
+         }
+        }
+       },
+       "filter": {
+        "bool": {
+         "minimum_should_match": 1,
+         "should": [
+          {
+           "term": {
+            "author_bot": true
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*[bot]*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*-bot"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "bot-*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*github-actions*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*dependabot*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*renovate*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*pre-commit-ci*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*release-please*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*stale*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*mergify*"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "bot_count": {
+         "filter": {
+          "bool": {
+           "minimum_should_match": 1,
+           "should": [
+            {
+             "term": {
+              "author_bot": true
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*[bot]*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*-bot"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "bot-*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*github-actions*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*dependabot*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*renovate*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*pre-commit-ci*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*release-please*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*stale*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*mergify*"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"bots\": {\n      \"filter\": {\n        \"bool\": {\n          \"should\": [\n            {\n              \"term\": {\n                \"author_bot\": true\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*[bot]*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*-bot\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"bot-*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*github-actions*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*dependabot*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*renovate*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*pre-commit-ci*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*release-please*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*stale*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*mergify*\"\n              }\n            }\n          ],\n          \"minimum_should_match\": 1\n        }\n      },\n      \"aggs\": {\n        \"by_bot\": {\n          \"terms\": {\n            \"field\": \"author_name\",\n            \"size\": 10\n          }\n        }\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"bot_count\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Commits matching known bot patterns on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "bot_activity",
+   "unavailable": true,
+   "unification": "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "bots": {
+       "aggs": {
+        "by_bot": {
+         "terms": {
+          "field": "author_name",
+          "size": 10
+         }
+        }
+       },
+       "filter": {
+        "bool": {
+         "minimum_should_match": 1,
+         "should": [
+          {
+           "term": {
+            "author_bot": true
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*[bot]*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*-bot"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "bot-*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*github-actions*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*dependabot*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*renovate*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*pre-commit-ci*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*release-please*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*stale*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*mergify*"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "bot_count": {
+         "filter": {
+          "bool": {
+           "minimum_should_match": 1,
+           "should": [
+            {
+             "term": {
+              "author_bot": true
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*[bot]*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*-bot"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "bot-*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*github-actions*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*dependabot*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*renovate*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*pre-commit-ci*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*release-please*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*stale*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*mergify*"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "61 commits",
+     "label": "dependabot[bot]",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "30 commits",
+     "label": "github-actions[bot]",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "5 commits",
+     "label": "(unnamed)",
+     "source": "OpenSearch"
+    }
+   ],
+   "headline_tone": null,
+   "label": "bot share (last 90 days)",
+   "notes": "Primary signal is GrimoireLab's ``author_bot: true`` enrichment flag — set by the SortingHat / Perceval pipeline based on its own heuristics. We also OR-match well-known wildcard patterns ('*[bot]*', '*-bot', 'bot-*', '*github-actions*', '*dependabot*', '*renovate*', '*pre-commit-ci*', '*release-please*', '*stale*', '*mergify*') so a custom CI identity that GrimoireLab hasn't seen is still picked up. A high share is not bad in itself — it usually means Dependabot is active or release-please is signing tags.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"bots\": {\n      \"filter\": {\n        \"bool\": {\n          \"should\": [\n            {\n              \"term\": {\n                \"author_bot\": true\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*[bot]*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*-bot\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"bot-*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*github-actions*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*dependabot*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*renovate*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*pre-commit-ci*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*release-please*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*stale*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*mergify*\"\n              }\n            }\n          ],\n          \"minimum_should_match\": 1\n        }\n      },\n      \"aggs\": {\n        \"by_bot\": {\n          \"terms\": {\n            \"field\": \"author_name\",\n            \"size\": 10\n          }\n        }\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"bot_count\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "96 bot commits of 937 total",
+     "store": "OpenSearch",
+     "title": "Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'bot_activity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"bots\": {\n        \"filter\": {\n          \"bool\": {\n            \"should\": [\n              {\n                \"term\": {\n                  \"author_bot\": true\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*[bot]*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*-bot\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"bot-*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*github-actions*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*dependabot*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*renovate*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*pre-commit-ci*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*release-please*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*stale*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*mergify*\"\n                }\n              }\n            ],\n            \"minimum_should_match\": 1\n          }\n        },\n        \"aggs\": {\n          \"by_bot\": {\n            \"terms\": {\n              \"field\": \"author_name\",\n              \"size\": 10\n            }\n          }\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"bot_count\": {\n            \"filter\": {\n              \"bool\": {\n                \"should\": [\n                  {\n                    \"term\": {\n                      \"author_bot\": true\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*[bot]*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*-bot\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"bot-*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*github-actions*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*dependabot*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*renovate*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*pre-commit-ci*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*release-please*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*stale*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*mergify*\"\n                    }\n                  }\n                ],\n                \"minimum_should_match\": 1\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nbots=$(echo \"$v1\" | jq '.raw.aggregations.bots.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v b=\"$bots\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", b/t*100) }'); else headline=\"—\"; fi\necho \"bot_activity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"bots\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          },\n          \"aggs\": {\n            \"by_bot\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"size\": 10\n              }\n            }\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"bot_count\": {\n              \"filter\": {\n                \"bool\": {\n                  \"should\": [\n                    {\n                      \"term\": {\n                        \"author_bot\": true\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*[bot]*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*-bot\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"bot-*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*github-actions*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*dependabot*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*renovate*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*pre-commit-ci*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*release-please*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*stale*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*mergify*\"\n                      }\n                    }\n                  ],\n                  \"minimum_should_match\": 1\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const bots = v1.raw?.aggregations?.bots?.doc_count ?? 0;\n  const headline = total ? `${Math.round(bots/total*100)}%` : '—';\n  console.log(`bot_activity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"bots\": {\n                \"filter\": {\n                    \"bool\": {\n                        \"should\": [\n                            {\n                                \"term\": {\n                                    \"author_bot\": True\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*[bot]*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*-bot\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"bot-*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*github-actions*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*dependabot*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*renovate*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*pre-commit-ci*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*release-please*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*stale*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*mergify*\"\n                                }\n                            }\n                        ],\n                        \"minimum_should_match\": 1\n                    }\n                },\n                \"aggs\": {\n                    \"by_bot\": {\n                        \"terms\": {\n                            \"field\": \"author_name\",\n                            \"size\": 10\n                        }\n                    }\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"bot_count\": {\n                        \"filter\": {\n                            \"bool\": {\n                                \"should\": [\n                                    {\n                                        \"term\": {\n                                            \"author_bot\": True\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*[bot]*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*-bot\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"bot-*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*github-actions*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*dependabot*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*renovate*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*pre-commit-ci*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*release-please*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*stale*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*mergify*\"\n                                        }\n                                    }\n                                ],\n                                \"minimum_should_match\": 1\n                            }\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nbots = v1.get('raw', {}).get('aggregations', {}).get('bots', {}).get('doc_count', 0)\nheadline = f'{(bots/total):.0%}' if total else '—'\nprint(f\"bot_activity = {headline}\")"
+   },
+   "secondary": "96 of 937 commits matched a bot pattern",
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 1
+    },
+    {
+     "date": "2026-04",
+     "value": 6
+    },
+    {
+     "date": "2026-05",
+     "value": 12
+    },
+    {
+     "date": "2026-06",
+     "value": 3
+    }
+   ],
+   "series_unit": "bot commits",
+   "slug": "bot_activity",
+   "unavailable": false,
+   "unification": "",
+   "value": "10%",
+   "visual": {
+    "fraction": 0.10245464247598719,
+    "kind": "donut",
+    "tone": "info"
+   }
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "bots": {
+       "aggs": {
+        "by_bot": {
+         "terms": {
+          "field": "author_name",
+          "size": 10
+         }
+        }
+       },
+       "filter": {
+        "bool": {
+         "minimum_should_match": 1,
+         "should": [
+          {
+           "term": {
+            "author_bot": true
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*[bot]*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*-bot"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "bot-*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*github-actions*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*dependabot*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*renovate*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*pre-commit-ci*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*release-please*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*stale*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*mergify*"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "bot_count": {
+         "filter": {
+          "bool": {
+           "minimum_should_match": 1,
+           "should": [
+            {
+             "term": {
+              "author_bot": true
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*[bot]*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*-bot"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "bot-*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*github-actions*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*dependabot*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*renovate*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*pre-commit-ci*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*release-please*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*stale*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*mergify*"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "61 commits",
+     "label": "dependabot[bot]",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "30 commits",
+     "label": "github-actions[bot]",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "5 commits",
+     "label": "(unnamed)",
+     "source": "OpenSearch"
+    }
+   ],
+   "headline_tone": null,
+   "label": "bot share (last 2 years)",
+   "notes": "Primary signal is GrimoireLab's ``author_bot: true`` enrichment flag — set by the SortingHat / Perceval pipeline based on its own heuristics. We also OR-match well-known wildcard patterns ('*[bot]*', '*-bot', 'bot-*', '*github-actions*', '*dependabot*', '*renovate*', '*pre-commit-ci*', '*release-please*', '*stale*', '*mergify*') so a custom CI identity that GrimoireLab hasn't seen is still picked up. A high share is not bad in itself — it usually means Dependabot is active or release-please is signing tags.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"bots\": {\n      \"filter\": {\n        \"bool\": {\n          \"should\": [\n            {\n              \"term\": {\n                \"author_bot\": true\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*[bot]*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*-bot\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"bot-*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*github-actions*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*dependabot*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*renovate*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*pre-commit-ci*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*release-please*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*stale*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*mergify*\"\n              }\n            }\n          ],\n          \"minimum_should_match\": 1\n        }\n      },\n      \"aggs\": {\n        \"by_bot\": {\n          \"terms\": {\n            \"field\": \"author_name\",\n            \"size\": 10\n          }\n        }\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"bot_count\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "96 bot commits of 937 total",
+     "store": "OpenSearch",
+     "title": "Bot vs human commits on https://github.com/acme-labs/widget.py since 2024-06-15"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'bot_activity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2024-06-15T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"bots\": {\n        \"filter\": {\n          \"bool\": {\n            \"should\": [\n              {\n                \"term\": {\n                  \"author_bot\": true\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*[bot]*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*-bot\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"bot-*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*github-actions*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*dependabot*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*renovate*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*pre-commit-ci*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*release-please*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*stale*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*mergify*\"\n                }\n              }\n            ],\n            \"minimum_should_match\": 1\n          }\n        },\n        \"aggs\": {\n          \"by_bot\": {\n            \"terms\": {\n              \"field\": \"author_name\",\n              \"size\": 10\n            }\n          }\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"bot_count\": {\n            \"filter\": {\n              \"bool\": {\n                \"should\": [\n                  {\n                    \"term\": {\n                      \"author_bot\": true\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*[bot]*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*-bot\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"bot-*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*github-actions*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*dependabot*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*renovate*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*pre-commit-ci*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*release-please*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*stale*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*mergify*\"\n                    }\n                  }\n                ],\n                \"minimum_should_match\": 1\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nbots=$(echo \"$v1\" | jq '.raw.aggregations.bots.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v b=\"$bots\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", b/t*100) }'); else headline=\"—\"; fi\necho \"bot_activity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2024-06-15 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2024-06-15T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"bots\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          },\n          \"aggs\": {\n            \"by_bot\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"size\": 10\n              }\n            }\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"bot_count\": {\n              \"filter\": {\n                \"bool\": {\n                  \"should\": [\n                    {\n                      \"term\": {\n                        \"author_bot\": true\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*[bot]*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*-bot\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"bot-*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*github-actions*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*dependabot*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*renovate*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*pre-commit-ci*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*release-please*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*stale*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*mergify*\"\n                      }\n                    }\n                  ],\n                  \"minimum_should_match\": 1\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const bots = v1.raw?.aggregations?.bots?.doc_count ?? 0;\n  const headline = total ? `${Math.round(bots/total*100)}%` : '—';\n  console.log(`bot_activity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2024-06-15T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"bots\": {\n                \"filter\": {\n                    \"bool\": {\n                        \"should\": [\n                            {\n                                \"term\": {\n                                    \"author_bot\": True\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*[bot]*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*-bot\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"bot-*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*github-actions*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*dependabot*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*renovate*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*pre-commit-ci*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*release-please*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*stale*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*mergify*\"\n                                }\n                            }\n                        ],\n                        \"minimum_should_match\": 1\n                    }\n                },\n                \"aggs\": {\n                    \"by_bot\": {\n                        \"terms\": {\n                            \"field\": \"author_name\",\n                            \"size\": 10\n                        }\n                    }\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"bot_count\": {\n                        \"filter\": {\n                            \"bool\": {\n                                \"should\": [\n                                    {\n                                        \"term\": {\n                                            \"author_bot\": True\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*[bot]*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*-bot\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"bot-*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*github-actions*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*dependabot*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*renovate*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*pre-commit-ci*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*release-please*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*stale*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*mergify*\"\n                                        }\n                                    }\n                                ],\n                                \"minimum_should_match\": 1\n                            }\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nbots = v1.get('raw', {}).get('aggregations', {}).get('bots', {}).get('doc_count', 0)\nheadline = f'{(bots/total):.0%}' if total else '—'\nprint(f\"bot_activity = {headline}\")"
+   },
+   "secondary": "96 of 937 commits matched a bot pattern",
+   "series": [
+    {
+     "date": "2024-06",
+     "value": 1
+    },
+    {
+     "date": "2024-07",
+     "value": 6
+    },
+    {
+     "date": "2024-08",
+     "value": 12
+    },
+    {
+     "date": "2024-09",
+     "value": 3
+    },
+    {
+     "date": "2024-10",
+     "value": 12
+    },
+    {
+     "date": "2024-11",
+     "value": 12
+    },
+    {
+     "date": "2024-12",
+     "value": 3
+    },
+    {
+     "date": "2025-01",
+     "value": 1
+    },
+    {
+     "date": "2025-02",
+     "value": 9
+    },
+    {
+     "date": "2025-03",
+     "value": 1
+    },
+    {
+     "date": "2025-04",
+     "value": 6
+    },
+    {
+     "date": "2025-05",
+     "value": 12
+    },
+    {
+     "date": "2025-06",
+     "value": 0
+    },
+    {
+     "date": "2025-07",
+     "value": 11
+    },
+    {
+     "date": "2025-08",
+     "value": 7
+    },
+    {
+     "date": "2025-09",
+     "value": 7
+    },
+    {
+     "date": "2025-10",
+     "value": 1
+    },
+    {
+     "date": "2025-11",
+     "value": 7
+    },
+    {
+     "date": "2025-12",
+     "value": 4
+    },
+    {
+     "date": "2026-01",
+     "value": 3
+    },
+    {
+     "date": "2026-02",
+     "value": 4
+    },
+    {
+     "date": "2026-03",
+     "value": 6
+    },
+    {
+     "date": "2026-04",
+     "value": 9
+    },
+    {
+     "date": "2026-05",
+     "value": 5
+    },
+    {
+     "date": "2026-06",
+     "value": 3
+    }
+   ],
+   "series_unit": "bot commits",
+   "slug": "bot_activity",
+   "unavailable": false,
+   "unification": "",
+   "value": "10%",
+   "visual": {
+    "fraction": 0.10245464247598719,
+    "kind": "donut",
+    "tone": "info"
+   }
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "bots": {
+       "aggs": {
+        "by_bot": {
+         "terms": {
+          "field": "author_name",
+          "size": 10
+         }
+        }
+       },
+       "filter": {
+        "bool": {
+         "minimum_should_match": 1,
+         "should": [
+          {
+           "term": {
+            "author_bot": true
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*[bot]*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*-bot"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "bot-*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*github-actions*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*dependabot*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*renovate*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*pre-commit-ci*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*release-please*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*stale*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*mergify*"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "bot_count": {
+         "filter": {
+          "bool": {
+           "minimum_should_match": 1,
+           "should": [
+            {
+             "term": {
+              "author_bot": true
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*[bot]*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*-bot"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "bot-*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*github-actions*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*dependabot*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*renovate*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*pre-commit-ci*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*release-please*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*stale*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*mergify*"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no commits in window",
+   "notes": "Widen the window to compute bot share.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"bots\": {\n      \"filter\": {\n        \"bool\": {\n          \"should\": [\n            {\n              \"term\": {\n                \"author_bot\": true\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*[bot]*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*-bot\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"bot-*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*github-actions*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*dependabot*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*renovate*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*pre-commit-ci*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*release-please*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*stale*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*mergify*\"\n              }\n            }\n          ],\n          \"minimum_should_match\": 1\n        }\n      },\n      \"aggs\": {\n        \"by_bot\": {\n          \"terms\": {\n            \"field\": \"author_name\",\n            \"size\": 10\n          }\n        }\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"bot_count\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 bot commits of 0 total",
+     "store": "OpenSearch",
+     "title": "Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "bot_activity",
+   "unavailable": false,
+   "unification": "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "bots": {
+       "aggs": {
+        "by_bot": {
+         "terms": {
+          "field": "author_name",
+          "size": 10
+         }
+        }
+       },
+       "filter": {
+        "bool": {
+         "minimum_should_match": 1,
+         "should": [
+          {
+           "term": {
+            "author_bot": true
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*[bot]*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*-bot"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "bot-*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*github-actions*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*dependabot*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*renovate*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*pre-commit-ci*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*release-please*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*stale*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*mergify*"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "bot_count": {
+         "filter": {
+          "bool": {
+           "minimum_should_match": 1,
+           "should": [
+            {
+             "term": {
+              "author_bot": true
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*[bot]*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*-bot"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "bot-*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*github-actions*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*dependabot*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*renovate*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*pre-commit-ci*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*release-please*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*stale*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*mergify*"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "61 commits",
+     "label": "dependabot[bot]",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "30 commits",
+     "label": "github-actions[bot]",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "5 commits",
+     "label": "(unnamed)",
+     "source": "OpenSearch"
+    }
+   ],
+   "headline_tone": null,
+   "label": "bot share (last 90 days)",
+   "notes": "Primary signal is GrimoireLab's ``author_bot: true`` enrichment flag — set by the SortingHat / Perceval pipeline based on its own heuristics. We also OR-match well-known wildcard patterns ('*[bot]*', '*-bot', 'bot-*', '*github-actions*', '*dependabot*', '*renovate*', '*pre-commit-ci*', '*release-please*', '*stale*', '*mergify*') so a custom CI identity that GrimoireLab hasn't seen is still picked up. A high share is not bad in itself — it usually means Dependabot is active or release-please is signing tags.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"bots\": {\n      \"filter\": {\n        \"bool\": {\n          \"should\": [\n            {\n              \"term\": {\n                \"author_bot\": true\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*[bot]*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*-bot\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"bot-*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*github-actions*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*dependabot*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*renovate*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*pre-commit-ci*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*release-please*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*stale*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*mergify*\"\n              }\n            }\n          ],\n          \"minimum_should_match\": 1\n        }\n      },\n      \"aggs\": {\n        \"by_bot\": {\n          \"terms\": {\n            \"field\": \"author_name\",\n            \"size\": 10\n          }\n        }\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"bot_count\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "96 bot commits of 937 total",
+     "store": "OpenSearch",
+     "title": "Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'bot_activity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"bots\": {\n        \"filter\": {\n          \"bool\": {\n            \"should\": [\n              {\n                \"term\": {\n                  \"author_bot\": true\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*[bot]*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*-bot\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"bot-*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*github-actions*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*dependabot*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*renovate*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*pre-commit-ci*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*release-please*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*stale*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*mergify*\"\n                }\n              }\n            ],\n            \"minimum_should_match\": 1\n          }\n        },\n        \"aggs\": {\n          \"by_bot\": {\n            \"terms\": {\n              \"field\": \"author_name\",\n              \"size\": 10\n            }\n          }\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"bot_count\": {\n            \"filter\": {\n              \"bool\": {\n                \"should\": [\n                  {\n                    \"term\": {\n                      \"author_bot\": true\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*[bot]*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*-bot\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"bot-*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*github-actions*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*dependabot*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*renovate*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*pre-commit-ci*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*release-please*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*stale*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*mergify*\"\n                    }\n                  }\n                ],\n                \"minimum_should_match\": 1\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nbots=$(echo \"$v1\" | jq '.raw.aggregations.bots.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v b=\"$bots\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", b/t*100) }'); else headline=\"—\"; fi\necho \"bot_activity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"bots\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          },\n          \"aggs\": {\n            \"by_bot\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"size\": 10\n              }\n            }\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"bot_count\": {\n              \"filter\": {\n                \"bool\": {\n                  \"should\": [\n                    {\n                      \"term\": {\n                        \"author_bot\": true\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*[bot]*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*-bot\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"bot-*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*github-actions*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*dependabot*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*renovate*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*pre-commit-ci*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*release-please*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*stale*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*mergify*\"\n                      }\n                    }\n                  ],\n                  \"minimum_should_match\": 1\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const bots = v1.raw?.aggregations?.bots?.doc_count ?? 0;\n  const headline = total ? `${Math.round(bots/total*100)}%` : '—';\n  console.log(`bot_activity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"bots\": {\n                \"filter\": {\n                    \"bool\": {\n                        \"should\": [\n                            {\n                                \"term\": {\n                                    \"author_bot\": True\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*[bot]*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*-bot\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"bot-*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*github-actions*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*dependabot*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*renovate*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*pre-commit-ci*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*release-please*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*stale*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*mergify*\"\n                                }\n                            }\n                        ],\n                        \"minimum_should_match\": 1\n                    }\n                },\n                \"aggs\": {\n                    \"by_bot\": {\n                        \"terms\": {\n                            \"field\": \"author_name\",\n                            \"size\": 10\n                        }\n                    }\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"bot_count\": {\n                        \"filter\": {\n                            \"bool\": {\n                                \"should\": [\n                                    {\n                                        \"term\": {\n                                            \"author_bot\": True\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*[bot]*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*-bot\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"bot-*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*github-actions*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*dependabot*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*renovate*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*pre-commit-ci*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*release-please*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*stale*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*mergify*\"\n                                        }\n                                    }\n                                ],\n                                \"minimum_should_match\": 1\n                            }\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nbots = v1.get('raw', {}).get('aggregations', {}).get('bots', {}).get('doc_count', 0)\nheadline = f'{(bots/total):.0%}' if total else '—'\nprint(f\"bot_activity = {headline}\")"
+   },
+   "secondary": "96 of 937 commits matched a bot pattern",
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 1
+    },
+    {
+     "date": "2026-04",
+     "value": 6
+    },
+    {
+     "date": "2026-05",
+     "value": 12
+    },
+    {
+     "date": "2026-06",
+     "value": 3
+    }
+   ],
+   "series_unit": "bot commits",
+   "slug": "bot_activity",
+   "unavailable": false,
+   "unification": "",
+   "value": "10%",
+   "visual": {
+    "fraction": 0.10245464247598719,
+    "kind": "donut",
+    "tone": "info"
+   }
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "bots": {
+       "aggs": {
+        "by_bot": {
+         "terms": {
+          "field": "author_name",
+          "size": 10
+         }
+        }
+       },
+       "filter": {
+        "bool": {
+         "minimum_should_match": 1,
+         "should": [
+          {
+           "term": {
+            "author_bot": true
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*[bot]*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*-bot"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "bot-*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*github-actions*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*dependabot*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*renovate*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*pre-commit-ci*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*release-please*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*stale*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*mergify*"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "bot_count": {
+         "filter": {
+          "bool": {
+           "minimum_should_match": 1,
+           "should": [
+            {
+             "term": {
+              "author_bot": true
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*[bot]*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*-bot"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "bot-*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*github-actions*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*dependabot*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*renovate*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*pre-commit-ci*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*release-please*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*stale*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*mergify*"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"bots\": {\n      \"filter\": {\n        \"bool\": {\n          \"should\": [\n            {\n              \"term\": {\n                \"author_bot\": true\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*[bot]*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*-bot\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"bot-*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*github-actions*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*dependabot*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*renovate*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*pre-commit-ci*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*release-please*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*stale*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*mergify*\"\n              }\n            }\n          ],\n          \"minimum_should_match\": 1\n        }\n      },\n      \"aggs\": {\n        \"by_bot\": {\n          \"terms\": {\n            \"field\": \"author_name\",\n            \"size\": 10\n          }\n        }\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"bot_count\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Commits matching known bot patterns on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "bot_activity",
+   "unavailable": false,
+   "unification": "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "bots": {
+       "aggs": {
+        "by_bot": {
+         "terms": {
+          "field": "author_name",
+          "size": 10
+         }
+        }
+       },
+       "filter": {
+        "bool": {
+         "minimum_should_match": 1,
+         "should": [
+          {
+           "term": {
+            "author_bot": true
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*[bot]*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*-bot"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "bot-*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*github-actions*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*dependabot*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*renovate*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*pre-commit-ci*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*release-please*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*stale*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*mergify*"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "bot_count": {
+         "filter": {
+          "bool": {
+           "minimum_should_match": 1,
+           "should": [
+            {
+             "term": {
+              "author_bot": true
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*[bot]*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*-bot"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "bot-*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*github-actions*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*dependabot*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*renovate*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*pre-commit-ci*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*release-please*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*stale*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*mergify*"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "No git activity indexed for this repo.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or git index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"bots\": {\n      \"filter\": {\n        \"bool\": {\n          \"should\": [\n            {\n              \"term\": {\n                \"author_bot\": true\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*[bot]*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*-bot\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"bot-*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*github-actions*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*dependabot*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*renovate*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*pre-commit-ci*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*release-please*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*stale*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*mergify*\"\n              }\n            }\n          ],\n          \"minimum_should_match\": 1\n        }\n      },\n      \"aggs\": {\n        \"by_bot\": {\n          \"terms\": {\n            \"field\": \"author_name\",\n            \"size\": 10\n          }\n        }\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"bot_count\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "Commits matching known bot patterns on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "bot_activity",
+   "unavailable": false,
+   "unification": "bot-matching commits / total. Detection = **OpenSearch** `author_bot:true` OR any of 10 wildcard author-name patterns (`*[bot]*`, `*dependabot*`, …).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "bots": {
+       "aggs": {
+        "by_bot": {
+         "terms": {
+          "field": "author_name",
+          "size": 10
+         }
+        }
+       },
+       "filter": {
+        "bool": {
+         "minimum_should_match": 1,
+         "should": [
+          {
+           "term": {
+            "author_bot": true
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*[bot]*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*-bot"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "bot-*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*github-actions*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*dependabot*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*renovate*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*pre-commit-ci*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*release-please*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*stale*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*mergify*"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "bot_count": {
+         "filter": {
+          "bool": {
+           "minimum_should_match": 1,
+           "should": [
+            {
+             "term": {
+              "author_bot": true
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*[bot]*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*-bot"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "bot-*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*github-actions*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*dependabot*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*renovate*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*pre-commit-ci*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*release-please*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*stale*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*mergify*"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "bot share (last 90 days)",
+   "notes": "Primary signal is GrimoireLab's ``author_bot: true`` enrichment flag — set by the SortingHat / Perceval pipeline based on its own heuristics. We also OR-match well-known wildcard patterns ('*[bot]*', '*-bot', 'bot-*', '*github-actions*', '*dependabot*', '*renovate*', '*pre-commit-ci*', '*release-please*', '*stale*', '*mergify*') so a custom CI identity that GrimoireLab hasn't seen is still picked up. A high share is not bad in itself — it usually means Dependabot is active or release-please is signing tags.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"bots\": {\n      \"filter\": {\n        \"bool\": {\n          \"should\": [\n            {\n              \"term\": {\n                \"author_bot\": true\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*[bot]*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*-bot\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"bot-*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*github-actions*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*dependabot*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*renovate*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*pre-commit-ci*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*release-please*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*stale*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*mergify*\"\n              }\n            }\n          ],\n          \"minimum_should_match\": 1\n        }\n      },\n      \"aggs\": {\n        \"by_bot\": {\n          \"terms\": {\n            \"field\": \"author_name\",\n            \"size\": 10\n          }\n        }\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"bot_count\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 bot commits of 3 total",
+     "store": "OpenSearch",
+     "title": "Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'bot_activity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"bots\": {\n        \"filter\": {\n          \"bool\": {\n            \"should\": [\n              {\n                \"term\": {\n                  \"author_bot\": true\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*[bot]*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*-bot\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"bot-*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*github-actions*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*dependabot*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*renovate*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*pre-commit-ci*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*release-please*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*stale*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*mergify*\"\n                }\n              }\n            ],\n            \"minimum_should_match\": 1\n          }\n        },\n        \"aggs\": {\n          \"by_bot\": {\n            \"terms\": {\n              \"field\": \"author_name\",\n              \"size\": 10\n            }\n          }\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"bot_count\": {\n            \"filter\": {\n              \"bool\": {\n                \"should\": [\n                  {\n                    \"term\": {\n                      \"author_bot\": true\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*[bot]*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*-bot\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"bot-*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*github-actions*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*dependabot*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*renovate*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*pre-commit-ci*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*release-please*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*stale*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*mergify*\"\n                    }\n                  }\n                ],\n                \"minimum_should_match\": 1\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nbots=$(echo \"$v1\" | jq '.raw.aggregations.bots.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v b=\"$bots\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", b/t*100) }'); else headline=\"—\"; fi\necho \"bot_activity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"bots\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          },\n          \"aggs\": {\n            \"by_bot\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"size\": 10\n              }\n            }\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"bot_count\": {\n              \"filter\": {\n                \"bool\": {\n                  \"should\": [\n                    {\n                      \"term\": {\n                        \"author_bot\": true\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*[bot]*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*-bot\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"bot-*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*github-actions*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*dependabot*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*renovate*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*pre-commit-ci*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*release-please*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*stale*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*mergify*\"\n                      }\n                    }\n                  ],\n                  \"minimum_should_match\": 1\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const bots = v1.raw?.aggregations?.bots?.doc_count ?? 0;\n  const headline = total ? `${Math.round(bots/total*100)}%` : '—';\n  console.log(`bot_activity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"bots\": {\n                \"filter\": {\n                    \"bool\": {\n                        \"should\": [\n                            {\n                                \"term\": {\n                                    \"author_bot\": True\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*[bot]*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*-bot\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"bot-*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*github-actions*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*dependabot*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*renovate*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*pre-commit-ci*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*release-please*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*stale*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*mergify*\"\n                                }\n                            }\n                        ],\n                        \"minimum_should_match\": 1\n                    }\n                },\n                \"aggs\": {\n                    \"by_bot\": {\n                        \"terms\": {\n                            \"field\": \"author_name\",\n                            \"size\": 10\n                        }\n                    }\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"bot_count\": {\n                        \"filter\": {\n                            \"bool\": {\n                                \"should\": [\n                                    {\n                                        \"term\": {\n                                            \"author_bot\": True\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*[bot]*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*-bot\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"bot-*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*github-actions*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*dependabot*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*renovate*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*pre-commit-ci*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*release-please*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*stale*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*mergify*\"\n                                        }\n                                    }\n                                ],\n                                \"minimum_should_match\": 1\n                            }\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nbots = v1.get('raw', {}).get('aggregations', {}).get('bots', {}).get('doc_count', 0)\nheadline = f'{(bots/total):.0%}' if total else '—'\nprint(f\"bot_activity = {headline}\")"
+   },
+   "secondary": "0 of 3 commits matched a bot pattern",
+   "series": [
+    {
+     "date": "2026-06",
+     "value": 0
+    }
+   ],
+   "series_unit": "bot commits",
+   "slug": "bot_activity",
+   "unavailable": false,
+   "unification": "",
+   "value": "0%",
+   "visual": {
+    "fraction": 0.0,
+    "kind": "donut",
+    "tone": "info"
+   }
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "forms": {
+       "terms": {
+        "field": "origin",
+        "size": 2
+       }
+      }
+     },
+     "query": {
+      "terms": {
+       "origin": [
+        "https://github.com/acme-labs/widget.py",
+        "https://github.com/acme-labs/widget.py.git"
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/git_*_enriched/_search"
+   },
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "bots": {
+       "aggs": {
+        "by_bot": {
+         "terms": {
+          "field": "author_name",
+          "size": 10
+         }
+        }
+       },
+       "filter": {
+        "bool": {
+         "minimum_should_match": 1,
+         "should": [
+          {
+           "term": {
+            "author_bot": true
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*[bot]*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*-bot"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "bot-*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*github-actions*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*dependabot*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*renovate*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*pre-commit-ci*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*release-please*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*stale*"
+           }
+          },
+          {
+           "wildcard": {
+            "author_name": "*mergify*"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "by_month": {
+       "aggs": {
+        "bot_count": {
+         "filter": {
+          "bool": {
+           "minimum_should_match": 1,
+           "should": [
+            {
+             "term": {
+              "author_bot": true
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*[bot]*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*-bot"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "bot-*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*github-actions*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*dependabot*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*renovate*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*pre-commit-ci*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*release-please*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*stale*"
+             }
+            },
+            {
+             "wildcard": {
+              "author_name": "*mergify*"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       "date_histogram": {
+        "calendar_interval": "month",
+        "field": "grimoire_creation_date",
+        "min_doc_count": 0
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "terms": {
+          "origin": [
+           "https://github.com/acme-labs/widget.py",
+           "https://github.com/acme-labs/widget.py.git"
+          ]
+         }
+        },
+        {
+         "range": {
+          "grimoire_creation_date": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0,
+     "track_total_hits": true
+    },
+    "path": "/git_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "61 commits",
+     "label": "dependabot[bot]",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "30 commits",
+     "label": "github-actions[bot]",
+     "source": "OpenSearch"
+    },
+    {
+     "detail": "5 commits",
+     "label": "(unnamed)",
+     "source": "OpenSearch"
+    }
+   ],
+   "headline_tone": null,
+   "label": "bot share (last 90 days)",
+   "notes": "Primary signal is GrimoireLab's ``author_bot: true`` enrichment flag — set by the SortingHat / Perceval pipeline based on its own heuristics. We also OR-match well-known wildcard patterns ('*[bot]*', '*-bot', 'bot-*', '*github-actions*', '*dependabot*', '*renovate*', '*pre-commit-ci*', '*release-please*', '*stale*', '*mergify*') so a custom CI identity that GrimoireLab hasn't seen is still picked up. A high share is not bad in itself — it usually means Dependabot is active or release-please is signing tags.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"terms\": {\n            \"origin\": [\n              \"https://github.com/acme-labs/widget.py\",\n              \"https://github.com/acme-labs/widget.py.git\"\n            ]\n          }\n        },\n        {\n          \"range\": {\n            \"grimoire_creation_date\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"bots\": {\n      \"filter\": {\n        \"bool\": {\n          \"should\": [\n            {\n              \"term\": {\n                \"author_bot\": true\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*[bot]*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*-bot\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"bot-*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*github-actions*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*dependabot*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*renovate*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*pre-commit-ci*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*release-please*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*stale*\"\n              }\n            },\n            {\n              \"wildcard\": {\n                \"author_name\": \"*mergify*\"\n              }\n            }\n          ],\n          \"minimum_should_match\": 1\n        }\n      },\n      \"aggs\": {\n        \"by_bot\": {\n          \"terms\": {\n            \"field\": \"author_name\",\n            \"size\": 10\n          }\n        }\n      }\n    },\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"grimoire_creation_date\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      },\n      \"aggs\": {\n        \"bot_count\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "96 bot commits of 937 total",
+     "store": "OpenSearch",
+     "title": "Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'bot_activity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"track_total_hits\": true,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"terms\": {\n              \"origin\": [\n                \"https://github.com/acme-labs/widget.py\",\n                \"https://github.com/acme-labs/widget.py.git\"\n              ]\n            }\n          },\n          {\n            \"range\": {\n              \"grimoire_creation_date\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"bots\": {\n        \"filter\": {\n          \"bool\": {\n            \"should\": [\n              {\n                \"term\": {\n                  \"author_bot\": true\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*[bot]*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*-bot\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"bot-*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*github-actions*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*dependabot*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*renovate*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*pre-commit-ci*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*release-please*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*stale*\"\n                }\n              },\n              {\n                \"wildcard\": {\n                  \"author_name\": \"*mergify*\"\n                }\n              }\n            ],\n            \"minimum_should_match\": 1\n          }\n        },\n        \"aggs\": {\n          \"by_bot\": {\n            \"terms\": {\n              \"field\": \"author_name\",\n              \"size\": 10\n            }\n          }\n        }\n      },\n      \"by_month\": {\n        \"date_histogram\": {\n          \"field\": \"grimoire_creation_date\",\n          \"calendar_interval\": \"month\",\n          \"min_doc_count\": 0\n        },\n        \"aggs\": {\n          \"bot_count\": {\n            \"filter\": {\n              \"bool\": {\n                \"should\": [\n                  {\n                    \"term\": {\n                      \"author_bot\": true\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*[bot]*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*-bot\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"bot-*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*github-actions*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*dependabot*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*renovate*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*pre-commit-ci*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*release-please*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*stale*\"\n                    }\n                  },\n                  {\n                    \"wildcard\": {\n                      \"author_name\": \"*mergify*\"\n                    }\n                  }\n                ],\n                \"minimum_should_match\": 1\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.')\n\n# ── unification ──\ntotal=$(echo \"$v1\" | jq '.raw.hits.total.value // 0')\nbots=$(echo \"$v1\" | jq '.raw.aggregations.bots.doc_count // 0')\nif [ \"$total\" -gt 0 ]; then headline=$(awk -v b=\"$bots\" -v t=\"$total\" 'BEGIN { printf(\"%.0f%%\", b/t*100) }'); else headline=\"—\"; fi\necho \"bot_activity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"track_total_hits\": true,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"terms\": {\n                \"origin\": [\n                  \"https://github.com/acme-labs/widget.py\",\n                  \"https://github.com/acme-labs/widget.py.git\"\n                ]\n              }\n            },\n            {\n              \"range\": {\n                \"grimoire_creation_date\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"bots\": {\n          \"filter\": {\n            \"bool\": {\n              \"should\": [\n                {\n                  \"term\": {\n                    \"author_bot\": true\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*[bot]*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*-bot\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"bot-*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*github-actions*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*dependabot*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*renovate*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*pre-commit-ci*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*release-please*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*stale*\"\n                  }\n                },\n                {\n                  \"wildcard\": {\n                    \"author_name\": \"*mergify*\"\n                  }\n                }\n              ],\n              \"minimum_should_match\": 1\n            }\n          },\n          \"aggs\": {\n            \"by_bot\": {\n              \"terms\": {\n                \"field\": \"author_name\",\n                \"size\": 10\n              }\n            }\n          }\n        },\n        \"by_month\": {\n          \"date_histogram\": {\n            \"field\": \"grimoire_creation_date\",\n            \"calendar_interval\": \"month\",\n            \"min_doc_count\": 0\n          },\n          \"aggs\": {\n            \"bot_count\": {\n              \"filter\": {\n                \"bool\": {\n                  \"should\": [\n                    {\n                      \"term\": {\n                        \"author_bot\": true\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*[bot]*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*-bot\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"bot-*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*github-actions*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*dependabot*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*renovate*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*pre-commit-ci*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*release-please*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*stale*\"\n                      }\n                    },\n                    {\n                      \"wildcard\": {\n                        \"author_name\": \"*mergify*\"\n                      }\n                    }\n                  ],\n                  \"minimum_should_match\": 1\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1;\n\n  // ── unification ──\n  const total = v1.raw?.hits?.total?.value ?? 0;\n  const bots = v1.raw?.aggregations?.bots?.doc_count ?? 0;\n  const headline = total ? `${Math.round(bots/total*100)}%` : '—';\n  console.log(`bot_activity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'bot_activity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Bot vs human commits on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"track_total_hits\": True,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"terms\": {\n                            \"origin\": [\n                                \"https://github.com/acme-labs/widget.py\",\n                                \"https://github.com/acme-labs/widget.py.git\"\n                            ]\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"grimoire_creation_date\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"bots\": {\n                \"filter\": {\n                    \"bool\": {\n                        \"should\": [\n                            {\n                                \"term\": {\n                                    \"author_bot\": True\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*[bot]*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*-bot\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"bot-*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*github-actions*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*dependabot*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*renovate*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*pre-commit-ci*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*release-please*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*stale*\"\n                                }\n                            },\n                            {\n                                \"wildcard\": {\n                                    \"author_name\": \"*mergify*\"\n                                }\n                            }\n                        ],\n                        \"minimum_should_match\": 1\n                    }\n                },\n                \"aggs\": {\n                    \"by_bot\": {\n                        \"terms\": {\n                            \"field\": \"author_name\",\n                            \"size\": 10\n                        }\n                    }\n                }\n            },\n            \"by_month\": {\n                \"date_histogram\": {\n                    \"field\": \"grimoire_creation_date\",\n                    \"calendar_interval\": \"month\",\n                    \"min_doc_count\": 0\n                },\n                \"aggs\": {\n                    \"bot_count\": {\n                        \"filter\": {\n                            \"bool\": {\n                                \"should\": [\n                                    {\n                                        \"term\": {\n                                            \"author_bot\": True\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*[bot]*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*-bot\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"bot-*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*github-actions*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*dependabot*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*renovate*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*pre-commit-ci*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*release-please*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*stale*\"\n                                        }\n                                    },\n                                    {\n                                        \"wildcard\": {\n                                            \"author_name\": \"*mergify*\"\n                                        }\n                                    }\n                                ],\n                                \"minimum_should_match\": 1\n                            }\n                        }\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1\n\n# ── unification ──\ntotal = v1.get('raw', {}).get('hits', {}).get('total', {}).get('value', 0)\nbots = v1.get('raw', {}).get('aggregations', {}).get('bots', {}).get('doc_count', 0)\nheadline = f'{(bots/total):.0%}' if total else '—'\nprint(f\"bot_activity = {headline}\")"
+   },
+   "secondary": "96 of 937 commits matched a bot pattern",
+   "series": [
+    {
+     "date": "2026-03",
+     "value": 1
+    },
+    {
+     "date": "2026-04",
+     "value": 6
+    },
+    {
+     "date": "2026-05",
+     "value": 12
+    },
+    {
+     "date": "2026-06",
+     "value": 3
+    }
+   ],
+   "series_unit": "bot commits",
+   "slug": "bot_activity",
+   "unavailable": false,
+   "unification": "",
+   "value": "10%",
+   "visual": {
+    "fraction": 0.10245464247598719,
+    "kind": "donut",
+    "tone": "info"
+   }
+  }
+ }
+}

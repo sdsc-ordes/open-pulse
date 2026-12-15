@@ -1,0 +1,440 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: sparql timeout",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "The metadata extractor didn't surface any language for this repo. Re-running enrichment will refresh the triples.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "SPARQL timeout",
+     "mode": null,
+     "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
+     "result_summary": "0 languages",
+     "store": "SPARQL",
+     "title": "Programming languages declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "sparql timeout — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "programming_languages",
+   "unavailable": true,
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Python",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Rust",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Shell",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "languages",
+   "notes": "Snapshot. The current ontology stores languages as a flat set — no per-language size weighting. The CHAOSS 'Programming Language Distribution' spec wants byte-level shares; that's Phase 3 once the extractor emits them.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
+     "result_summary": "3 languages",
+     "store": "SPARQL",
+     "title": "Programming languages declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'programming_languages' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Every detected language for the repo. The metadata extractor\\n# emits one triple per language (no relative-weight data yet),\\n# so this is a presence-set, not a distribution.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?lang WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:programmingLanguage ?lang .\\n}\\nORDER BY ?lang\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"programming_languages = $headline\"",
+    "js": "// Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Programming languages declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`programming_languages = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"programming_languages = {headline}\")"
+   },
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "programming_languages",
+   "unavailable": false,
+   "unification": "",
+   "value": "3",
+   "visual": {
+    "kind": "pill_cloud",
+    "pills": [
+     "Python",
+     "Rust",
+     "Shell"
+    ]
+   }
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Python",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Rust",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Shell",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "languages",
+   "notes": "Snapshot. The current ontology stores languages as a flat set — no per-language size weighting. The CHAOSS 'Programming Language Distribution' spec wants byte-level shares; that's Phase 3 once the extractor emits them.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
+     "result_summary": "3 languages",
+     "store": "SPARQL",
+     "title": "Programming languages declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'programming_languages' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Every detected language for the repo. The metadata extractor\\n# emits one triple per language (no relative-weight data yet),\\n# so this is a presence-set, not a distribution.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?lang WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:programmingLanguage ?lang .\\n}\\nORDER BY ?lang\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"programming_languages = $headline\"",
+    "js": "// Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Programming languages declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`programming_languages = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"programming_languages = {headline}\")"
+   },
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "programming_languages",
+   "unavailable": false,
+   "unification": "",
+   "value": "3",
+   "visual": {
+    "kind": "pill_cloud",
+    "pills": [
+     "Python",
+     "Rust",
+     "Shell"
+    ]
+   }
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no language declared",
+   "notes": "The metadata extractor didn't surface any language for this repo. Re-running enrichment will refresh the triples.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
+     "result_summary": "0 languages",
+     "store": "SPARQL",
+     "title": "Programming languages declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "programming_languages",
+   "unavailable": false,
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Python",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Rust",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Shell",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "languages",
+   "notes": "Snapshot. The current ontology stores languages as a flat set — no per-language size weighting. The CHAOSS 'Programming Language Distribution' spec wants byte-level shares; that's Phase 3 once the extractor emits them.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
+     "result_summary": "3 languages",
+     "store": "SPARQL",
+     "title": "Programming languages declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'programming_languages' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Every detected language for the repo. The metadata extractor\\n# emits one triple per language (no relative-weight data yet),\\n# so this is a presence-set, not a distribution.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?lang WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:programmingLanguage ?lang .\\n}\\nORDER BY ?lang\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"programming_languages = $headline\"",
+    "js": "// Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Programming languages declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`programming_languages = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"programming_languages = {headline}\")"
+   },
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "programming_languages",
+   "unavailable": false,
+   "unification": "",
+   "value": "3",
+   "visual": {
+    "kind": "pill_cloud",
+    "pills": [
+     "Python",
+     "Rust",
+     "Shell"
+    ]
+   }
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Python",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Rust",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Shell",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "languages",
+   "notes": "Snapshot. The current ontology stores languages as a flat set — no per-language size weighting. The CHAOSS 'Programming Language Distribution' spec wants byte-level shares; that's Phase 3 once the extractor emits them.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
+     "result_summary": "3 languages",
+     "store": "SPARQL",
+     "title": "Programming languages declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'programming_languages' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Every detected language for the repo. The metadata extractor\\n# emits one triple per language (no relative-weight data yet),\\n# so this is a presence-set, not a distribution.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?lang WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:programmingLanguage ?lang .\\n}\\nORDER BY ?lang\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"programming_languages = $headline\"",
+    "js": "// Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Programming languages declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`programming_languages = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"programming_languages = {headline}\")"
+   },
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "programming_languages",
+   "unavailable": false,
+   "unification": "",
+   "value": "3",
+   "visual": {
+    "kind": "pill_cloud",
+    "pills": [
+     "Python",
+     "Rust",
+     "Shell"
+    ]
+   }
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no language declared",
+   "notes": "The metadata extractor didn't surface any language for this repo. Re-running enrichment will refresh the triples.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Programming languages declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "programming_languages",
+   "unavailable": false,
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Python",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "languages",
+   "notes": "Snapshot. The current ontology stores languages as a flat set — no per-language size weighting. The CHAOSS 'Programming Language Distribution' spec wants byte-level shares; that's Phase 3 once the extractor emits them.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
+     "result_summary": "1 language",
+     "store": "SPARQL",
+     "title": "Programming languages declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'programming_languages' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Every detected language for the repo. The metadata extractor\\n# emits one triple per language (no relative-weight data yet),\\n# so this is a presence-set, not a distribution.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nSELECT DISTINCT ?lang WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" ;\\n        schema:programmingLanguage ?lang .\\n}\\nORDER BY ?lang\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"programming_languages = $headline\"",
+    "js": "// Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Programming languages declared for acme-labs/widget.py ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`programming_languages = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'programming_languages' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Programming languages declared for acme-labs/widget.py ──\nquery1 = \"\"\"# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"programming_languages = {headline}\")"
+   },
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "programming_languages",
+   "unavailable": false,
+   "unification": "",
+   "value": "1",
+   "visual": {
+    "kind": "pill_cloud",
+    "pills": [
+     "Python"
+    ]
+   }
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no language declared",
+   "notes": "The metadata extractor didn't surface any language for this repo. Re-running enrichment will refresh the triples.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Programming languages declared for acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "programming_languages",
+   "unavailable": false,
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
+   "value": "—",
+   "visual": null
+  }
+ }
+}

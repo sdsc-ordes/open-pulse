@@ -1,0 +1,958 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: opensearch connection refused",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "GrimoireLab hasn't indexed pull-request/issue traffic for this repo. The query above is what we'd run once github_*_enriched starts receiving documents.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": "opensearch connection refused — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "first_response",
+   "unavailable": true,
+   "unification": "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median response (last 90 days)",
+   "notes": "Median hours from PR/issue creation to the first comment by someone other than the author (bot comments excluded). GrimoireLab precomputes the per-document value; we just ask for the percentile.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "57 responses · P50 5.2 h · P90 71.5 h",
+     "store": "OpenSearch",
+     "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'first_response' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"median_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_0\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention_without_bot\"\n          }\n        }\n      },\n      \"median_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_1\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention\"\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.median_0.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f h\", v) }'); else headline=\"—\"; fi\necho \"first_response = $headline\"",
+    "js": "// Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"median_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_0\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention_without_bot\"\n            }\n          }\n        },\n        \"median_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_1\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention\"\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.median_0?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} h` : '—';\n  console.log(`first_response = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"median_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_0\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention_without_bot\"\n                    }\n                }\n            },\n            \"median_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_1\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention\"\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('median_0', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} h' if v1 else '—'\nprint(f\"first_response = {headline}\")"
+   },
+   "secondary": "57 responses · P90 71.5 h",
+   "series": [],
+   "series_unit": "events",
+   "slug": "first_response",
+   "unavailable": false,
+   "unification": "",
+   "value": "5.2 h",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2024-06-15T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median response (last 2 years)",
+   "notes": "Median hours from PR/issue creation to the first comment by someone other than the author (bot comments excluded). GrimoireLab precomputes the per-document value; we just ask for the percentile.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "57 responses · P50 5.2 h · P90 71.5 h",
+     "store": "OpenSearch",
+     "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2024-06-15"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'first_response' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2024-06-15T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"median_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_0\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention_without_bot\"\n          }\n        }\n      },\n      \"median_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_1\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention\"\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.median_0.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f h\", v) }'); else headline=\"—\"; fi\necho \"first_response = $headline\"",
+    "js": "// Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2024-06-15 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2024-06-15T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"median_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_0\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention_without_bot\"\n            }\n          }\n        },\n        \"median_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_1\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention\"\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.median_0?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} h` : '—';\n  console.log(`first_response = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2024-06-15 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2024-06-15T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"median_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_0\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention_without_bot\"\n                    }\n                }\n            },\n            \"median_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_1\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention\"\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('median_0', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} h' if v1 else '—'\nprint(f\"first_response = {headline}\")"
+   },
+   "secondary": "57 responses · P90 71.5 h",
+   "series": [],
+   "series_unit": "events",
+   "slug": "first_response",
+   "unavailable": false,
+   "unification": "",
+   "value": "5.2 h",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no responses in window",
+   "notes": "No github documents in the window carried a time_to_first_attention_without_bot value — either no PRs/issues opened, or none have been responded to yet.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "0 responses, no percentile available",
+     "store": "OpenSearch",
+     "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "first_response",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median response (last 90 days)",
+   "notes": "Median hours from PR/issue creation to the first comment by someone other than the author (bot comments excluded). GrimoireLab precomputes the per-document value; we just ask for the percentile.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "57 responses · P50 5.2 h · P90 71.5 h",
+     "store": "OpenSearch",
+     "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'first_response' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"median_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_0\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention_without_bot\"\n          }\n        }\n      },\n      \"median_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_1\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention\"\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.median_0.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f h\", v) }'); else headline=\"—\"; fi\necho \"first_response = $headline\"",
+    "js": "// Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"median_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_0\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention_without_bot\"\n            }\n          }\n        },\n        \"median_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_1\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention\"\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.median_0?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} h` : '—';\n  console.log(`first_response = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"median_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_0\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention_without_bot\"\n                    }\n                }\n            },\n            \"median_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_1\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention\"\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('median_0', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} h' if v1 else '—'\nprint(f\"first_response = {headline}\")"
+   },
+   "secondary": "57 responses · P90 71.5 h",
+   "series": [],
+   "series_unit": "events",
+   "slug": "first_response",
+   "unavailable": false,
+   "unification": "",
+   "value": "5.2 h",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "GrimoireLab hasn't indexed pull-request/issue traffic for this repo. The query above is what we'd run once github_*_enriched starts receiving documents.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "first_response",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no data",
+   "notes": "GrimoireLab hasn't indexed pull-request/issue traffic for this repo. The query above is what we'd run once github_*_enriched starts receiving documents.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": "OpenSearch unreachable or github index empty",
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "no response",
+     "store": "OpenSearch",
+     "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "first_response",
+   "unavailable": false,
+   "unification": "P50 of GrimoireLab's pre-computed `time_to_first_attention_without_bot` enrichment via an **OpenSearch** percentiles agg.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median response (last 90 days)",
+   "notes": "Median hours from PR/issue creation to the first comment by someone other than the author (bot comments excluded). GrimoireLab precomputes the per-document value; we just ask for the percentile.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "4 responses, no percentile available",
+     "store": "OpenSearch",
+     "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'first_response' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"median_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_0\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention_without_bot\"\n          }\n        }\n      },\n      \"median_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_1\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention\"\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.median_0.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f h\", v) }'); else headline=\"—\"; fi\necho \"first_response = $headline\"",
+    "js": "// Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"median_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_0\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention_without_bot\"\n            }\n          }\n        },\n        \"median_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_1\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention\"\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.median_0?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} h` : '—';\n  console.log(`first_response = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"median_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_0\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention_without_bot\"\n                    }\n                }\n            },\n            \"median_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_1\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention\"\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('median_0', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} h' if v1 else '—'\nprint(f\"first_response = {headline}\")"
+   },
+   "secondary": "4 responses",
+   "series": [],
+   "series_unit": "events",
+   "slug": "first_response",
+   "unavailable": false,
+   "unification": "",
+   "value": "6.8 h",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "opensearch",
+    "body": {
+     "aggs": {
+      "count_0": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention_without_bot"
+        }
+       }
+      },
+      "count_1": {
+       "filter": {
+        "exists": {
+         "field": "time_to_first_attention"
+        }
+       }
+      },
+      "median_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "median_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         50
+        ]
+       }
+      },
+      "p90_0": {
+       "percentiles": {
+        "field": "time_to_first_attention_without_bot",
+        "percents": [
+         90
+        ]
+       }
+      },
+      "p90_1": {
+       "percentiles": {
+        "field": "time_to_first_attention",
+        "percents": [
+         90
+        ]
+       }
+      }
+     },
+     "query": {
+      "bool": {
+       "must": [
+        {
+         "term": {
+          "origin": "https://github.com/acme-labs/widget.py"
+         }
+        },
+        {
+         "range": {
+          "created_at": {
+           "gte": "2026-03-17T12:00:00+00:00"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "size": 0
+    },
+    "path": "/github_*_enriched/_search"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "median response (last 90 days)",
+   "notes": "Median hours from PR/issue creation to the first comment by someone other than the author (bot comments excluded). GrimoireLab precomputes the per-document value; we just ask for the percentile.",
+   "queries": [
+    {
+     "engine": "opensearch",
+     "error": null,
+     "mode": "dsl",
+     "query": "{\n  \"size\": 0,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"range\": {\n            \"created_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"median_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_0\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention_without_bot\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_0\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention_without_bot\"\n        }\n      }\n    },\n    \"median_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          50\n        ]\n      }\n    },\n    \"p90_1\": {\n      \"percentiles\": {\n        \"field\": \"time_to_first_attention\",\n        \"percents\": [\n          90\n        ]\n      }\n    },\n    \"count_1\": {\n      \"filter\": {\n        \"exists\": {\n          \"field\": \"time_to_first_attention\"\n        }\n      }\n    }\n  }\n}",
+     "result_summary": "57 responses · P50 5.2 h · P90 71.5 h",
+     "store": "OpenSearch",
+     "title": "P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'first_response' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1=$(cat <<'__BODY__'\n{\n  \"mode\": \"dsl\",\n  \"query\": {\n    \"size\": 0,\n    \"query\": {\n      \"bool\": {\n        \"must\": [\n          {\n            \"term\": {\n              \"origin\": \"https://github.com/acme-labs/widget.py\"\n            }\n          },\n          {\n            \"range\": {\n              \"created_at\": {\n                \"gte\": \"2026-03-17T12:00:00+00:00\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"aggs\": {\n      \"median_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_0\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention_without_bot\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_0\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention_without_bot\"\n          }\n        }\n      },\n      \"median_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            50\n          ]\n        }\n      },\n      \"p90_1\": {\n        \"percentiles\": {\n          \"field\": \"time_to_first_attention\",\n          \"percents\": [\n            90\n          ]\n        }\n      },\n      \"count_1\": {\n        \"filter\": {\n          \"exists\": {\n            \"field\": \"time_to_first_attention\"\n          }\n        }\n      }\n    }\n  }\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/opensearch/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '.raw.aggregations.median_0.values.\"50.0\" // 0')\n\n# ── unification ──\nif [ \"$v1\" != \"null\" ] && [ \"$v1\" != \"0\" ]; then headline=$(awk -v v=\"$v1\" 'BEGIN { printf(\"%.1f h\", v) }'); else headline=\"—\"; fi\necho \"first_response = $headline\"",
+    "js": "// Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\n  const r1 = await post(\"/api/databases/opensearch/query\",\n  {\n    \"mode\": \"dsl\",\n    \"query\": {\n      \"size\": 0,\n      \"query\": {\n        \"bool\": {\n          \"must\": [\n            {\n              \"term\": {\n                \"origin\": \"https://github.com/acme-labs/widget.py\"\n              }\n            },\n            {\n              \"range\": {\n                \"created_at\": {\n                  \"gte\": \"2026-03-17T12:00:00+00:00\"\n                }\n              }\n            }\n          ]\n        }\n      },\n      \"aggs\": {\n        \"median_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_0\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention_without_bot\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_0\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention_without_bot\"\n            }\n          }\n        },\n        \"median_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              50\n            ]\n          }\n        },\n        \"p90_1\": {\n          \"percentiles\": {\n            \"field\": \"time_to_first_attention\",\n            \"percents\": [\n              90\n            ]\n          }\n        },\n        \"count_1\": {\n          \"filter\": {\n            \"exists\": {\n              \"field\": \"time_to_first_attention\"\n            }\n          }\n        }\n      }\n    }\n  });\n  const v1 = r1.raw?.aggregations?.median_0?.values?.['50.0'] ?? 0;\n\n  // ── unification ──\n  const headline = v1 ? `${v1.toFixed(1)} h` : '—';\n  console.log(`first_response = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'first_response' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: P50/P90 time to first response on https://github.com/acme-labs/widget.py since 2026-03-17 ──\nbody1 = {\n    \"mode\": \"dsl\",\n    \"query\": {\n        \"size\": 0,\n        \"query\": {\n            \"bool\": {\n                \"must\": [\n                    {\n                        \"term\": {\n                            \"origin\": \"https://github.com/acme-labs/widget.py\"\n                        }\n                    },\n                    {\n                        \"range\": {\n                            \"created_at\": {\n                                \"gte\": \"2026-03-17T12:00:00+00:00\"\n                            }\n                        }\n                    }\n                ]\n            }\n        },\n        \"aggs\": {\n            \"median_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_0\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention_without_bot\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_0\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention_without_bot\"\n                    }\n                }\n            },\n            \"median_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        50\n                    ]\n                }\n            },\n            \"p90_1\": {\n                \"percentiles\": {\n                    \"field\": \"time_to_first_attention\",\n                    \"percents\": [\n                        90\n                    ]\n                }\n            },\n            \"count_1\": {\n                \"filter\": {\n                    \"exists\": {\n                        \"field\": \"time_to_first_attention\"\n                    }\n                }\n            }\n        }\n    }\n}\nr1 = post('/api/databases/opensearch/query', body1)\nv1 = r1.get('raw', {}).get('aggregations', {}).get('median_0', {}).get('values', {}).get('50.0')\n\n# ── unification ──\nheadline = f'{v1:.1f} h' if v1 else '—'\nprint(f\"first_response = {headline}\")"
+   },
+   "secondary": "57 responses · P90 71.5 h",
+   "series": [],
+   "series_unit": "events",
+   "slug": "first_response",
+   "unavailable": false,
+   "unification": "",
+   "value": "5.2 h",
+   "visual": null
+  }
+ }
+}

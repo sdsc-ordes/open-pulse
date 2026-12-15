@@ -1,0 +1,487 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: sparql timeout",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "No contributor of this repo owns or contributes to any other repo whose owner is an ``org:Organization``. For a personal-account repo with no cross-org contribution, this is the expected zero.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "SPARQL timeout",
+     "mode": null,
+     "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
+     "result_summary": "0 distinct organisations",
+     "store": "SPARQL",
+     "title": "Distinct ownership orgs reachable from acme-labs/widget.py contributors"
+    }
+   ],
+   "recipes": null,
+   "secondary": "sparql timeout — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "org_diversity",
+   "unavailable": true,
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Acme Labs",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "EPFL",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "SDSC",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "ETH Zurich",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "CERN",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Open Widgets",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Zeta Org",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "ownership orgs reachable",
+   "notes": "Snapshot. Counts distinct ``org:Organization`` entities that own any repository the contributors of *this* repo also work on. CHAOSS reads this as a sustainability signal: a high number = the project's contributor base spans many GitHub organisations.\n\nUses **Path 1** (ownership) only — the affiliation chain via ``org:hasMembership`` produced noisier counts because self-declared institutional names are not yet canonicalised upstream.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
+     "result_summary": "7 distinct organisations",
+     "store": "SPARQL",
+     "title": "Distinct ownership orgs reachable from acme-labs/widget.py contributors"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'org_diversity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Path 1 \\u2014 pure ``pulse:ownedBy`` ownership chain.\\n# Each contributor of THIS repo contributes to other repos\\n# too; each of those other repos has an org:Organization\\n# owner (clean GitHub handle, no duplicates). Count distinct.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX org:    <http://www.w3.org/ns/org#>\\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?c1 .\\n  ?c1 pulse:contributionTo ?repo .\\n  ?person pulse:hasContribution ?c2 .\\n  ?c2 pulse:contributionTo ?otherRepo .\\n  ?otherRepo pulse:ownedBy ?org .\\n  ?org a org:Organization ;\\n       schema:name ?orgName .\\n}\\nGROUP BY ?orgName\\nORDER BY DESC(?n) ?orgName\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"org_diversity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Path 1 — pure \\`\\`pulse:ownedBy\\`\\` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`org_diversity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nquery1 = \"\"\"# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"org_diversity = {headline}\")"
+   },
+   "secondary": "Acme Labs, EPFL, SDSC, ETH Zurich, CERN, +2",
+   "series": [],
+   "series_unit": "events",
+   "slug": "org_diversity",
+   "unavailable": false,
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`. Ignores self-declared affiliations (Path 2) until upstream name-canonicalisation lands.",
+   "value": "7",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Acme Labs",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "EPFL",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "SDSC",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "ETH Zurich",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "CERN",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Open Widgets",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Zeta Org",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "ownership orgs reachable",
+   "notes": "Snapshot. Counts distinct ``org:Organization`` entities that own any repository the contributors of *this* repo also work on. CHAOSS reads this as a sustainability signal: a high number = the project's contributor base spans many GitHub organisations.\n\nUses **Path 1** (ownership) only — the affiliation chain via ``org:hasMembership`` produced noisier counts because self-declared institutional names are not yet canonicalised upstream.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
+     "result_summary": "7 distinct organisations",
+     "store": "SPARQL",
+     "title": "Distinct ownership orgs reachable from acme-labs/widget.py contributors"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'org_diversity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Path 1 \\u2014 pure ``pulse:ownedBy`` ownership chain.\\n# Each contributor of THIS repo contributes to other repos\\n# too; each of those other repos has an org:Organization\\n# owner (clean GitHub handle, no duplicates). Count distinct.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX org:    <http://www.w3.org/ns/org#>\\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?c1 .\\n  ?c1 pulse:contributionTo ?repo .\\n  ?person pulse:hasContribution ?c2 .\\n  ?c2 pulse:contributionTo ?otherRepo .\\n  ?otherRepo pulse:ownedBy ?org .\\n  ?org a org:Organization ;\\n       schema:name ?orgName .\\n}\\nGROUP BY ?orgName\\nORDER BY DESC(?n) ?orgName\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"org_diversity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Path 1 — pure \\`\\`pulse:ownedBy\\`\\` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`org_diversity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nquery1 = \"\"\"# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"org_diversity = {headline}\")"
+   },
+   "secondary": "Acme Labs, EPFL, SDSC, ETH Zurich, CERN, +2",
+   "series": [],
+   "series_unit": "events",
+   "slug": "org_diversity",
+   "unavailable": false,
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`. Ignores self-declared affiliations (Path 2) until upstream name-canonicalisation lands.",
+   "value": "7",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no organisations reachable",
+   "notes": "No contributor of this repo owns or contributes to any other repo whose owner is an ``org:Organization``. For a personal-account repo with no cross-org contribution, this is the expected zero.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
+     "result_summary": "0 distinct organisations",
+     "store": "SPARQL",
+     "title": "Distinct ownership orgs reachable from acme-labs/widget.py contributors"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "org_diversity",
+   "unavailable": false,
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Acme Labs",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "EPFL",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "SDSC",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "ETH Zurich",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "CERN",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Open Widgets",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Zeta Org",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "ownership orgs reachable",
+   "notes": "Snapshot. Counts distinct ``org:Organization`` entities that own any repository the contributors of *this* repo also work on. CHAOSS reads this as a sustainability signal: a high number = the project's contributor base spans many GitHub organisations.\n\nUses **Path 1** (ownership) only — the affiliation chain via ``org:hasMembership`` produced noisier counts because self-declared institutional names are not yet canonicalised upstream.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
+     "result_summary": "7 distinct organisations",
+     "store": "SPARQL",
+     "title": "Distinct ownership orgs reachable from acme-labs/widget.py contributors"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'org_diversity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Path 1 \\u2014 pure ``pulse:ownedBy`` ownership chain.\\n# Each contributor of THIS repo contributes to other repos\\n# too; each of those other repos has an org:Organization\\n# owner (clean GitHub handle, no duplicates). Count distinct.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX org:    <http://www.w3.org/ns/org#>\\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?c1 .\\n  ?c1 pulse:contributionTo ?repo .\\n  ?person pulse:hasContribution ?c2 .\\n  ?c2 pulse:contributionTo ?otherRepo .\\n  ?otherRepo pulse:ownedBy ?org .\\n  ?org a org:Organization ;\\n       schema:name ?orgName .\\n}\\nGROUP BY ?orgName\\nORDER BY DESC(?n) ?orgName\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"org_diversity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Path 1 — pure \\`\\`pulse:ownedBy\\`\\` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`org_diversity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nquery1 = \"\"\"# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"org_diversity = {headline}\")"
+   },
+   "secondary": "Acme Labs, EPFL, SDSC, ETH Zurich, CERN, +2",
+   "series": [],
+   "series_unit": "events",
+   "slug": "org_diversity",
+   "unavailable": false,
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`. Ignores self-declared affiliations (Path 2) until upstream name-canonicalisation lands.",
+   "value": "7",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Acme Labs",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "EPFL",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "SDSC",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "ETH Zurich",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "CERN",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Open Widgets",
+     "source": "SPARQL"
+    },
+    {
+     "detail": "",
+     "label": "Zeta Org",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "ownership orgs reachable",
+   "notes": "Snapshot. Counts distinct ``org:Organization`` entities that own any repository the contributors of *this* repo also work on. CHAOSS reads this as a sustainability signal: a high number = the project's contributor base spans many GitHub organisations.\n\nUses **Path 1** (ownership) only — the affiliation chain via ``org:hasMembership`` produced noisier counts because self-declared institutional names are not yet canonicalised upstream.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
+     "result_summary": "7 distinct organisations",
+     "store": "SPARQL",
+     "title": "Distinct ownership orgs reachable from acme-labs/widget.py contributors"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'org_diversity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Path 1 \\u2014 pure ``pulse:ownedBy`` ownership chain.\\n# Each contributor of THIS repo contributes to other repos\\n# too; each of those other repos has an org:Organization\\n# owner (clean GitHub handle, no duplicates). Count distinct.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX org:    <http://www.w3.org/ns/org#>\\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?c1 .\\n  ?c1 pulse:contributionTo ?repo .\\n  ?person pulse:hasContribution ?c2 .\\n  ?c2 pulse:contributionTo ?otherRepo .\\n  ?otherRepo pulse:ownedBy ?org .\\n  ?org a org:Organization ;\\n       schema:name ?orgName .\\n}\\nGROUP BY ?orgName\\nORDER BY DESC(?n) ?orgName\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"org_diversity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Path 1 — pure \\`\\`pulse:ownedBy\\`\\` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`org_diversity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nquery1 = \"\"\"# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"org_diversity = {headline}\")"
+   },
+   "secondary": "Acme Labs, EPFL, SDSC, ETH Zurich, CERN, +2",
+   "series": [],
+   "series_unit": "events",
+   "slug": "org_diversity",
+   "unavailable": false,
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`. Ignores self-declared affiliations (Path 2) until upstream name-canonicalisation lands.",
+   "value": "7",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no organisations reachable",
+   "notes": "No contributor of this repo owns or contributes to any other repo whose owner is an ``org:Organization``. For a personal-account repo with no cross-org contribution, this is the expected zero.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Distinct ownership orgs reachable from acme-labs/widget.py contributors"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "org_diversity",
+   "unavailable": false,
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "detail": "",
+     "label": "Acme Labs",
+     "source": "SPARQL"
+    }
+   ],
+   "headline_tone": null,
+   "label": "ownership orgs reachable",
+   "notes": "Snapshot. Counts distinct ``org:Organization`` entities that own any repository the contributors of *this* repo also work on. CHAOSS reads this as a sustainability signal: a high number = the project's contributor base spans many GitHub organisations.\n\nUses **Path 1** (ownership) only — the affiliation chain via ``org:hasMembership`` produced noisier counts because self-declared institutional names are not yet canonicalised upstream.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "mode": null,
+     "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
+     "result_summary": "1 distinct organisation",
+     "store": "SPARQL",
+     "title": "Distinct ownership orgs reachable from acme-labs/widget.py contributors"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'org_diversity' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# Path 1 \\u2014 pure ``pulse:ownedBy`` ownership chain.\\n# Each contributor of THIS repo contributes to other repos\\n# too; each of those other repos has an org:Organization\\n# owner (clean GitHub handle, no duplicates). Count distinct.\\nPREFIX schema: <http://schema.org/>\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX org:    <http://www.w3.org/ns/org#>\\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\\n  ?repo pulse:githubRepositoryHandle \\\"acme-labs/widget.py\\\" .\\n  ?person pulse:hasContribution ?c1 .\\n  ?c1 pulse:contributionTo ?repo .\\n  ?person pulse:hasContribution ?c2 .\\n  ?c2 pulse:contributionTo ?otherRepo .\\n  ?otherRepo pulse:ownedBy ?org .\\n  ?org a org:Organization ;\\n       schema:name ?orgName .\\n}\\nGROUP BY ?orgName\\nORDER BY DESC(?n) ?orgName\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$(echo \"$v1\" | jq length)\necho \"org_diversity = $headline\"",
+    "js": "// Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# Path 1 — pure \\`\\`pulse:ownedBy\\`\\` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName`,\n  });\n  const v1 = (r1.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1.length;\n  console.log(`org_diversity = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'org_diversity' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Distinct ownership orgs reachable from acme-labs/widget.py contributors ──\nquery1 = \"\"\"# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = [row[0] for row in r1.get('rows', [])]\n\n# ── unification ──\nheadline = len(v1)\nprint(f\"org_diversity = {headline}\")"
+   },
+   "secondary": "Acme Labs",
+   "series": [],
+   "series_unit": "events",
+   "slug": "org_diversity",
+   "unavailable": false,
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`. Ignores self-declared affiliations (Path 2) until upstream name-canonicalisation lands.",
+   "value": "1",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no organisations reachable",
+   "notes": "No contributor of this repo owns or contributes to any other repo whose owner is an ``org:Organization``. For a personal-account repo with no cross-org contribution, this is the expected zero.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "mode": null,
+     "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Distinct ownership orgs reachable from acme-labs/widget.py contributors"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "org_diversity",
+   "unavailable": false,
+   "unification": "Distinct organisations reachable from the repo's contributors via the **Path-1** ownership chain: `Contributor → other repos they touch → pulse:ownedBy → Org`.",
+   "value": "—",
+   "visual": null
+  }
+ }
+}

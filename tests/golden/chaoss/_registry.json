@@ -1,0 +1,735 @@
+{
+ "metric_sources": {
+  "absence_factor": [
+   "GrimoireLab"
+  ],
+  "academic_impact": [
+   "SPARQL"
+  ],
+  "activity_dates": [
+   "GrimoireLab"
+  ],
+  "bot_activity": [
+   "GrimoireLab"
+  ],
+  "burstiness": [
+   "GrimoireLab"
+  ],
+  "closure_ratio": [
+   "GrimoireLab"
+  ],
+  "code_lines": [
+   "GrimoireLab"
+  ],
+  "committers": [
+   "GrimoireLab"
+  ],
+  "contributors": [
+   "Neo4j",
+   "SPARQL",
+   "GrimoireLab"
+  ],
+  "cr_accepted": [
+   "GrimoireLab"
+  ],
+  "cr_declined": [
+   "GrimoireLab"
+  ],
+  "cr_duration": [
+   "GrimoireLab"
+  ],
+  "cr_reviews": [
+   "GrimoireLab"
+  ],
+  "docs_discoverability": [
+   "GitHub index"
+  ],
+  "first_response": [
+   "GrimoireLab"
+  ],
+  "inactive_contributors": [
+   "GrimoireLab"
+  ],
+  "issue_resolution": [
+   "GrimoireLab"
+  ],
+  "issue_response_time": [
+   "GrimoireLab"
+  ],
+  "issues_active": [
+   "GrimoireLab"
+  ],
+  "issues_closed": [
+   "GrimoireLab"
+  ],
+  "issues_new": [
+   "GrimoireLab"
+  ],
+  "license_coverage": [
+   "GitHub index"
+  ],
+  "licenses_declared": [
+   "SPARQL"
+  ],
+  "new_contributors": [
+   "SPARQL",
+   "GrimoireLab"
+  ],
+  "occasional_contributors": [
+   "GrimoireLab"
+  ],
+  "org_diversity": [
+   "SPARQL"
+  ],
+  "pr_time_to_close": [
+   "GrimoireLab"
+  ],
+  "programming_languages": [
+   "SPARQL"
+  ],
+  "project_demographics": [
+   "GrimoireLab"
+  ],
+  "project_popularity": [
+   "Neo4j",
+   "SPARQL"
+  ],
+  "release_frequency": [
+   "SPARQL"
+  ],
+  "self_merge": [
+   "GrimoireLab"
+  ],
+  "technical_fork": [
+   "Neo4j",
+   "SPARQL"
+  ],
+  "test_coverage": [
+   "SPARQL",
+   "GitHub index"
+  ],
+  "upstream_dependencies": [
+   "Neo4j"
+  ]
+ },
+ "order": [
+  "contributors",
+  "new_contributors",
+  "technical_fork",
+  "licenses_declared",
+  "academic_impact",
+  "project_popularity",
+  "programming_languages",
+  "activity_dates",
+  "closure_ratio",
+  "org_diversity",
+  "first_response",
+  "issue_resolution",
+  "self_merge",
+  "burstiness",
+  "absence_factor",
+  "project_demographics",
+  "bot_activity",
+  "issues_new",
+  "issues_active",
+  "issues_closed",
+  "cr_reviews",
+  "code_lines",
+  "inactive_contributors",
+  "occasional_contributors",
+  "cr_accepted",
+  "cr_declined",
+  "cr_duration",
+  "pr_time_to_close",
+  "upstream_dependencies",
+  "docs_discoverability",
+  "license_coverage",
+  "release_frequency",
+  "test_coverage",
+  "committers",
+  "issue_response_time"
+ ],
+ "source_blurb": {
+  "GitHub index": "Repository metadata from the crawler's GitHub index (DuckDB).",
+  "GrimoireLab": "Aggregations over the GrimoireLab git / GitHub enriched indices in OpenSearch.",
+  "Neo4j": "Property-graph queries (Cypher) over the crawler's repo / user / org graph.",
+  "SPARQL": "RDF queries against the Oxigraph triple store (schema.org + the OpenPulse ontology)."
+ },
+ "source_columns": [
+  "Neo4j",
+  "SPARQL",
+  "GrimoireLab",
+  "GitHub index"
+ ],
+ "specs": {
+  "absence_factor": {
+   "agg": "median",
+   "agg_label": "median of repository absence factors (not a project-wide absence factor)",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Contributor",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-contributor-absence-factor/",
+   "compute": "_metric_absence_factor",
+   "description": "The 'bus factor' — smallest N contributors whose combined commits make up at least 50 % of the project's total. Low values flag a sustainability risk.",
+   "is_time_based": true,
+   "name": "Contributor Absence Factor",
+   "question": "Does the project depend on a few people?",
+   "slug": "absence_factor",
+   "value_kind": "score"
+  },
+  "academic_impact": {
+   "agg": "sum",
+   "agg_label": "sum across repositories (papers by people active in several repositories are counted more than once)",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-academic-open-source-project-impact/",
+   "compute": "_metric_academic_impact",
+   "description": "Proxy via the SPARQL graph: scholarly articles whose authors also have a pulse:hasContribution to this repo. No RAG / vector search — fully reproducible by hand from the /databases console.",
+   "is_time_based": false,
+   "name": "Academic OS Project Impact",
+   "question": "How much does the software influence academic outputs?",
+   "slug": "academic_impact",
+   "value_kind": "distinct_count"
+  },
+  "activity_dates": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Lifecycle",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-activity-dates-and-times/",
+   "compute": "_metric_activity_dates",
+   "description": "Monthly commit histogram from GrimoireLab. The card renders it as an inline sparkline so you can see steady vs bursty activity at a glance.",
+   "is_time_based": true,
+   "name": "Activity Dates and Times",
+   "question": "What is the engagement pattern?",
+   "slug": "activity_dates",
+   "value_kind": "count"
+  },
+  "bot_activity": {
+   "agg": "weighted_ratio",
+   "agg_label": "bot commits ÷ all commits, pooled across repositories",
+   "agg_numeric": "ratio_of",
+   "agg_unit": "ratio",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-bot-activity/",
+   "compute": "_metric_bot_activity",
+   "description": "Share of commits authored by recognised bots (dependabot, renovate, github-actions, *[bot]*, …). High is not bad — it usually means active automation — but it distorts raw commit counts.",
+   "is_time_based": true,
+   "name": "Bot Activity",
+   "question": "How much of the activity is automated?",
+   "slug": "bot_activity",
+   "value_kind": "ratio"
+  },
+  "burstiness": {
+   "agg": "median",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "score",
+   "category": "Lifecycle",
+   "chaoss_level": "Phase 2 · Would-like-to-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-burstiness/",
+   "compute": "_metric_burstiness",
+   "description": "B = (σ − μ) / (σ + μ) on inter-arrival days between commits — Goh & Barabási's burstiness measure. −1 = strictly periodic; 0 = Poisson-like random; +1 = heavy bursts with long silences between them.",
+   "is_time_based": true,
+   "name": "Burstiness",
+   "question": "Is contribution steady or in bursts?",
+   "slug": "burstiness",
+   "value_kind": "score"
+  },
+  "closure_ratio": {
+   "agg": "weighted_ratio",
+   "agg_label": "closed PRs ÷ all PRs, pooled across repositories",
+   "agg_numeric": "ratio_of",
+   "agg_unit": "ratio",
+   "category": "Lifecycle",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-change-request-closure-ratio/",
+   "compute": "_metric_closure_ratio",
+   "description": "Closed / total pull requests in the window, with merged vs simply-closed broken out in the secondary line — tells an active-reviewers project from a stalled one.",
+   "is_time_based": true,
+   "name": "Change Request Closure Ratio",
+   "question": "Are pull requests being acted on?",
+   "slug": "closure_ratio",
+   "value_kind": "ratio"
+  },
+  "code_lines": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Software",
+   "chaoss_level": "Phase 2 · Would-like-to-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-code-changes-lines/",
+   "compute": "_metric_code_lines",
+   "description": "Sum of lines added and removed across commits in the window, with the file-change count surfaced as secondary.",
+   "is_time_based": true,
+   "name": "Code Changes Lines",
+   "question": "How much code is being touched?",
+   "slug": "code_lines",
+   "value_kind": "count"
+  },
+  "committers": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Contributor",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-committers/",
+   "compute": "_metric_committers",
+   "description": "Distinct people who committed code in the window (deduplicated committer identities). Narrower than Contributors — counts who landed the commit, not every patch author.",
+   "is_time_based": true,
+   "name": "Committers",
+   "question": "Who landed code recently?",
+   "slug": "committers",
+   "value_kind": "distinct_count"
+  },
+  "contributors": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Contributor",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-contributors/",
+   "compute": "_metric_contributors",
+   "description": "Distinct people who contributed to the repository. Computed against all three stores so the page exposes both the windowed view (OpenSearch / SPARQL) and the all-time graph view (Neo4j).",
+   "is_time_based": true,
+   "name": "Contributors",
+   "question": "Is there a community at all?",
+   "slug": "contributors",
+   "value_kind": "distinct_count"
+  },
+  "cr_accepted": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Lifecycle",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-change-request-accepted/",
+   "compute": "_metric_cr_accepted",
+   "description": "Merged pull requests in the window. The acceptance half of `closure_ratio`; pair with `cr_declined` to read the merge-vs-reject split.",
+   "is_time_based": true,
+   "name": "Change Request Accepted",
+   "question": "How many PRs shipped?",
+   "slug": "cr_accepted",
+   "value_kind": "count"
+  },
+  "cr_declined": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Lifecycle",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-change-request-declined/",
+   "compute": "_metric_cr_declined",
+   "description": "Pull requests closed without merging — explicit rejections or stale work cleaned up by maintainers.",
+   "is_time_based": true,
+   "name": "Change Request Declined",
+   "question": "How many PRs were rejected?",
+   "slug": "cr_declined",
+   "value_kind": "count"
+  },
+  "cr_duration": {
+   "agg": "median",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "d",
+   "category": "Lifecycle",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-change-request-duration/",
+   "compute": "_metric_cr_duration",
+   "description": "Median days from PR creation to merge for PRs that merged in the window. Acceptance-speed view.",
+   "is_time_based": true,
+   "name": "Change Request Duration",
+   "question": "How fast do PRs that ship actually ship?",
+   "slug": "cr_duration",
+   "value_kind": "duration"
+  },
+  "cr_reviews": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Lifecycle",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-change-request-reviews/",
+   "compute": "_metric_cr_reviews",
+   "description": "Pull requests that received at least one non-bot review comment in the window. Pair with self_merge to read the code-review culture.",
+   "is_time_based": true,
+   "name": "Change Request Reviews",
+   "question": "Is work being reviewed before it lands?",
+   "slug": "cr_reviews",
+   "value_kind": "count"
+  },
+  "docs_discoverability": {
+   "agg": "mean",
+   "agg_label": "mean share of documentation signals present per repository",
+   "agg_numeric": "fraction",
+   "agg_unit": "ratio",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-documentation-discoverability/",
+   "compute": "_metric_docs_discoverability",
+   "description": "Scores four discoverability signals from the GME-extracted metadata — a README, a homepage / docs link, a wiki, and a GitHub Pages site.",
+   "is_time_based": false,
+   "name": "Documentation Discoverability",
+   "question": "Can a newcomer find the docs?",
+   "slug": "docs_discoverability",
+   "value_kind": "score"
+  },
+  "first_response": {
+   "agg": "median",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "h",
+   "category": "Lifecycle",
+   "chaoss_level": "Phase 2 · Would-like-to-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-time-to-first-response/",
+   "compute": "_metric_first_response",
+   "description": "Median hours from PR / issue creation to the first non-bot, non-author comment. Uses GrimoireLab's precomputed ``time_to_first_attention_without_bot``.",
+   "is_time_based": true,
+   "name": "Time to First Response",
+   "question": "How quickly does the project respond?",
+   "slug": "first_response",
+   "value_kind": "duration"
+  },
+  "inactive_contributors": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Contributor",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-inactive-contributors/",
+   "compute": "_metric_inactive_contributors",
+   "description": "Distinct people who *have* contributed to the repo at some point but whose most recent commit predates the selected window. Pair with `contributors` for the active side of the same ledger.",
+   "is_time_based": true,
+   "name": "Inactive Contributors",
+   "question": "Who has stopped contributing?",
+   "slug": "inactive_contributors",
+   "value_kind": "distinct_count"
+  },
+  "issue_resolution": {
+   "agg": "median",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "d",
+   "category": "Lifecycle",
+   "chaoss_level": "Phase 2 · Would-like-to-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-issue-resolution-duration/",
+   "compute": "_metric_issue_resolution",
+   "description": "Median days from issue creation to close (PRs excluded). Uses GrimoireLab's ``time_open_days`` enrichment so the answer stays consistent across GitHub backends.",
+   "is_time_based": true,
+   "name": "Issue Resolution Duration",
+   "question": "How long do issues stay open?",
+   "slug": "issue_resolution",
+   "value_kind": "duration"
+  },
+  "issue_response_time": {
+   "agg": "median",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "h",
+   "category": "Lifecycle",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-issue-response-time/",
+   "compute": "_metric_issue_response_time",
+   "description": "Median hours from issue creation to the first non-author, non-bot response. Issues only (`pull_request:false`) — the issue-scoped sibling of Time to First Response.",
+   "is_time_based": true,
+   "name": "Issue Response Time",
+   "question": "How fast do issues get a first reply?",
+   "slug": "issue_response_time",
+   "value_kind": "duration"
+  },
+  "issues_active": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Lifecycle",
+   "chaoss_level": "Phase 2 · Would-like-to-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-issues-active/",
+   "compute": "_metric_issues_active",
+   "description": "Issues with any kind of update (comment, label, state change) inside the window — a liveness signal stronger than just 'were issues opened'.",
+   "is_time_based": true,
+   "name": "Issues Active",
+   "question": "How alive is the issue tracker?",
+   "slug": "issues_active",
+   "value_kind": "count"
+  },
+  "issues_closed": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Lifecycle",
+   "chaoss_level": "Phase 2 · Would-like-to-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-issues-closed/",
+   "compute": "_metric_issues_closed",
+   "description": "Issues whose state flipped to closed inside the window.",
+   "is_time_based": true,
+   "name": "Issues Closed",
+   "question": "How much backlog is the team clearing?",
+   "slug": "issues_closed",
+   "value_kind": "count"
+  },
+  "issues_new": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Lifecycle",
+   "chaoss_level": "Phase 2 · Would-like-to-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-issues-new/",
+   "compute": "_metric_issues_new",
+   "description": "Issues opened on the repo in the window (excludes PRs). Compare with Issues Closed to see whether inflow is outpacing the team's outflow.",
+   "is_time_based": true,
+   "name": "Issues New",
+   "question": "How fast is the backlog growing?",
+   "slug": "issues_new",
+   "value_kind": "count"
+  },
+  "license_coverage": {
+   "agg": "share_true",
+   "agg_label": "repositories with a declared license",
+   "agg_numeric": "flag",
+   "agg_unit": "count",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-license-coverage/",
+   "compute": "_metric_license_coverage",
+   "description": "Whether the repo declares an SPDX license. Per-repo it's yes/no; the project mean reads as the share of repositories with a declared license.",
+   "is_time_based": false,
+   "name": "License Coverage",
+   "question": "Does the project declare a license?",
+   "slug": "license_coverage",
+   "value_kind": "boolean"
+  },
+  "licenses_declared": {
+   "agg": "share_true",
+   "agg_label": "repositories declaring a license",
+   "agg_numeric": "flag",
+   "agg_unit": "count",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-licenses-declared/",
+   "compute": "_metric_licenses",
+   "description": "Whether the repository declares one or more licenses (schema:license triple). Doesn't yet check the LICENSE file directly — that's the *License Coverage* metric (Phase 2 / would-like-to-have).",
+   "is_time_based": false,
+   "name": "Licenses Declared",
+   "question": "Is the software legally usable and reusable?",
+   "slug": "licenses_declared",
+   "value_kind": "boolean"
+  },
+  "new_contributors": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Contributor",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-new-contributors/",
+   "compute": "_metric_new_contributors",
+   "description": "People whose *first* contribution to this repository falls inside the chosen window. SPARQL uses the typed first-date on the Contribution node; OpenSearch computes the min commit date per author client-side.",
+   "is_time_based": true,
+   "name": "New Contributors",
+   "question": "Is the community growing?",
+   "slug": "new_contributors",
+   "value_kind": "distinct_count"
+  },
+  "occasional_contributors": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Contributor",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-occasional-contributors/",
+   "compute": "_metric_occasional_contributors",
+   "description": "Distinct authors with at most 4 commits in the window — the CHAOSS catalogue's drive-by threshold. A community-health signal: high outreach vs low retention.",
+   "is_time_based": true,
+   "name": "Occasional Contributors",
+   "question": "How many drive-by contributors does the project attract?",
+   "slug": "occasional_contributors",
+   "value_kind": "distinct_count"
+  },
+  "org_diversity": {
+   "agg": "sum",
+   "agg_label": "sum across repositories (organisations reachable from several repositories are counted more than once)",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Organization",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-organizational-diversity/",
+   "compute": "_metric_org_diversity",
+   "description": "Distinct organisations whose members appear in the repo's contributor pool, walked through the Person → Membership → Org chain in SPARQL.",
+   "is_time_based": false,
+   "name": "Organizational Diversity",
+   "question": "Is the contributor base single-vendor or distributed?",
+   "slug": "org_diversity",
+   "value_kind": "distinct_count"
+  },
+  "pr_time_to_close": {
+   "agg": "median",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "d",
+   "category": "Lifecycle",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-time-to-close/",
+   "compute": "_metric_pr_time_to_close",
+   "description": "Median days from PR creation to close — counts ALL closed PRs (merged + declined). Differs from `cr_duration` which is merge-only.",
+   "is_time_based": true,
+   "name": "Time to Close (PRs)",
+   "question": "How long do PRs stay open?",
+   "slug": "pr_time_to_close",
+   "value_kind": "duration"
+  },
+  "programming_languages": {
+   "agg": "distinct",
+   "agg_label": "distinct languages across repositories",
+   "agg_numeric": "pills",
+   "agg_unit": "count",
+   "category": "Software",
+   "chaoss_level": "Phase 2 · Would-like-to-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-programming-language-distribution/",
+   "compute": "_metric_languages",
+   "description": "Distinct schema:programmingLanguage values declared for this repo. Per-language byte shares aren't in the ontology yet, so this is a presence-set.",
+   "is_time_based": false,
+   "name": "Programming Language Distribution",
+   "question": "Which languages does the codebase use?",
+   "slug": "programming_languages",
+   "value_kind": "count"
+  },
+  "project_demographics": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Contributor",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-project-demographics/",
+   "compute": "_metric_demographics",
+   "description": "Population breakdown of the all-time contributor pool: total / 'core' (top N covering 80 % of commits) / recent arrivals (first commit in last 90 d) / dormant (no commit in 180 d).",
+   "is_time_based": false,
+   "name": "Project Demographics",
+   "question": "Who are the contributors and how active are they?",
+   "slug": "project_demographics",
+   "value_kind": "distinct_count"
+  },
+  "project_popularity": {
+   "agg": "sum",
+   "agg_label": "GitHub stars, sum across repositories (repositories without a star count are left out)",
+   "agg_numeric": "stars",
+   "agg_unit": "count",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-project-popularity/",
+   "compute": "_metric_project_popularity",
+   "description": "Composite snapshot: stars + forks from the SPARQL store, and *dependents* from inbound DEPENDS_ON edges in Neo4j — i.e. other repositories that list this one in their package manifest.",
+   "is_time_based": false,
+   "name": "Project Popularity",
+   "question": "How visible is the project?",
+   "slug": "project_popularity",
+   "value_kind": "count"
+  },
+  "release_frequency": {
+   "agg": "median",
+   "agg_label": "median of repository release rates (repositories without a computable cadence are left out)",
+   "agg_numeric": "release_rate",
+   "agg_unit": "per_year",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-release-frequency/",
+   "compute": "_metric_release_frequency",
+   "description": "Lifetime release cadence — releases per year across the span from first to latest release, from the GME `gme-internal:release_count` / `first_release_date` / `latest_release_date` scalars.",
+   "is_time_based": false,
+   "name": "Release Frequency",
+   "question": "How often does it ship releases?",
+   "slug": "release_frequency",
+   "value_kind": "score"
+  },
+  "self_merge": {
+   "agg": "weighted_ratio",
+   "agg_label": "self-merged PRs ÷ merged PRs, pooled across repositories",
+   "agg_numeric": "ratio_of",
+   "agg_unit": "ratio",
+   "category": "Lifecycle",
+   "chaoss_level": "Phase 2 · Would-like-to-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-self-merge-rate/",
+   "compute": "_metric_self_merge",
+   "description": "Fraction of merged PRs in the window where the author also performed the merge. High = no reviewer gate; low = reviewed by someone else before landing.",
+   "is_time_based": true,
+   "name": "Self Merge Rate",
+   "question": "How strong is the code-review culture?",
+   "slug": "self_merge",
+   "value_kind": "ratio"
+  },
+  "technical_fork": {
+   "agg": "sum",
+   "agg_label": "",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Must-have",
+   "chaoss_url": "https://chaoss.community/kb/metric-technical-fork/",
+   "compute": "_metric_technical_fork",
+   "description": "Total fork count. The GitHub-reported number comes from SPARQL (latest crawl). Neo4j gives the in-graph count — the subset of those forks the crawler has actually walked.",
+   "is_time_based": false,
+   "name": "Technical Fork",
+   "question": "How often is the project being reused / developed from?",
+   "slug": "technical_fork",
+   "value_kind": "count"
+  },
+  "test_coverage": {
+   "agg": "median",
+   "agg_label": "median of repository percentages (unweighted — line counts are not available)",
+   "agg_numeric": "value",
+   "agg_unit": "ratio",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-test-coverage/",
+   "compute": "_metric_test_coverage",
+   "description": "Static test-coverage percentage advertised in the README, parsed with the GME's deterministic rule (shields.io badge or `coverage: NN%`). Dynamic codecov/coveralls badges carry no number, so they read as no-number, not 0%.",
+   "is_time_based": false,
+   "name": "Test Coverage",
+   "question": "Is the test suite measured?",
+   "slug": "test_coverage",
+   "value_kind": "ratio"
+  },
+  "upstream_dependencies": {
+   "agg": "mean",
+   "agg_label": "mean direct dependencies per repository (a sum would count shared dependencies repeatedly)",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-upstream-code-dependencies/",
+   "compute": "_metric_upstream_dependencies",
+   "description": "Count of distinct upstream repositories this project depends on, resolved from its dependency manifests into the Neo4j `DEPENDS_ON` graph.",
+   "is_time_based": false,
+   "name": "Upstream Code Dependencies",
+   "question": "What does this project build on?",
+   "slug": "upstream_dependencies",
+   "value_kind": "count"
+  }
+ },
+ "window_labels": {
+  "1": "1 days",
+  "30": "30 days",
+  "365": "1 year",
+  "3650": "10 years",
+  "540": "1.5 years",
+  "730": "2 years",
+  "90": "90 days"
+ }
+}
