@@ -87,9 +87,11 @@ open-pulse/
         grimoire_streamlit.py       # legacy Streamlit UI
         hub/                        # FastAPI Hub (section 7)
           main.py auth.py tokens.py config.py docker_client.py queries.py
+          appdb.py                  # the one opener for the hub's SQLite app.db
           mcp_server.py             # MCP endpoint (/mcp), reuses routes/ai_tools
           routes/                   # JSON APIs + page handlers
-          chaoss/                   # CHAOSS metrics (metrics.py, routes.py)
+          chaoss/                   # CHAOSS: metrics/ (package), rollup.py,
+                                    #   projects.py, routes.py
           knowledge/                # catalog, entities, facets, resolvers/
           templates/  static/       # Jinja2 + Alpine.js, no build step
     open-pulse-crawler/ …           # git submodules (section 12), optional
@@ -286,6 +288,9 @@ Things that are easy to get wrong:
 - **Artefacts** land in `.quest-artifacts/`, checkpoints in
   `.quest-checkpoints/`, logs in `logs/`.
 - A missing quest config is an error, not a silent default.
+- **Partial failures fail the step.** `metadata_extractor` and
+  `sparql_upload` fail when more than `max_failure_ratio` of their items fail
+  (default 0.05; `0` is strict), and `--resume` retries the failed items.
 
 ## 7. The Hub
 
@@ -335,9 +340,12 @@ Unversioned routes that have a `/api/v1` successor are flagged by
 `deprecation.py`; the mapping is in `docs/reference/api-v1.md`.
 
 **Knowledge layer** (`knowledge/`): `stores.py` holds the store clients,
-`catalog.py`/`facets.py`/`entity.py` build the browsing views, `identity.py`
-and `normalize.py` reconcile identifiers, and `resolvers/` has one module per
-source (GitHub, GitLab, Hugging Face, Zenodo, Infoscience, ROR, generic).
+`sparql.py` is the single SPARQL client (it applies a reader token's
+named-graph scope; do not query the store around it), `ttl_cache.py` is the
+shared cache, `catalog.py`/`facets.py`/`entity.py` build the browsing views,
+`identity.py` and `normalize.py` reconcile identifiers, and `resolvers/` has
+one module per source (GitHub, GitLab, Hugging Face, Zenodo, Infoscience, ROR,
+generic).
 
 **State:** `data/hub/` (SQLite `app.db` for saved queries, tokens and history;
 a DuckDB scratch file). The shared `data/` is mounted read-only at `/data`.
@@ -362,8 +370,13 @@ it with a fixture.
   `github:issue`, `github:pull` and `github:repo`. Pull-request and issue
   metrics need those backends in `projects.json`; the applier derives them
   from the `git` list.
-- **CHAOSS metrics** (`gui/hub/chaoss/metrics.py`): computed only from Neo4j,
-  SPARQL and OpenSearch (no vector store). Grouped as Community, Popularity
+- **CHAOSS metrics** (package `gui/hub/chaoss/metrics/`: `model`, `backends`,
+  `traces`, `recipes`, and one module per source: `git_metrics`,
+  `github_metrics`, `graph_metrics`, `index_metrics`): computed only from Neo4j,
+  SPARQL and OpenSearch (no vector store). A backend failure is reported as
+  *unavailable*, never as zero. Project roll-ups (`chaoss/rollup.py`) aggregate
+  each metric by its declared rule. Every metric has a golden test; regenerate
+  with `UPDATE_GOLDEN=1 python -m pytest tests/test_chaoss_metrics_golden.py`. Grouped as Community, Popularity
   and Quality. API: `GET /api/v1/metrics/chaoss` with `window` (days),
   `category`, `include=traces,recipes,series`, `refresh`; plus `/topics` and
   `/repos`. Reference: `docs-site/docs/reference/chaoss-api.md`.
