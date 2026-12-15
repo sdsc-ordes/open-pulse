@@ -803,8 +803,7 @@ def _metric_upstream_dependencies(
         # ``dependency`` is the key this metric used to emit on its own and
         # stays for API consumers.
         examples=[
-            {"label": d, "detail": "", "source": "Neo4j", "dependency": d}
-            for d in tops
+            {"label": d, "detail": "", "source": "Neo4j", "dependency": d} for d in tops
         ],
         notes=(
             "Counts distinct outbound ``DEPENDS_ON`` edges resolved to "
