@@ -341,6 +341,18 @@ def _sparql_int(n: int = 1) -> dict[str, str]:
     }
 
 
+def _sparql_optional_int(n: int = 1, col: int = 0) -> dict[str, str]:
+    """Column ``col`` of the first row of a SPARQL result as an integer, or
+    ``None`` / ``null`` when there is no row or the variable is unbound — for
+    the metrics that tell a reported 0 from "not reported"."""
+    cell = f"r{n}['rows'][0][{col}]"
+    return {
+        "python": f"int({cell}) if r{n}.get('rows') and {cell} is not None else None",
+        "bash": f"(.rows[0][{col}] | if . == null then null else tonumber end)",
+        "js": f"r{n}.rows?.[0]?.[{col}] != null ? Number(r{n}.rows[0][{col}]) : null",
+    }
+
+
 def _os_field(n: int, *path: str) -> dict[str, str]:
     """One number out of an OpenSearch response, by its path under ``raw``
     (``"aggregations", "reviewed", "doc_count"``); 0 when absent."""

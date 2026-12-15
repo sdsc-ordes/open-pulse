@@ -270,3 +270,160 @@ def test_first_response_recipe_fallback_in_bash_and_js(
         assert "median_0" not in line, lang
         assert count_ref in line, lang
         assert f"range({n_fields})" in line or f"i < {n_fields}" in line, lang
+
+
+# ── project_popularity / technical_fork: recipes apply the metric's ladder ─
+
+
+def _lit(value: Any) -> dict[str, str]:
+    return {"type": "literal", "value": str(value)}
+
+
+def _graph_answers(
+    fake: FakeBackends, *, sparql: Any = None, neo4j: Any = None
+) -> None:
+    """Replace what the fake SPARQL / Neo4j stores answer. Each callable
+    takes the query text and returns rows, or ``None`` to keep the canned
+    answer."""
+    for name, override in (("sparql_select", sparql), ("neo4j_run", neo4j)):
+        if override is None:
+            continue
+        canned = getattr(fake, name)
+
+        def answer(query: str, *args: Any, _o: Any = override, _c: Any = canned) -> Any:
+            rows = _o(query)
+            return _c(query, *args) if rows is None else rows
+
+        setattr(fake, name, answer)
+
+
+@pytest.mark.parametrize(
+    ("stars", "forks", "dependents", "headline", "label"),
+    [
+        (5, 2, 3, "5", "stars"),
+        # Zero stars is still the stars headline (``is not None``).
+        (0, 7, 3, "0", "stars"),
+        (None, 7, 3, "3", "dependents"),
+        # No stars and no dependents → forks; js used ``stars ?? dependents``
+        # and stopped at the number 0.
+        (None, 7, 0, "7", "forks"),
+        (None, 0, 0, "0", "forks"),
+        (None, None, 0, "—", "no popularity signal"),
+    ],
+)
+def test_project_popularity_recipe_selects_like_the_metric(
+    stars: int | None,
+    forks: int | None,
+    dependents: int,
+    headline: str,
+    label: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    binding = {
+        k: _lit(v) for k, v in (("stars", stars), ("forks", forks)) if v is not None
+    }
+    names = [f"https://github.com/dep/repo-{i}" for i in range(dependents)]
+
+    def neo4j(cypher: str) -> list[dict[str, Any]]:
+        if "count(DISTINCT dep) AS n" in cypher:
+            return [{"n": dependents}]
+        return [{"dependent": n} for n in names]
+
+    result = _run(
+        "project_popularity",
+        "data",
+        monkeypatch,
+        tmp_path,
+        lambda fake: _graph_answers(fake, sparql=lambda q: [binding], neo4j=neo4j),
+    )
+    assert (result.value, result.label) == (headline, label)
+
+    # The console answers SPARQL / Cypher with positional rows; an unbound
+    # OPTIONAL variable is null.
+    replies = [
+        {"rows": [[binding.get(v, {}).get("value") for v in ("stars", "forks")]]},
+        {"rows": [[n] for n in names]},
+    ]
+    printed = _run_python_recipe(result.recipes["python"], replies, monkeypatch, capsys)
+    assert printed == headline
+
+
+def test_project_popularity_bash_and_js_recipes_keep_unreported_apart_from_zero(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    recipes = _run("project_popularity", "data", monkeypatch, tmp_path).recipes
+    # jq: ``// 0`` turned "not reported" into 0, which then read as a value.
+    assert "// 0" not in _extract_line(recipes["bash"])
+    assert 'if [ "$stars" != "null" ]; then headline=$stars' in recipes["bash"]
+    assert 'elif [ "$dependents" != "0" ]; then headline=$dependents' in recipes["bash"]
+    assert 'elif [ "$forks" != "null" ]; then headline=$forks' in recipes["bash"]
+    assert "?? dependents" not in recipes["js"]
+    assert "stars !== null ? stars" in recipes["js"]
+    assert ": dependents ? dependents" in recipes["js"]
+    assert ": forks !== null ? forks" in recipes["js"]
+
+
+def test_project_popularity_keeps_its_recipes_when_the_stores_are_down(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Deliberate: an unavailable card keeps traces and recipes (see
+    ``mark_unavailable``) — the script is how a reader checks the store
+    themselves."""
+    result = _run("project_popularity", "backend_down", monkeypatch, tmp_path)
+    assert result.unavailable and result.value == metrics_mod.UNAVAILABLE_VALUE
+    assert set(result.recipes) == {"python", "bash", "js"}
+
+
+@pytest.mark.parametrize(
+    ("github", "in_graph", "headline"),
+    [
+        (9, 4, "9"),
+        # GitHub reporting 0 forks is the headline; the recipes tested
+        # truthiness and fell through to the graph count.
+        (0, 4, "0"),
+        (None, 4, "4"),
+    ],
+)
+def test_technical_fork_recipe_selects_like_the_metric(
+    github: int | None,
+    in_graph: int,
+    headline: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rows = [] if github is None else [{"forks": _lit(github)}]
+    result = _run(
+        "technical_fork",
+        "data",
+        monkeypatch,
+        tmp_path,
+        lambda fake: _graph_answers(
+            fake,
+            sparql=lambda q: rows,
+            neo4j=lambda c: [{"observed_forks": in_graph}],
+        ),
+    )
+    assert result.value == headline
+
+    replies = [
+        {"rows": [[in_graph]]},
+        {"rows": [[r["forks"]["value"]] for r in rows]},
+    ]
+    printed = _run_python_recipe(result.recipes["python"], replies, monkeypatch, capsys)
+    assert printed == headline
+    assert 'if [ "$v2" != "null" ]; then headline=$v2' in result.recipes["bash"]
+    assert "const headline = v2 ?? v1;" in result.recipes["js"]
+
+
+def test_optional_sparql_int_fragment_is_shared() -> None:
+    """The two metrics that tell a reported 0 from "not reported" extract
+    it with one fragment, so the three languages cannot drift apart again."""
+    from open_pulse.gui.hub.chaoss.metrics import recipes
+
+    frag = recipes._sparql_optional_int(2)
+    assert frag["python"].endswith("is not None else None")
+    assert frag["bash"] == "(.rows[0][0] | if . == null then null else tonumber end)"
+    assert frag["js"].endswith(": null")

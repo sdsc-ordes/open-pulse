@@ -24,6 +24,7 @@ from .recipes import (
     _cypher_scalar,
     _first_column,
     _row_count,
+    _sparql_optional_int,
 )
 from .traces import (
     _cypher_error,
@@ -111,16 +112,14 @@ def _metric_technical_fork(
         traces=traces,
         extracts=[
             _cypher_scalar(),
-            {
-                "python": "int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'] else 0",
-                "bash": ".rows[0][0] | tonumber? // 0",
-                "js": "(r2.rows && r2.rows[0]) ? Number(r2.rows[0][0]) : 0",
-            },
+            # ``None`` when GitHub reported nothing: a reported 0 is still the
+            # headline (the metric tests ``is not None``, not truthiness).
+            _sparql_optional_int(2),
         ],
         combine={
-            "python": "headline = v2 if v2 else v1",
-            "bash": 'if [ "$v2" != "0" ]; then headline=$v2; else headline=$v1; fi',
-            "js": "const headline = v2 || v1;",
+            "python": "headline = v2 if v2 is not None else v1",
+            "bash": 'if [ "$v2" != "null" ]; then headline=$v2; else headline=$v1; fi',
+            "js": "const headline = v2 ?? v1;",
         },
     )
     return MetricResult(
@@ -344,42 +343,50 @@ def _metric_project_popularity(
             {"label": "dependents", "value": dependents, "icon": "↘", "tone": "good"}
         )
 
+    # Recipe: the same ladder as above — stars when reported (0 included),
+    # else a non-zero dependent count, else forks when reported, else "—".
+    _stars, _forks = _sparql_optional_int(1, 0), _sparql_optional_int(1, 1)
     popularity_recipes = _build_recipes(
         label="project_popularity",
         traces=traces,
         extracts=[
             # trace 1 — SPARQL stars + forks (two columns, ?stars + ?forks)
             {
-                "python": "(int(r1['rows'][0][0]) if r1.get('rows') and r1['rows'][0][0] is not None else None,"
-                " int(r1['rows'][0][1]) if r1.get('rows') and r1['rows'][0][1] is not None else None)",
-                "bash": "[(.rows[0][0] // 0), (.rows[0][1] // 0)]",
-                "js": "[r1.rows?.[0]?.[0] != null ? Number(r1.rows[0][0]) : null,"
-                "  r1.rows?.[0]?.[1] != null ? Number(r1.rows[0][1]) : null]",
+                "python": f"({_stars['python']}, {_forks['python']})",
+                "bash": f"[{_stars['bash']}, {_forks['bash']}]",
+                "js": f"[{_stars['js']}, {_forks['js']}]",
             },
             # trace 2 — Neo4j list of dependents (top 20)
-            {
-                "python": "[row[0] for row in r2.get('rows', [])]",
-                "bash": "[.rows[][0]]",
-                "js": "(r2.rows ?? []).map(row => row[0])",
-            },
+            _first_column(2),
         ],
         combine={
             "python": (
                 "stars, forks = v1\n"
                 "dependents = len(v2)\n"
-                "headline = stars if stars is not None else (dependents or forks or 0)"
+                "if stars is not None:\n"
+                "    headline = stars\n"
+                "elif dependents:\n"
+                "    headline = dependents\n"
+                "elif forks is not None:\n"
+                "    headline = forks\n"
+                "else:\n"
+                "    headline = '—'"
             ),
             "bash": (
                 "stars=$(echo \"$v1\" | jq '.[0]'); forks=$(echo \"$v1\" | jq '.[1]')\n"
                 "dependents=$(echo \"$v2\" | jq 'length')\n"
-                'if [ "$stars" != "0" ] && [ "$stars" != "null" ]; then headline=$stars;\n'
-                'elif [ "$dependents" != "0" ];                  then headline=$dependents;\n'
-                "else                                                  headline=$forks; fi"
+                'if [ "$stars" != "null" ]; then headline=$stars\n'
+                'elif [ "$dependents" != "0" ]; then headline=$dependents\n'
+                'elif [ "$forks" != "null" ]; then headline=$forks\n'
+                'else headline="—"; fi'
             ),
             "js": (
                 "const [stars, forks] = v1;\n"
                 "const dependents = v2.length;\n"
-                "const headline = stars ?? dependents ?? forks ?? 0;"
+                "const headline = stars !== null ? stars\n"
+                "  : dependents ? dependents\n"
+                "  : forks !== null ? forks\n"
+                "  : '—';"
             ),
         },
     )
