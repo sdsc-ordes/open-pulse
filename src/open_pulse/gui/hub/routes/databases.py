@@ -630,6 +630,9 @@ def _shape_dsl_response(body: dict[str, Any]) -> dict[str, Any]:
     hits_block = body.get("hits") or {}
     hits = hits_block.get("hits") or []
     aggs = body.get("aggregations")
+    # ``raw`` keeps the match total next to the aggregations: ratio queries
+    # (``size: 0`` plus a filter aggregation) need it as their denominator.
+    raw_hits = {"total": hits_block.get("total")}
 
     # Aggregation-only response: turn the buckets into a table the row
     # browser + chart layer can consume, instead of an opaque JSON dump.
@@ -641,7 +644,7 @@ def _shape_dsl_response(body: dict[str, Any]) -> dict[str, Any]:
                 "columns": agg_cols,
                 "rows": agg_rows,
                 "row_count": len(agg_rows),
-                "raw": {"aggregations": aggs},
+                "raw": {"aggregations": aggs, "hits": raw_hits},
             }
 
     cols: list[str] = ["_index", "_id", "_score"]
@@ -670,7 +673,7 @@ def _shape_dsl_response(body: dict[str, Any]) -> dict[str, Any]:
         "columns": cols,
         "rows": rows,
         "row_count": int(total),
-        "raw": {"aggregations": aggs} if aggs else None,
+        "raw": {"aggregations": aggs, "hits": raw_hits} if aggs else None,
     }
 
 

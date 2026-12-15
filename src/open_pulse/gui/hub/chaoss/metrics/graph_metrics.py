@@ -16,6 +16,7 @@ from .model import (
     MetricResult,
     QueryTrace,
     _no_data,
+    _plural,
 )
 from .recipes import (
     _HEADLINE_IS_LEN_V1,
@@ -24,6 +25,7 @@ from .recipes import (
     _cypher_scalar,
     _first_column,
     _row_count,
+    _sparql_optional_int,
 )
 from .traces import (
     _cypher_error,
@@ -43,6 +45,7 @@ def _metric_technical_fork(
     count from inbound FORK_OF edges in Neo4j, and the GitHub-reported
     count materialised as ``pulse:githubRepoForks`` in the RDF graph.
     """
+    unification = "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal."
     traces: list[QueryTrace] = []
     values: dict[str, int | None] = {"neo4j": None, "sparql": None}
 
@@ -60,7 +63,7 @@ def _metric_technical_fork(
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("observed_forks") or 0) if rows else 0
         values["neo4j"] = n
-        traces.append(_cypher_trace(title, cypher, f"{n} forks in graph"))
+        traces.append(_cypher_trace(title, cypher, f"{_plural(n, 'fork')} in graph"))
     except Exception as exc:  # noqa: BLE001
         traces.append(_cypher_error(title, cypher, exc))
 
@@ -82,7 +85,9 @@ def _metric_technical_fork(
         if rows:
             n = int(rows[0]["forks"]["value"])
             values["sparql"] = n
-            traces.append(_sparql_trace(title, sparql, f"{n} forks (GitHub)"))
+            traces.append(
+                _sparql_trace(title, sparql, f"{_plural(n, 'fork')} (GitHub)")
+            )
         else:
             traces.append(_sparql_trace(title, sparql, "no triple matched"))
     except Exception as exc:  # noqa: BLE001
@@ -97,7 +102,7 @@ def _metric_technical_fork(
             "no fork data",
             traces,
             notes="No fork count available from either store.",
-            unification="**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal.",
+            unification=unification,
         )
     bits = []
     if values["sparql"] is not None:
@@ -110,23 +115,27 @@ def _metric_technical_fork(
         traces=traces,
         extracts=[
             _cypher_scalar(),
-            {
-                "python": "int(r2['rows'][0][0]) if r2.get('rows') and r2['rows'] else 0",
-                "bash": ".rows[0][0] | tonumber? // 0",
-                "js": "(r2.rows && r2.rows[0]) ? Number(r2.rows[0][0]) : 0",
-            },
+            # ``None`` when GitHub reported nothing: a reported 0 is still the
+            # headline (the metric tests ``is not None``, not truthiness).
+            _sparql_optional_int(2),
         ],
         combine={
-            "python": "headline = v2 if v2 else v1",
-            "bash": 'if [ "$v2" != "0" ]; then headline=$v2; else headline=$v1; fi',
-            "js": "const headline = v2 || v1;",
+            "python": "headline = v2 if v2 is not None else v1",
+            "bash": 'if [ "$v2" != "null" ]; then headline=$v2; else headline=$v1; fi',
+            "js": "const headline = v2 ?? v1;",
         },
     )
     return MetricResult(
         recipes=tf_recipes,
         slug="technical_fork",
         value=str(headline),
-        label="forks (GitHub-reported)",
+        # Name the store the headline actually came from: the Neo4j count
+        # is the fallback when the graph holds no GitHub-reported figure.
+        label=(
+            "forks (GitHub-reported)"
+            if values["sparql"] is not None
+            else "forks (observed in graph)"
+        ),
         secondary=" · ".join(bits),
         queries=traces,
         notes=(
@@ -134,6 +143,7 @@ def _metric_technical_fork(
             "(SPARQL) is authoritative; the Neo4j count is the subset "
             "the crawler has actually enqueued and walked."
         ),
+        unification=unification,
     )
 
 
@@ -144,6 +154,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
     """FAIR/quality snapshot: does the repo declare a license, and
     which one(s)?
     """
+    unification = "Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise."
     traces: list[QueryTrace] = []
 
     sparql = (
@@ -167,8 +178,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
             _sparql_trace(
                 title,
                 sparql,
-                f"{len(licenses)} declared license"
-                + ("s" if len(licenses) != 1 else ""),
+                _plural(len(licenses), "declared license"),
             )
         )
     except Exception as exc:  # noqa: BLE001
@@ -182,7 +192,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
             notes="An undeclared license isn't the same as 'no license' — "
             "it just means the metadata extractor didn't find one. "
             "Triggering enrichment may surface it.",
-            unification="Presence flag: ✓ if **SPARQL** returns ≥ 1 `schema:license` triple, ✗ otherwise.",
+            unification=unification,
             value="✗",
         )
 
@@ -219,6 +229,7 @@ def _metric_licenses(full: str, canonical_url: str, window_days: int) -> MetricR
             "A ✓ here doesn't guarantee the license is OSI-approved "
             "(that's a separate CHAOSS metric)."
         ),
+        unification=unification,
     )
 
 
@@ -259,7 +270,11 @@ def _metric_project_popularity(
             stars = int(rows[0]["stars"]["value"]) if rows[0].get("stars") else None
             forks = int(rows[0]["forks"]["value"]) if rows[0].get("forks") else None
             traces.append(
-                _sparql_trace(title, sparql, f"{stars or 0} stars · {forks or 0} forks")
+                _sparql_trace(
+                    title,
+                    sparql,
+                    f"{_plural(stars or 0, 'star')} · {_plural(forks or 0, 'fork')}",
+                )
             )
         else:
             traces.append(_sparql_trace(title, sparql, "repo not in graph"))
@@ -295,7 +310,9 @@ def _metric_project_popularity(
         count_rows = _neo4j_repo_run(count_cypher, full)
         dependents = int(count_rows[0].get("n") or 0) if count_rows else 0
         traces.append(
-            _cypher_trace(title, cypher, f"{dependents} total dependents in graph")
+            _cypher_trace(
+                title, cypher, f"{_plural(dependents, 'total dependent')} in graph"
+            )
         )
     except Exception as exc:  # noqa: BLE001
         traces.append(_cypher_error(title, cypher, exc))
@@ -317,11 +334,11 @@ def _metric_project_popularity(
 
     bits: list[str] = []
     if stars is not None:
-        bits.append(f"⭐ {stars} stars")
+        bits.append(f"⭐ {_plural(stars, 'star')}")
     if forks is not None:
-        bits.append(f"⑂ {forks} forks")
+        bits.append(f"⑂ {_plural(forks, 'fork')}")
     if dependents:
-        bits.append(f"↘ {dependents} dependents")
+        bits.append(f"↘ {_plural(dependents, 'dependent')}")
 
     # Three-tile mini stat row so each component is glanceable.
     tiles = []
@@ -334,42 +351,50 @@ def _metric_project_popularity(
             {"label": "dependents", "value": dependents, "icon": "↘", "tone": "good"}
         )
 
+    # Recipe: the same ladder as above — stars when reported (0 included),
+    # else a non-zero dependent count, else forks when reported, else "—".
+    _stars, _forks = _sparql_optional_int(1, 0), _sparql_optional_int(1, 1)
     popularity_recipes = _build_recipes(
         label="project_popularity",
         traces=traces,
         extracts=[
             # trace 1 — SPARQL stars + forks (two columns, ?stars + ?forks)
             {
-                "python": "(int(r1['rows'][0][0]) if r1.get('rows') and r1['rows'][0][0] is not None else None,"
-                " int(r1['rows'][0][1]) if r1.get('rows') and r1['rows'][0][1] is not None else None)",
-                "bash": "[(.rows[0][0] // 0), (.rows[0][1] // 0)]",
-                "js": "[r1.rows?.[0]?.[0] != null ? Number(r1.rows[0][0]) : null,"
-                "  r1.rows?.[0]?.[1] != null ? Number(r1.rows[0][1]) : null]",
+                "python": f"({_stars['python']}, {_forks['python']})",
+                "bash": f"[{_stars['bash']}, {_forks['bash']}]",
+                "js": f"[{_stars['js']}, {_forks['js']}]",
             },
             # trace 2 — Neo4j list of dependents (top 20)
-            {
-                "python": "[row[0] for row in r2.get('rows', [])]",
-                "bash": "[.rows[][0]]",
-                "js": "(r2.rows ?? []).map(row => row[0])",
-            },
+            _first_column(2),
         ],
         combine={
             "python": (
                 "stars, forks = v1\n"
                 "dependents = len(v2)\n"
-                "headline = stars if stars is not None else (dependents or forks or 0)"
+                "if stars is not None:\n"
+                "    headline = stars\n"
+                "elif dependents:\n"
+                "    headline = dependents\n"
+                "elif forks is not None:\n"
+                "    headline = forks\n"
+                "else:\n"
+                "    headline = '—'"
             ),
             "bash": (
                 "stars=$(echo \"$v1\" | jq '.[0]'); forks=$(echo \"$v1\" | jq '.[1]')\n"
                 "dependents=$(echo \"$v2\" | jq 'length')\n"
-                'if [ "$stars" != "0" ] && [ "$stars" != "null" ]; then headline=$stars;\n'
-                'elif [ "$dependents" != "0" ];                  then headline=$dependents;\n'
-                "else                                                  headline=$forks; fi"
+                'if [ "$stars" != "null" ]; then headline=$stars\n'
+                'elif [ "$dependents" != "0" ]; then headline=$dependents\n'
+                'elif [ "$forks" != "null" ]; then headline=$forks\n'
+                'else headline="—"; fi'
             ),
             "js": (
                 "const [stars, forks] = v1;\n"
                 "const dependents = v2.length;\n"
-                "const headline = stars ?? dependents ?? forks ?? 0;"
+                "const headline = stars !== null ? stars\n"
+                "  : dependents ? dependents\n"
+                "  : forks !== null ? forks\n"
+                "  : '—';"
             ),
         },
     )
@@ -403,6 +428,7 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
     extractor stores one ``schema:programmingLanguage`` triple per
     detected language, so this is a simple set query.
     """
+    unification = "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade)."
     traces: list[QueryTrace] = []
     languages: list[str] = []
 
@@ -426,7 +452,7 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
             _sparql_trace(
                 title,
                 sparql,
-                f"{len(languages)} language" + ("s" if len(languages) != 1 else ""),
+                _plural(len(languages), "language"),
             )
         )
     except Exception as exc:  # noqa: BLE001
@@ -440,7 +466,7 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
             notes="The metadata extractor didn't surface any language "
             "for this repo. Re-running enrichment will refresh "
             "the triples.",
-            unification="Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
+            unification=unification,
         )
 
     pl_recipes = _build_recipes(
@@ -468,6 +494,7 @@ def _metric_languages(full: str, canonical_url: str, window_days: int) -> Metric
             "'Programming Language Distribution' spec wants byte-level "
             "shares; that's Phase 3 once the extractor emits them."
         ),
+        unification=unification,
     )
 
 
@@ -492,6 +519,13 @@ def _metric_org_diversity(
     "where do these people work, GitHub-wise" view, derived purely
     from clean ownership edges.
     """
+    unification = (
+        "Distinct organisations reachable from the repo's "
+        "contributors via the **Path-1** ownership chain: "
+        "`Contributor → other repos they touch → pulse:ownedBy → Org`. "
+        "Ignores self-declared affiliations (Path 2) until upstream "
+        "name-canonicalisation lands."
+    )
     traces: list[QueryTrace] = []
     org_names: list[str] = []
     org_count = 0
@@ -527,7 +561,7 @@ def _metric_org_diversity(
             _sparql_trace(
                 title,
                 sparql,
-                f"{org_count} distinct organisation" + ("s" if org_count != 1 else ""),
+                _plural(org_count, "distinct organisation"),
             )
         )
     except Exception as exc:  # noqa: BLE001
@@ -542,9 +576,7 @@ def _metric_org_diversity(
             "any other repo whose owner is an ``org:Organization``. "
             "For a personal-account repo with no cross-org "
             "contribution, this is the expected zero.",
-            unification="Distinct organisations reachable from the repo's "
-            "contributors via the **Path-1** ownership chain: "
-            "`Contributor → other repos they touch → pulse:ownedBy → Org`.",
+            unification=unification,
         )
 
     od_recipes = _build_recipes(
@@ -575,13 +607,7 @@ def _metric_org_diversity(
             "self-declared institutional names are not yet "
             "canonicalised upstream."
         ),
-        unification=(
-            "Distinct organisations reachable from the repo's "
-            "contributors via the **Path-1** ownership chain: "
-            "`Contributor → other repos they touch → pulse:ownedBy → Org`. "
-            "Ignores self-declared affiliations (Path 2) until upstream "
-            "name-canonicalisation lands."
-        ),
+        unification=unification,
     )
 
 
@@ -613,6 +639,7 @@ def _metric_academic_impact(
     No vector store / RAG. Everything is reproducible by pasting the
     query into the ``/databases`` console.
     """
+    unification = "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet)."
     traces: list[QueryTrace] = []
 
     sparql = (
@@ -637,11 +664,7 @@ def _metric_academic_impact(
     title = f"Scholarly articles authored by contributors of {full}"
     try:
         rows = stores.sparql_select(sparql) or []
-        traces.append(
-            _sparql_trace(
-                title, sparql, f"{len(rows)} article" + ("s" if len(rows) != 1 else "")
-            )
-        )
+        traces.append(_sparql_trace(title, sparql, _plural(len(rows), "article")))
     except Exception as exc:  # noqa: BLE001
         traces.append(_sparql_error(title, sparql, exc))
 
@@ -658,7 +681,7 @@ def _metric_academic_impact(
             "are crawled but with un-matched author IDs, or simply "
             "that there are none. It does NOT mean no paper cites "
             "the software.",
-            unification="Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+            unification=unification,
             value="0",
         )
 
@@ -720,6 +743,7 @@ def _metric_academic_impact(
             "schema:codeRepository / schema:citation), this metric "
             "will switch to it and become exact."
         ),
+        unification=unification,
     )
 
 
@@ -736,6 +760,10 @@ def _metric_upstream_dependencies(
     ``pyproject.toml``, ``package.json``, …) onto concrete upstream
     repositories. CHAOSS "Upstream Code Dependencies".
     """
+    unification = (
+        "Single Cypher ``count(DISTINCT dep)`` over outbound "
+        "``DEPENDS_ON`` edges from the repo node."
+    )
     traces: list[QueryTrace] = []
     repo_url = _to_gh_url(full)
     cypher = (
@@ -755,7 +783,11 @@ def _metric_upstream_dependencies(
     try:
         rows = _neo4j_repo_run(cypher, full)
         n = int(rows[0].get("direct_dependencies") or 0) if rows else 0
-        traces.append(_cypher_trace(title, cypher, f"{n} direct dependencies"))
+        traces.append(
+            _cypher_trace(
+                title, cypher, _plural(n, "direct dependency", "direct dependencies")
+            )
+        )
         if n:
             rows2 = _neo4j_repo_run(top_cypher, full)
             tops = [_from_gh_url(r.get("dep")) for r in rows2 if r.get("dep")]
@@ -773,6 +805,7 @@ def _metric_upstream_dependencies(
             "no dependency data",
             traces,
             notes="No resolved upstream dependencies in the graph for this repo.",
+            unification=unification,
         )
 
     return MetricResult(
@@ -781,7 +814,12 @@ def _metric_upstream_dependencies(
         label="direct upstream dependencies",
         secondary=(", ".join(tops[:5]) + ("…" if len(tops) > 5 else "")) or None,
         queries=traces,
-        examples=[{"dependency": d} for d in tops],
+        # ``label`` / ``detail`` / ``source`` is the shape the card renders;
+        # ``dependency`` is the key this metric used to emit on its own and
+        # stays for API consumers.
+        examples=[
+            {"label": d, "detail": "", "source": "Neo4j", "dependency": d} for d in tops
+        ],
         notes=(
             "Counts distinct outbound ``DEPENDS_ON`` edges resolved to "
             "concrete upstream repositories. Reflects what the crawler "
@@ -790,10 +828,7 @@ def _metric_upstream_dependencies(
             "lock-file count. Edge data carries no version, so an "
             "'outdated' breakdown isn't available."
         ),
-        unification=(
-            "Single Cypher ``count(DISTINCT dep)`` over outbound "
-            "``DEPENDS_ON`` edges from the repo node."
-        ),
+        unification=unification,
         headline_tone="info",
     )
 
@@ -837,7 +872,7 @@ def _metric_release_frequency(
             _sparql_trace(
                 title,
                 sparql,
-                f"{count} releases"
+                _plural(count, "release")
                 if count is not None
                 else "no release triple yet (repo not re-extracted with develop GME)",
             )
@@ -849,6 +884,8 @@ def _metric_release_frequency(
             "query error",
             traces,
             notes="SPARQL error reading release scalars.",
+            unification="``gme-internal:release_count`` / ``first_release_date`` / "
+            "``latest_release_date`` → releases per year over the span.",
         )
 
     if count is None:
@@ -879,7 +916,7 @@ def _metric_release_frequency(
         except ValueError:
             per_year = None
 
-    secondary_bits = [f"{count} release{'s' if count != 1 else ''} total"]
+    secondary_bits = [f"{_plural(count, 'release')} total"]
     if date_range:
         secondary_bits.append(date_range)
 
@@ -907,7 +944,11 @@ def _metric_release_frequency(
     return MetricResult(
         slug="release_frequency",
         value=str(count),
-        label="releases (no cadence yet)" if count else "no releases",
+        label=(
+            ("release" if count == 1 else "releases") + " (no cadence yet)"
+            if count
+            else "no releases"
+        ),
         secondary=date_range,
         queries=traces,
         notes=(

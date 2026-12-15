@@ -144,6 +144,18 @@ def _percentile(aggs: dict[str, Any], name: str, key: str) -> float | None:
     return float(value) if value is not None else None
 
 
+def _percentiles_text(p50: float | None, p90: float | None, unit: str) -> str | None:
+    """Trace-summary wording for a P50 / P90 pair: both values, or the one
+    there is plus which one is missing. ``None`` only when neither exists —
+    a summary must not say "no percentile" beside a P50 headline."""
+    if p50 is None and p90 is None:
+        return None
+    return " · ".join(
+        f"{name} {value:.1f} {unit}" if value is not None else f"no {name}"
+        for name, value in (("P50", p50), ("P90", p90))
+    )
+
+
 def _month_label(ts_ms: int) -> str:
     """``YYYY-MM`` (UTC) for a histogram bucket key in epoch milliseconds."""
     return datetime.fromtimestamp(ts_ms / 1000, tz=timezone.utc).date().isoformat()[:7]
@@ -162,7 +174,8 @@ def _monthly_series(
 
 # ── OpenSearch helpers: git origin forms + exact per-author buckets ──────
 
-_GIT_SEARCH_PATH = "/git_*_enriched/_search"
+_GIT_INDEX = "git_*_enriched"
+_GIT_SEARCH_PATH = f"/{_GIT_INDEX}/_search"
 
 # How long a resolved origin form is remembered. A repo page computes
 # dozens of metrics in one go; they should share one probe.
