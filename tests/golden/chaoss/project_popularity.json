@@ -30,6 +30,7 @@
     {
      "engine": "sparql",
      "error": "SPARQL timeout",
+     "index": null,
      "mode": null,
      "query": "# githubRepoStars + githubRepoForks come from the metadata\n# extractor and reflect the most recent crawl. They are\n# snapshots, not series.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?stars ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n}",
      "result_summary": "repo not in graph",
@@ -39,6 +40,7 @@
     {
      "engine": "cypher",
      "error": "Neo4j unreachable",
+     "index": null,
      "mode": null,
      "query": "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n// a separate repository that lists this one in its manifest.\n// The crawler resolves manifests opportunistically, so this\n// is a lower bound — the *observed* dependent count.\nMATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN dep.full_name AS dependent\nORDER BY dependent\nLIMIT 20",
      "result_summary": "0 total dependents in graph",
@@ -108,6 +110,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# githubRepoStars + githubRepoForks come from the metadata\n# extractor and reflect the most recent crawl. They are\n# snapshots, not series.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?stars ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n}",
      "result_summary": "1234 stars · 42 forks",
@@ -117,6 +120,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n// a separate repository that lists this one in its manifest.\n// The crawler resolves manifests opportunistically, so this\n// is a lower bound — the *observed* dependent count.\nMATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN dep.full_name AS dependent\nORDER BY dependent\nLIMIT 20",
      "result_summary": "3 total dependents in graph",
@@ -208,6 +212,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# githubRepoStars + githubRepoForks come from the metadata\n# extractor and reflect the most recent crawl. They are\n# snapshots, not series.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?stars ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n}",
      "result_summary": "1234 stars · 42 forks",
@@ -217,6 +222,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n// a separate repository that lists this one in its manifest.\n// The crawler resolves manifests opportunistically, so this\n// is a lower bound — the *observed* dependent count.\nMATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN dep.full_name AS dependent\nORDER BY dependent\nLIMIT 20",
      "result_summary": "3 total dependents in graph",
@@ -292,6 +298,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# githubRepoStars + githubRepoForks come from the metadata\n# extractor and reflect the most recent crawl. They are\n# snapshots, not series.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?stars ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n}",
      "result_summary": "repo not in graph",
@@ -301,6 +308,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n// a separate repository that lists this one in its manifest.\n// The crawler resolves manifests opportunistically, so this\n// is a lower bound — the *observed* dependent count.\nMATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN dep.full_name AS dependent\nORDER BY dependent\nLIMIT 20",
      "result_summary": "0 total dependents in graph",
@@ -373,6 +381,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# githubRepoStars + githubRepoForks come from the metadata\n# extractor and reflect the most recent crawl. They are\n# snapshots, not series.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?stars ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n}",
      "result_summary": "1234 stars · 42 forks",
@@ -382,6 +391,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n// a separate repository that lists this one in its manifest.\n// The crawler resolves manifests opportunistically, so this\n// is a lower bound — the *observed* dependent count.\nMATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN dep.full_name AS dependent\nORDER BY dependent\nLIMIT 20",
      "result_summary": "3 total dependents in graph",
@@ -473,6 +483,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# githubRepoStars + githubRepoForks come from the metadata\n# extractor and reflect the most recent crawl. They are\n# snapshots, not series.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?stars ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n}",
      "result_summary": "1234 stars · 42 forks",
@@ -482,6 +493,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n// a separate repository that lists this one in its manifest.\n// The crawler resolves manifests opportunistically, so this\n// is a lower bound — the *observed* dependent count.\nMATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN dep.full_name AS dependent\nORDER BY dependent\nLIMIT 20",
      "result_summary": "3 total dependents in graph",
@@ -550,6 +562,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# githubRepoStars + githubRepoForks come from the metadata\n# extractor and reflect the most recent crawl. They are\n# snapshots, not series.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?stars ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n}",
      "result_summary": "error",
@@ -559,6 +572,7 @@
     {
      "engine": "cypher",
      "error": "neo4j exploded",
+     "index": null,
      "mode": null,
      "query": "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n// a separate repository that lists this one in its manifest.\n// The crawler resolves manifests opportunistically, so this\n// is a lower bound — the *observed* dependent count.\nMATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN dep.full_name AS dependent\nORDER BY dependent\nLIMIT 20",
      "result_summary": "error",
@@ -615,6 +629,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# githubRepoStars + githubRepoForks come from the metadata\n# extractor and reflect the most recent crawl. They are\n# snapshots, not series.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?stars ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n}",
      "result_summary": "0 stars · 3 forks",
@@ -624,6 +639,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n// a separate repository that lists this one in its manifest.\n// The crawler resolves manifests opportunistically, so this\n// is a lower bound — the *observed* dependent count.\nMATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN dep.full_name AS dependent\nORDER BY dependent\nLIMIT 20",
      "result_summary": "0 total dependents in graph",
@@ -680,6 +696,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# githubRepoStars + githubRepoForks come from the metadata\n# extractor and reflect the most recent crawl. They are\n# snapshots, not series.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?stars ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  OPTIONAL { ?repo pulse:githubRepoStars ?stars }\n  OPTIONAL { ?repo pulse:githubRepoForks ?forks }\n}",
      "result_summary": "error",
@@ -689,6 +706,7 @@
     {
      "engine": "cypher",
      "error": "neo4j exploded",
+     "index": null,
      "mode": null,
      "query": "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n// a separate repository that lists this one in its manifest.\n// The crawler resolves manifests opportunistically, so this\n// is a lower bound — the *observed* dependent count.\nMATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN dep.full_name AS dependent\nORDER BY dependent\nLIMIT 20",
      "result_summary": "error",

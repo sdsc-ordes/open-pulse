@@ -17,6 +17,7 @@ from .backends import (
     _collect_authors,
     _cypher_str,
     _doc_count,
+    _GIT_INDEX,
     _git_window_query,
     _hits_total,
     _iso,
@@ -142,6 +143,7 @@ def _metric_contributors(
                 f"Cardinality of git authors on {origin} since {cutoff_iso[:10]} (with monthly trend)",
                 body_text,
                 f"{n} distinct authors · {len(contrib_series)} months",
+                index=_GIT_INDEX,
             )
         )
     else:
@@ -150,6 +152,7 @@ def _metric_contributors(
                 f"Cardinality of git authors on {origin} since {cutoff_iso[:10]}",
                 body_text,
                 "empty",
+                index=_GIT_INDEX,
             )
         )
 
@@ -309,11 +312,17 @@ def _metric_new_contributors(
                 body_text,
                 f"{len(new)} new authors out of {len(buckets)} total"
                 + _author_truncation_note(stats),
+                index=_GIT_INDEX,
             )
         )
     else:
         traces.append(
-            _os_no_response(f"First commit per author on {origin}", body_text, "empty")
+            _os_no_response(
+                f"First commit per author on {origin}",
+                body_text,
+                "empty",
+                index=_GIT_INDEX,
+            )
         )
 
     # Same "skip zeros if another store has a signal" rule as
@@ -346,7 +355,7 @@ def _metric_new_contributors(
             + (_author_truncation_note(stats) if stats else "")
         )
 
-    _pre = _author_recipe_prelude(2, body)
+    _pre = _author_recipe_prelude(2, traces[1])
     nc_recipes = _build_recipes(
         label="new_contributors",
         traces=traces,
@@ -423,6 +432,7 @@ def _metric_activity_dates(
                 f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
                 body_text,
                 f"{total} commits in {len(series)} months",
+                index=_GIT_INDEX,
             )
         )
     else:
@@ -431,6 +441,7 @@ def _metric_activity_dates(
                 f"Monthly commit histogram on {origin} since {cutoff_iso[:10]}",
                 body_text,
                 "empty",
+                index=_GIT_INDEX,
             )
         )
 
@@ -519,6 +530,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
                 f"Daily commit histogram on {origin} for burstiness",
                 body_text,
                 "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -537,6 +549,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
                 f"Daily commit histogram on {origin} for burstiness",
                 body_text,
                 f"{active_days} active days — too few for burstiness",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -583,6 +596,7 @@ def _metric_burstiness(full: str, canonical_url: str, window_days: int) -> Metri
             body_text,
             f"{active_days} active days · mean gap {mu:.2f} d · "
             f"σ {sigma:.2f} d → B={burstiness:.3f}",
+            index=_GIT_INDEX,
         )
     )
 
@@ -662,6 +676,7 @@ def _metric_absence_factor(
                 f"Per-author commit counts on {origin} for bus-factor",
                 body_text,
                 "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -680,6 +695,7 @@ def _metric_absence_factor(
                 f"Per-author commit counts on {origin}",
                 body_text,
                 "0 commits in window",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -726,6 +742,7 @@ def _metric_absence_factor(
             body_text,
             f"{len(buckets)} contributors · top {factor} = "
             f"{cumul / total:.0%} of {total} commits" + _author_truncation_note(stats),
+            index=_GIT_INDEX,
         )
     )
 
@@ -743,7 +760,7 @@ def _metric_absence_factor(
         for b in buckets[:8]
     ]
 
-    _pre = _author_recipe_prelude(1, body)
+    _pre = _author_recipe_prelude(1, traces[0])
     abs_recipes = _build_recipes(
         label="absence_factor",
         traces=traces,
@@ -812,6 +829,7 @@ def _metric_demographics(
                 f"Per-author first/last commit + count on {origin}",
                 body_text,
                 "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -830,6 +848,7 @@ def _metric_demographics(
                 f"Per-author first/last commit + count on {origin}",
                 body_text,
                 "0 contributors",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -869,6 +888,7 @@ def _metric_demographics(
             body_text,
             f"{total_contribs} contributors · core {core} · "
             f"recent {recent} · dormant {dormant}" + _author_truncation_note(stats),
+            index=_GIT_INDEX,
         )
     )
 
@@ -901,7 +921,7 @@ def _metric_demographics(
         {"label": "dormant", "value": len(dormant_set), "tone": "danger"},
     ]
 
-    _pre = _author_recipe_prelude(1, body)
+    _pre = _author_recipe_prelude(1, traces[0])
     dem_recipes = _build_recipes(
         label="project_demographics",
         traces=traces,
@@ -1007,6 +1027,7 @@ def _metric_bot_activity(
                 f"Commits matching known bot patterns on {origin}",
                 body_text,
                 "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1030,6 +1051,7 @@ def _metric_bot_activity(
             f"Bot vs human commits on {origin} since {cutoff_iso[:10]}",
             body_text,
             f"{bot_doc_count} bot commits of {total} total",
+            index=_GIT_INDEX,
         )
     )
 
@@ -1125,7 +1147,10 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
     if raw is None:
         traces.append(
             _os_no_response(
-                f"Lines added + removed on {origin}", body_text, "git index empty"
+                f"Lines added + removed on {origin}",
+                body_text,
+                "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1152,6 +1177,7 @@ def _metric_code_lines(full: str, canonical_url: str, window_days: int) -> Metri
             f"Lines changed on {origin} since {cutoff_iso[:10]}",
             body_text,
             f"+{added} −{removed} across {commits} commits / {files} files",
+            index=_GIT_INDEX,
         )
     )
     if not commits:
@@ -1238,7 +1264,10 @@ def _metric_inactive_contributors(
     if stats is None:
         traces.append(
             _os_no_response(
-                f"Last-commit per author on {origin}", body_text, "git index empty"
+                f"Last-commit per author on {origin}",
+                body_text,
+                "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1261,6 +1290,7 @@ def _metric_inactive_contributors(
             body_text,
             f"{n_inactive} inactive of {n_total} all-time contributors"
             + _author_truncation_note(stats),
+            index=_GIT_INDEX,
         )
     )
 
@@ -1281,7 +1311,7 @@ def _metric_inactive_contributors(
 
     # Inverse tone — high inactive share is a red flag.
     tone = "good" if ratio < 0.3 else ("warn" if ratio < 0.7 else "danger")
-    _pre = _author_recipe_prelude(1, body)
+    _pre = _author_recipe_prelude(1, traces[0])
     # The cutoff this card used, as a literal: computing "now − window" when
     # the script runs would count a different set of people on a later day.
     cutoff_note = f"{cutoff_iso}, the window start this card was computed with"
@@ -1362,7 +1392,10 @@ def _metric_occasional_contributors(
     if stats is None:
         traces.append(
             _os_no_response(
-                f"Per-author commit counts on {origin}", body_text, "git index empty"
+                f"Per-author commit counts on {origin}",
+                body_text,
+                "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1385,6 +1418,7 @@ def _metric_occasional_contributors(
             body_text,
             f"{n_occasional} occasional of {n_total} active contributors"
             + _author_truncation_note(stats),
+            index=_GIT_INDEX,
         )
     )
 
@@ -1399,7 +1433,7 @@ def _metric_occasional_contributors(
             }
         )
 
-    _pre = _author_recipe_prelude(1, body)
+    _pre = _author_recipe_prelude(1, traces[0])
     oc_recipes = _build_recipes(
         label="occasional_contributors",
         traces=traces,
@@ -1477,7 +1511,10 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
     if raw is None:
         traces.append(
             _os_no_response(
-                f"Distinct committers on {origin}", body_text, "git index empty"
+                f"Distinct committers on {origin}",
+                body_text,
+                "git index empty",
+                index=_GIT_INDEX,
             )
         )
         return _no_data(
@@ -1496,6 +1533,7 @@ def _metric_committers(full: str, canonical_url: str, window_days: int) -> Metri
             f"Distinct committers on {origin} since {cutoff_iso[:10]}",
             body_text,
             f"{n} committers · {len(series)} months",
+            index=_GIT_INDEX,
         )
     )
     return MetricResult(

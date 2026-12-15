@@ -25,7 +25,9 @@ class QueryTrace:
     ``/databases`` console understands (``cypher`` / ``sparql`` /
     ``opensearch``) so the page can ship users straight there with a
     pre-filled editor. ``mode`` only applies to OpenSearch (``sql`` or
-    ``dsl``).
+    ``dsl``), and so does ``index``: the index expression the request was
+    sent to (``git_*_enriched``). ``query`` is the request *body*, which does
+    not say where it went — the reproduce recipes need both.
     """
 
     store: str
@@ -35,6 +37,7 @@ class QueryTrace:
     result_summary: str
     mode: str | None = None
     error: str | None = None
+    index: str | None = None
 
 
 @dataclass

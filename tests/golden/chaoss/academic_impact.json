@@ -16,6 +16,7 @@
     {
      "engine": "sparql",
      "error": "SPARQL timeout",
+     "index": null,
      "mode": null,
      "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
      "result_summary": "0 articles",
@@ -72,6 +73,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
      "result_summary": "4 articles",
@@ -149,6 +151,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
      "result_summary": "4 articles",
@@ -205,6 +208,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
      "result_summary": "0 articles",
@@ -261,6 +265,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
      "result_summary": "4 articles",
@@ -338,6 +343,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
      "result_summary": "4 articles",
@@ -394,6 +400,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
      "result_summary": "error",
@@ -435,6 +442,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
      "result_summary": "1 article",
@@ -474,6 +482,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Shared-author chain: scholarly articles whose author has\n# contributed to the target repo. The OPTIONAL clauses pull\n# title and publication date so the examples row stays\n# readable and the secondary line can show the year span.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?article ?title ?datePublished WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?contrib .\n  ?contrib pulse:contributionTo ?repo .\n  ?article a schema:ScholarlyArticle ;\n           schema:author ?person .\n  OPTIONAL { ?article schema:name ?title }\n  OPTIONAL { ?article schema:datePublished ?datePublished }\n}\nORDER BY DESC(?datePublished)",
      "result_summary": "error",

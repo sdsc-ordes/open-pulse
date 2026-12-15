@@ -23,6 +23,7 @@
     {
      "engine": "cypher",
      "error": "Neo4j unreachable",
+     "index": null,
      "mode": null,
      "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
      "result_summary": "0 forks in graph",
@@ -32,6 +33,7 @@
     {
      "engine": "sparql",
      "error": "SPARQL timeout",
+     "index": null,
      "mode": null,
      "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
      "result_summary": "no triple matched",
@@ -78,6 +80,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
      "result_summary": "9 forks in graph",
@@ -87,6 +90,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
      "result_summary": "42 forks (GitHub)",
@@ -133,6 +137,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
      "result_summary": "9 forks in graph",
@@ -142,6 +147,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
      "result_summary": "42 forks (GitHub)",
@@ -188,6 +194,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
      "result_summary": "0 forks in graph",
@@ -197,6 +204,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
      "result_summary": "no triple matched",
@@ -243,6 +251,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
      "result_summary": "9 forks in graph",
@@ -252,6 +261,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
      "result_summary": "42 forks (GitHub)",
@@ -298,6 +308,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
      "result_summary": "9 forks in graph",
@@ -307,6 +318,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
      "result_summary": "42 forks (GitHub)",
@@ -353,6 +365,7 @@
     {
      "engine": "cypher",
      "error": "neo4j exploded",
+     "index": null,
      "mode": null,
      "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
      "result_summary": "error",
@@ -362,6 +375,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
      "result_summary": "error",
@@ -404,6 +418,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
      "result_summary": "2 forks in graph",
@@ -413,6 +428,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
      "result_summary": "no triple matched",
@@ -459,6 +475,7 @@
     {
      "engine": "cypher",
      "error": "neo4j exploded",
+     "index": null,
      "mode": null,
      "query": "// Inbound FORK_OF edges into the repo. Counts the forks the\n// crawler has actually visited — typically smaller than the\n// GitHub-reported total because not every fork is interesting\n// enough to enqueue.\nMATCH (fork:Repo)-[:FORK_OF]->(r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})\nRETURN count(DISTINCT fork) AS observed_forks",
      "result_summary": "error",
@@ -468,6 +485,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# pulse:githubRepoForks is the value GitHub reported when the\n# metadata extractor last ran — it can be higher than the\n# observed-fork count if the crawler hasn't enqueued every\n# fork.\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nSELECT ?forks WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        pulse:githubRepoForks ?forks .\n}",
      "result_summary": "error",

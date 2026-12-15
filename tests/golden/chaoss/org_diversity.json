@@ -16,6 +16,7 @@
     {
      "engine": "sparql",
      "error": "SPARQL timeout",
+     "index": null,
      "mode": null,
      "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
      "result_summary": "0 distinct organisations",
@@ -87,6 +88,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
      "result_summary": "7 distinct organisations",
@@ -162,6 +164,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
      "result_summary": "7 distinct organisations",
@@ -201,6 +204,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
      "result_summary": "0 distinct organisations",
@@ -272,6 +276,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
      "result_summary": "7 distinct organisations",
@@ -347,6 +352,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
      "result_summary": "7 distinct organisations",
@@ -386,6 +392,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
      "result_summary": "error",
@@ -427,6 +434,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
      "result_summary": "1 distinct organisation",
@@ -466,6 +474,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Path 1 — pure ``pulse:ownedBy`` ownership chain.\n# Each contributor of THIS repo contributes to other repos\n# too; each of those other repos has an org:Organization\n# owner (clean GitHub handle, no duplicates). Count distinct.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX org:    <http://www.w3.org/ns/org#>\nSELECT ?orgName (COUNT(DISTINCT ?person) AS ?n) WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" .\n  ?person pulse:hasContribution ?c1 .\n  ?c1 pulse:contributionTo ?repo .\n  ?person pulse:hasContribution ?c2 .\n  ?c2 pulse:contributionTo ?otherRepo .\n  ?otherRepo pulse:ownedBy ?org .\n  ?org a org:Organization ;\n       schema:name ?orgName .\n}\nGROUP BY ?orgName\nORDER BY DESC(?n) ?orgName",
      "result_summary": "error",

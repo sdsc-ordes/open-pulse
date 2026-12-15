@@ -8,10 +8,13 @@ here states one such property, against the same deterministic fake backends.
 
 from __future__ import annotations
 
+import copy
+import json
 import sys
 import types
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -469,3 +472,153 @@ def test_no_recipe_reads_the_clock(
     for lang, script in recipes.items():
         for clock in ("time.time(", "datetime.now(", "utcnow(", "Date.now(", "date +"):
             assert clock not in script, (slug, lang, clock)
+
+
+# ── OpenSearch recipes send what the /databases console accepts ──────────
+#
+# The reproduce scripts POST to ``/api/databases/opensearch/query``. Its DSL
+# mode wants the target index *inside* the query object and answers 400
+# without it; a trace's ``query`` is only the search body. These tests feed
+# the payload the recipe builder produces through the real console handler,
+# with OpenSearch itself faked.
+
+
+@pytest.fixture()
+def console(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The OpenSearch console handler with its outbound call recorded.
+    ``console.send(payload)`` returns the handler's response;
+    ``console.upstream`` lists ``(url, body)`` of what it would have sent."""
+    from open_pulse.gui.hub.routes import databases
+
+    upstream: list[tuple[str, Any]] = []
+
+    class _Response:
+        status_code = 200
+        text = ""
+
+        def json(self) -> dict[str, Any]:
+            return {"hits": {"total": {"value": 0}, "hits": []}}
+
+    def fake_post(url: str, *, json: Any = None, **kw: Any) -> _Response:
+        upstream.append((url, json))
+        return _Response()
+
+    monkeypatch.setattr(databases.httpx, "post", fake_post)
+    # Not under test: credentials and the query-history log (app.db).
+    monkeypatch.setattr(databases, "_opensearch_auth", lambda *a, **kw: ("u", "p"))
+    monkeypatch.setattr(databases, "_log_history", lambda *a, **kw: None)
+    request = SimpleNamespace(state=SimpleNamespace(user_role="reader", token_id=None))
+    base = databases.get_settings().opensearch_url.rstrip("/")
+
+    def send(payload: dict[str, Any]) -> dict[str, Any]:
+        return databases.opensearch_query(request, copy.deepcopy(payload))
+
+    return SimpleNamespace(send=send, upstream=upstream, base=base)
+
+
+def _os_traces(result: metrics_mod.MetricResult) -> list[tuple[int, Any]]:
+    """``(trace number, trace)`` of a result's OpenSearch traces."""
+    return [
+        (i, t)
+        for i, t in enumerate(result.queries, start=1)
+        if t.engine == "opensearch"
+    ]
+
+
+@pytest.mark.parametrize("scenario", ["data", "sparse", "empty", "no_index"])
+@pytest.mark.parametrize("slug", SLUGS)
+def test_every_opensearch_trace_names_the_index_it_was_sent_to(
+    slug: str, scenario: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``index`` on the trace is the request path the metric really used,
+    whether or not the request was answered."""
+    fakes: list[FakeBackends] = []
+    result = _run(slug, scenario, monkeypatch, tmp_path, fakes.append)
+    sent = [
+        (r["path"], r["body"])
+        for r in fakes[0].requests
+        if r["backend"] == "opensearch"
+    ]
+    for _, trace in _os_traces(result):
+        assert trace.index, (slug, trace.title)
+        assert (f"/{trace.index}/_search", json.loads(trace.query)) in sent, trace.title
+
+
+@pytest.mark.parametrize("scenario", ["data", "sparse"])
+@pytest.mark.parametrize("slug", SLUGS)
+def test_opensearch_recipe_requests_pass_the_console(
+    slug: str,
+    scenario: str,
+    console: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from open_pulse.gui.hub.chaoss.metrics import recipes as recipes_mod
+
+    result = _run(slug, scenario, monkeypatch, tmp_path)
+    if not result.recipes:
+        pytest.skip("metric has no reproduce recipe on this path")
+    for i, trace in _os_traces(result):
+        payload, parsed = recipes_mod._os_request(trace)
+        assert parsed, trace.title
+
+        # The console accepts it (no 400) and forwards exactly the request
+        # the metric sent: same index, same body, ``index`` stripped again.
+        console.upstream.clear()
+        console.send(payload)
+        assert console.upstream == [
+            (f"{console.base}/{trace.index}/_search", json.loads(trace.query))
+        ]
+
+        # …and that payload is what all three scripts carry.
+        scripts = result.recipes
+        assert (
+            f"body{i} = {recipes_mod._py_pretty_dict(payload)}\n" in scripts["python"]
+        )
+        assert f"\n{json.dumps(payload, indent=2)}\n__BODY__" in scripts["bash"]
+        js_literal = "\n".join(
+            "  " + ln for ln in json.dumps(payload, indent=2).splitlines()
+        )
+        assert f"const r{i} = await post(" in scripts["js"]
+        assert f",\n{js_literal});" in scripts["js"]
+
+
+@pytest.mark.parametrize(
+    "slug",
+    [
+        "new_contributors",
+        "absence_factor",
+        "project_demographics",
+        "inactive_contributors",
+        "occasional_contributors",
+    ],
+)
+def test_author_pagination_requests_pass_the_console(
+    slug: str, console: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The per-author recipes re-POST for every further ``after_key`` page.
+    python / bash reuse the first request's body; js builds its own."""
+    result = _run(slug, "data", monkeypatch, tmp_path)
+    ((_, trace),) = _os_traces(result)
+    (line,) = [
+        ln for ln in result.recipes["js"].splitlines() if "const pageBody = " in ln
+    ]
+    page_body = json.loads(line.split("const pageBody = ", 1)[1].rstrip(";"))
+    page_body["query"]["aggs"]["by_author"]["composite"]["after"] = {"uuid": "u"}
+    console.send(page_body)
+    ((url, body),) = console.upstream
+    assert url == f"{console.base}/{trace.index}/_search"
+    assert body["aggs"]["by_author"]["composite"]["after"] == {"uuid": "u"}
+    assert "index" not in body
+
+
+def test_console_still_rejects_a_dsl_body_without_index(console: Any) -> None:
+    """The fix is on the recipe side; the console's validation is unchanged.
+    This is the request every OpenSearch recipe used to send."""
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as err:
+        console.send({"mode": "dsl", "query": {"size": 0, "query": {"match_all": {}}}})
+    assert err.value.status_code == 400
+    assert "'index'" in err.value.detail
+    assert console.upstream == []

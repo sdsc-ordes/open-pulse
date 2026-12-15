@@ -52,11 +52,22 @@ def _js_pretty_object(obj: Any, indent: int = 2) -> str:
 def _os_request(trace: QueryTrace) -> tuple[dict[str, Any], bool]:
     """The ``/api/databases/opensearch/query`` body that replays ``trace``,
     and whether its query parsed as JSON (it always does for the DSL traces
-    the metrics emit; a non-JSON query is passed through as text)."""
+    the metrics emit; a non-JSON query is passed through as text).
+
+    The console's DSL mode takes the target index *inside* the query object
+    — ``{"mode": "dsl", "query": {"index": "<index>", "size": 0, …}}`` — and
+    answers 400 without it; it pops ``index`` and posts the rest to
+    ``/<index>/_search``. The trace's ``query`` is only that rest, so the
+    index it was sent to is put back in front here.
+    """
+    mode = trace.mode or "dsl"
     try:
-        return {"mode": trace.mode or "dsl", "query": json.loads(trace.query)}, True
+        query = json.loads(trace.query)
     except Exception:  # noqa: BLE001
-        return {"mode": trace.mode or "dsl", "query": trace.query}, False
+        return {"mode": mode, "query": trace.query}, False
+    if isinstance(query, dict) and trace.index:
+        query = {"index": trace.index, **query}
+    return {"mode": mode, "query": query}, True
 
 
 def _build_recipes(
@@ -208,11 +219,11 @@ def _build_recipes(
     return {"python": python_script, "bash": bash_script, "js": js_script}
 
 
-def _author_recipe_prelude(trace_no: int, body: dict[str, Any]) -> dict[str, str]:
+def _author_recipe_prelude(trace_no: int, trace: QueryTrace) -> dict[str, str]:
     """Recipe snippets (``python`` / ``bash`` / ``js``) that rebuild the
-    per-person ``authors`` list from trace ``trace_no`` the same way
-    :func:`_collect_authors` does: follow ``after_key`` across pages,
-    then merge alias rows per ``author_uuid``. Each metric appends its
+    per-person ``authors`` list from ``trace`` (trace number ``trace_no``)
+    the same way :func:`_collect_authors` does: follow ``after_key`` across
+    pages, then merge alias rows per ``author_uuid``. Each metric appends its
     own one-line filter over ``authors``.
     """
     n = trace_no
@@ -265,7 +276,7 @@ def _author_recipe_prelude(trace_no: int, body: dict[str, Any]) -> dict[str, str
     )
     js = (
         "// Read every composite page (follow after_key), then merge alias rows per person.\n"
-        f"const pageBody = {json.dumps({'mode': 'dsl', 'query': body})};\n"
+        f"const pageBody = {json.dumps(_os_request(trace)[0])};\n"
         "const rows = [];\n"
         f"let resp = r{n};\n"
         "for (;;) {\n"

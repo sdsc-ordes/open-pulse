@@ -52,6 +52,7 @@
     {
      "engine": "opensearch",
      "error": "OpenSearch unreachable or github index empty",
+     "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"updated_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"updated_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
      "result_summary": "no response",
@@ -123,6 +124,7 @@
     {
      "engine": "opensearch",
      "error": null,
+     "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"updated_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"updated_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
      "result_summary": "150 issues · 4 months in series",
@@ -211,6 +213,7 @@
     {
      "engine": "opensearch",
      "error": null,
+     "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"updated_at\": {\n              \"gte\": \"2024-06-15T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"updated_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
      "result_summary": "150 issues · 25 months in series",
@@ -383,6 +386,7 @@
     {
      "engine": "opensearch",
      "error": null,
+     "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"updated_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"updated_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
      "result_summary": "0 issues · 0 months in series",
@@ -454,6 +458,7 @@
     {
      "engine": "opensearch",
      "error": null,
+     "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"updated_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"updated_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
      "result_summary": "150 issues · 4 months in series",
@@ -542,6 +547,7 @@
     {
      "engine": "opensearch",
      "error": "OpenSearch unreachable or github index empty",
+     "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"updated_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"updated_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
      "result_summary": "no response",
@@ -613,6 +619,7 @@
     {
      "engine": "opensearch",
      "error": "OpenSearch unreachable or github index empty",
+     "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"updated_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"updated_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
      "result_summary": "no response",
@@ -684,6 +691,7 @@
     {
      "engine": "opensearch",
      "error": null,
+     "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"updated_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"updated_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
      "result_summary": "5 issues · 1 months in series",
@@ -760,6 +768,7 @@
     {
      "engine": "opensearch",
      "error": null,
+     "index": "github_*_enriched",
      "mode": "dsl",
      "query": "{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": {\n    \"bool\": {\n      \"must\": [\n        {\n          \"term\": {\n            \"origin\": \"https://github.com/acme-labs/widget.py\"\n          }\n        },\n        {\n          \"term\": {\n            \"pull_request\": false\n          }\n        },\n        {\n          \"range\": {\n            \"updated_at\": {\n              \"gte\": \"2026-03-17T12:00:00+00:00\"\n            }\n          }\n        }\n      ]\n    }\n  },\n  \"aggs\": {\n    \"by_month\": {\n      \"date_histogram\": {\n        \"field\": \"updated_at\",\n        \"calendar_interval\": \"month\",\n        \"min_doc_count\": 0\n      }\n    }\n  }\n}",
      "result_summary": "150 issues · 4 months in series",

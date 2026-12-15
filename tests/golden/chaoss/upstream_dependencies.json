@@ -19,6 +19,7 @@
     {
      "engine": "cypher",
      "error": "Neo4j unreachable",
+     "index": null,
      "mode": null,
      "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
      "result_summary": "0 direct dependencies",
@@ -107,6 +108,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
      "result_summary": "7 direct dependencies",
@@ -116,6 +118,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
      "result_summary": "7 shown",
@@ -204,6 +207,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
      "result_summary": "7 direct dependencies",
@@ -213,6 +217,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
      "result_summary": "7 shown",
@@ -251,6 +256,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
      "result_summary": "0 direct dependencies",
@@ -339,6 +345,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
      "result_summary": "7 direct dependencies",
@@ -348,6 +355,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
      "result_summary": "7 shown",
@@ -436,6 +444,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
      "result_summary": "7 direct dependencies",
@@ -445,6 +454,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
      "result_summary": "7 shown",
@@ -483,6 +493,7 @@
     {
      "engine": "cypher",
      "error": "neo4j exploded",
+     "index": null,
      "mode": null,
      "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
      "result_summary": "error",
@@ -521,6 +532,7 @@
     {
      "engine": "cypher",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
      "result_summary": "0 direct dependencies",
@@ -559,6 +571,7 @@
     {
      "engine": "cypher",
      "error": "neo4j exploded",
+     "index": null,
      "mode": null,
      "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
      "result_summary": "error",

@@ -16,6 +16,7 @@
     {
      "engine": "sparql",
      "error": "SPARQL timeout",
+     "index": null,
      "mode": null,
      "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
      "result_summary": "0 declared licenses",
@@ -72,6 +73,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
      "result_summary": "4 declared licenses",
@@ -132,6 +134,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
      "result_summary": "4 declared licenses",
@@ -171,6 +174,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
      "result_summary": "0 declared licenses",
@@ -227,6 +231,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
      "result_summary": "4 declared licenses",
@@ -287,6 +292,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
      "result_summary": "4 declared licenses",
@@ -326,6 +332,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
      "result_summary": "error",
@@ -367,6 +374,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
      "result_summary": "1 declared license",
@@ -406,6 +414,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Pulls every schema:license object attached to the repo. The\n# value is an IRI (e.g. https://spdx.org/licenses/MIT.html) or\n# a string from the GitHub API when the gimie extractor\n# couldn't normalise it.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?license WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:license ?license .\n}",
      "result_summary": "error",

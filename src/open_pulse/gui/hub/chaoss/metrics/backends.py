@@ -162,7 +162,8 @@ def _monthly_series(
 
 # ── OpenSearch helpers: git origin forms + exact per-author buckets ──────
 
-_GIT_SEARCH_PATH = "/git_*_enriched/_search"
+_GIT_INDEX = "git_*_enriched"
+_GIT_SEARCH_PATH = f"/{_GIT_INDEX}/_search"
 
 # How long a resolved origin form is remembered. A repo page computes
 # dozens of metrics in one go; they should share one probe.
