@@ -5,7 +5,8 @@
 One function per FIG marker in deck.src.html. Names and ids follow
 docs/development/c4-model/project-brief.md so the deck and the architecture
 explorer agree. Category colours: c1 = application or service, c2 = database
-or index, c3 = directory of files.
+or index, c3 = directory of files. Layout rule for architecture figures:
+left = crawling and parsing, right = operations.
 """
 import sys
 
@@ -42,109 +43,145 @@ def legend():
 
 
 def context():
-    """C4 level 1: three people, Open Pulse, five external systems."""
-    g = Dg("c1", 1200, 450, "System context: a node operator, a researcher and a visitor use Open Pulse; "
-                           "an MCP client calls its tools; Open Pulse depends on GitHub, an LLM API, a "
-                           "self-hosted GrimoireLab and scholarly registries.")
-    g.node("operator", 0, 0, 250, 76, "Node operator", ["runs quests, controls the stack"], tag="PERSON", kind="person")
-    g.node("researcher", 0, 88, 250, 76, "Researcher", ["browses, queries, reads metrics"], tag="PERSON", kind="person")
-    g.node("visitor", 0, 176, 250, 76, "Visitor", ["public knowledge pages only"], tag="PERSON", kind="person")
-    g.node("sys", 440, 70, 360, 140, "Open Pulse",
-           ["one self-hosted node", "seeds in → graph, RDF, metrics out"], tag="SOFTWARE SYSTEM", kind="system")
-    g.node("mcp", 960, 96, 240, 88, "MCP client", ["an AI agent calling Hub tools"], tag="EXTERNAL", kind="ext")
-    ext = [("github", "GitHub", "repositories, people, activity"),
-           ("llm", "LLM API", "OpenAI-compatible chat"),
-           ("grimoirelab", "GrimoireLab", "mordred + SortingHat, self-hosted"),
-           ("registries", "Registries and platforms", "Wikidata, Crossref, ORCID, Zenodo, …")]
-    for (id, title, sub), x in zip(ext, row(4, 270)):
-        g.node(id, x, 356, 270, 88, title, sub, tag="EXTERNAL", kind="ext")
-    g.edge([(250, 38), (500, 38), (500, 70)], kind="accent", label="admin · web + CLI", lp=(375, 38))
-    g.edge([(250, 126), (440, 126)], kind="accent", label="reader", lp=(345, 126))
-    g.edge([(250, 214), (345, 214), (345, 180), (440, 180)], kind="accent", label="no sign-in", lp=(345, 197))
-    g.edge([(960, 140), (800, 140)], label="MCP over HTTP", lp=(880, 140))
-    labels = ["crawls", "chat completions", "file in · indices out", "look-ups"]
-    sxs = [540, 600, 680, 740]
-    lvl = [276, 304, 304, 276]
-    for i, (id, *_rest) in enumerate(ext):
-        tx = g.p(id, "t")[0]
-        g.edge([(sxs[i], 210), (sxs[i], lvl[i]), (tx, lvl[i]), (tx, 356)], label=labels[i], lp=(tx, 332),
-               both=id == "grimoirelab")
-    g.frame("zoom-1", 440, 70, 360, 140, "depart")
+    """C4 level 1. Left: source platforms. Right: readers, then operations."""
+    g = Dg("c1", 1200, 506, "System context: on the left the source platforms Open Pulse crawls, ingests or looks "
+                           "up; in the middle Open Pulse; on the right a researcher, a visitor and an MCP client "
+                           "who read, then GrimoireLab and the node operator; below, the LLM and embedding API.")
+    CW, CG, CH, PITCH = 142, 8, 30, 36
+    cx = [8, 8 + CW + CG, 8 + 2 * (CW + CG)]
+    wide = 2 * CW + CG
+
+    def chips(y0, names):
+        col, y = 0, y0
+        for name in names:
+            w = wide if name.startswith("=") else CW
+            name = name.lstrip("=")
+            if col + (2 if w == wide else 1) > 3:
+                col, y = 0, y + PITCH
+            g.node("x-" + name, cx[col], y, w, CH, name, kind="ext")
+            col += 2 if w == wide else 1
+        return y + CH
+
+    g.boundary(0, 0, 458, 110, "CRAWLED AND INGESTED")
+    chips(30, ["GitHub", "Hugging Face", "Zenodo", "Infoscience", "=GitLab (EPFL, ETHZ, SDSC)"])
+    g.boundary(0, 124, 458, 182, "INGESTED BY THE SOURCES SERVICE ONLY")
+    chips(154, ["OpenAlex", "ORCID", "ROR", "SNSF", "SWISSUbase", "RenkuLab", "Docker Hub", "OA Monitor",
+                "EPFL Graph", "=ETH Research Collection"])
+    g.boundary(0, 320, 458, 110, "LOOK-UPS: CRAWLER, GME, HUB FACETS")
+    chips(350, ["DataCite", "Wikidata", "Crossref", "=Package registries"])
+    g.node("sys", 590, 14, 250, 384, "Open Pulse",
+           ["one self-hosted node", "", "sources in →", "graph, RDF, indices,", "metrics out"],
+           tag="SOFTWARE SYSTEM", kind="system")
+    right = [("researcher", "Researcher", "browses, queries, reads metrics", "PERSON", "person"),
+             ("visitor", "Visitor", "public knowledge pages only", "PERSON", "person"),
+             ("mcp", "MCP client", "an AI agent calling Hub tools", "EXTERNAL", "ext"),
+             ("grimoirelab", "GrimoireLab", "reads projects.json, writes indices", "EXTERNAL · SELF-HOSTED", "ext"),
+             ("operator", "Node operator", "runs quests, controls the stack", "PERSON", "person")]
+    ys = [14, 92, 170, 248, 326]
+    for (id, title, sub, tag, kind), y in zip(right, ys):
+        g.node(id, 930, y, 270, 72, title, [sub], tag=tag, kind=kind)
+    g.node("llm", 590, 430, 250, 70, "LLM and embedding API", ["OpenAI-compatible"], tag="EXTERNAL", kind="ext")
+    g.edge([(590, 55), (458, 55)], label="crawl, ingest", lp=(524, 55))
+    g.edge([(590, 215), (458, 215)], label="ingest", lp=(524, 215))
+    g.edge([(590, 375), (458, 375)], label="look-ups", lp=(524, 375))
+    g.edge([(930, 50), (840, 50)], kind="accent", label="reader", lp=(885, 50))
+    g.edge([(930, 128), (840, 128)], kind="accent", label="no sign-in", lp=(885, 128))
+    g.edge([(930, 206), (840, 206)], label="MCP", lp=(885, 206))
+    g.edge([(840, 284), (930, 284)], both=True)
+    g.edge([(930, 362), (840, 362)], kind="accent", label="admin", lp=(885, 362))
+    g.edge([(715, 398), (715, 430)])
+    g.text(1065, 420, "READERS ABOVE · OPERATIONS BELOW", "tg")
+    g.frame("zoom-1", 590, 14, 250, 384, "depart")
     return g.render(maxh=540)
 
 
 def containers():
-    """C4 level 2: the thirteen containers of the brief, grouped by kind."""
-    g = Dg("c2", 1200, 480, "Containers of Open Pulse: five applications (Hub, CLI, crawler API, metadata "
-                           "extractor, projects applier), five databases or indices, and three directories of files.")
-    g.boundary(0, 0, 1200, 472, "OPEN PULSE · ONE NODE · 13 CONTAINERS")
-    g.node("hub", 60, 40, 300, 78, "Hub", ["FastAPI web UI and API"], tag="hub · APP", kind="c1")
-    g.node("cli", 620, 40, 520, 78, "Open Pulse CLI", ["Typer · runs quests step by step"], tag="cli · APP", kind="c1")
-    g.node("applier", 60, 176, 300, 78, "Projects applier", ["writes projects.json, restarts mordred"],
-           tag="applier · SERVICE", kind="c1")
-    g.node("crawler", 620, 176, 230, 78, "Crawler API", ["crawls GitHub from seeds"], tag="crawler · SERVICE", kind="c1")
-    g.node("gme", 890, 176, 250, 78, "Metadata extractor (GME)", ["JSON-LD per repository"], tag="gme · SERVICE", kind="c1")
-    stores = [("neo4j", "Neo4j graph", "repos · users · orgs"),
-              ("oxigraph", "Oxigraph RDF store", "named graphs + default"),
-              ("opensearch", "Activity indices", "OpenSearch · GrimoireLab"),
-              ("qdrant", "Vector index", "Qdrant · one per source"),
-              ("hub-db", "Hub database", "SQLite app.db")]
-    for (id, title, sub), x in zip(stores, row(5, 204, x0=30, W=1170)):
-        g.node(id, x, 300, 204, 70, title, sub, kind="c2", shape="cyl")
-    dirs = [("index-files", "Source index files", "DuckDB files built by GME"),
-            ("quest-files", "Quest workspace", "configs · checkpoints · JSON-LD · logs"),
-            ("projects-conf", "GrimoireLab configuration", "projects.json · setup.cfg")]
-    for (id, title, sub), x in zip(dirs, row(3, 350, x0=30, W=1170)):
-        g.node(id, x, 394, 350, 62, title, sub, kind="c3")
-    g.link("hub", "cli", "docker exec: quest start")
-    g.link("hub", "applier", "POST /apply", lp=(210, 147))
-    g.edge([(735, 118), (735, 176)], label="crawl (GraphQL)", lp=(735, 147))
-    g.edge([(1015, 118), (1015, 176)], label="extract, poll", lp=(1015, 147))
-    g.text(490, 208, "the stores:", "lab", anchor="middle")
-    g.text(490, 226, "who reads and writes", "lab", anchor="middle")
-    g.text(490, 244, "is two slides down", "lab", anchor="middle")
-    g.frame("zoom-1", 0, 0, 1200, 480, "arrive", pad=0)
-    g.frame("zoom-2", 60, 40, 300, 78, "depart")
+    """C4 level 2: seventeen containers, acquisition on the left, operations on the right."""
+    g = Dg("c2", 1200, 470, "Containers of Open Pulse from left to right: the crawler, the Sources service and the "
+                           "metadata extractor with their stores; the CLI and the quest workspace; Neo4j, Oxigraph "
+                           "and the activity indices; the Hub, its database and the WebKit dashboard; the projects "
+                           "applier and the GrimoireLab configuration.")
+    g.boundary(0, 0, 1200, 462, "OPEN PULSE · ONE NODE · 7 APPLICATIONS · 10 STORES")
+    for x, lab in [(8, "ACQUISITION"), (382, "PIPELINE"), (555, "KNOWLEDGE STORES"), (750, "HUB AND READERS"),
+                   (980, "OPERATIONS")]:
+        g.text(x, 40, lab, "tg", anchor="start")
+    # acquisition: stores on the far left, the services next to the pipeline
+    g.node("crawl-files", 8, 50, 156, 62, "Crawl job files", "state · snapshots", kind="c3")
+    g.node("index-files", 8, 132, 156, 56, "Source index files", "DuckDB per index", kind="c3")
+    g.node("qdrant", 8, 198, 156, 56, "Vector index", "Qdrant", kind="c2", shape="cyl")
+    g.node("gme-cache", 8, 284, 156, 62, "GME cache and jobs", "SQLite", kind="c2", shape="cyl")
+    g.node("crawler", 190, 50, 156, 62, "Crawler API", "BFS from seeds", kind="c1")
+    g.node("sources", 190, 132, 156, 122, "Sources service", ["ingests platforms", "embeds · snapshots"], kind="c1")
+    g.node("gme", 190, 284, 156, 62, "Metadata extractor", "GME · JSON-LD", kind="c1")
+    # pipeline
+    g.node("cli", 382, 50, 148, 296, "Open Pulse CLI", ["Typer", "runs quests", "step by step"], kind="c1")
+    g.node("quest-files", 382, 384, 148, 62, "Quest workspace", "checkpoints · logs", kind="c3")
+    # knowledge stores
+    g.node("neo4j", 563, 50, 160, 62, "Neo4j graph", "repos · users · orgs", kind="c2", shape="cyl")
+    g.node("oxigraph", 563, 167, 160, 62, "Oxigraph RDF store", "named graphs", kind="c2", shape="cyl")
+    g.node("opensearch", 563, 284, 160, 62, "Activity indices", "OpenSearch", kind="c2", shape="cyl")
+    # hub and readers
+    g.node("hub", 758, 50, 190, 296, "Hub", ["FastAPI", "web UI and API"], kind="c1")
+    g.node("hub-db", 758, 384, 190, 62, "Hub database", "SQLite app.db", kind="c2", shape="cyl")
+    # operations
+    g.node("webkit-dashboard", 985, 50, 207, 70, "WebKit dashboard", "static site · reader token", kind="c1")
+    g.node("applier", 985, 176, 207, 70, "Projects applier", "restarts mordred", kind="c1")
+    g.node("projects-conf", 985, 284, 207, 62, "GrimoireLab configuration", "projects.json · setup.cfg", kind="c3")
+    for a, b, y in [("crawler", "crawl-files", 81), ("sources", "index-files", 160), ("sources", "qdrant", 226),
+                    ("gme", "gme-cache", 315)]:
+        g.edge([(190, y), (164, y)])
+    g.edge([(268, 284), (268, 254)])
+    g.edge([(382, 81), (346, 81)])
+    g.edge([(382, 315), (346, 315)])
+    g.edge([(530, 81), (563, 81)])
+    g.edge([(530, 198), (563, 198)])
+    g.edge([(456, 346), (456, 384)])
+    for y in (81, 198, 315):
+        g.edge([(758, y), (723, y)])
+    g.edge([(853, 346), (853, 384)])
+    g.edge([(985, 85), (948, 85)], kind="accent")
+    g.edge([(948, 211), (985, 211)])
+    g.edge([(1088, 246), (1088, 284)])
+    g.edge([(853, 50), (853, 22), (456, 22), (456, 50)], label="docker exec: quest start", lp=(653, 22))
+    g.frame("zoom-1", 0, 0, 1200, 470, "arrive", pad=0)
+    g.frame("zoom-2", 758, 50, 190, 296, "depart")
     return g.render(maxh=540)
 
 
 def hubcomp():
-    """C4 level 3: the ten components of the Hub and what they reach."""
+    """C4 level 3: the ten components of the Hub; data on the left, operations on the right."""
     g = Dg("c3", 1200, 450, "Components of the Hub: every request passes auth; the knowledge layer, CHAOSS "
-                           "metrics, the consoles and the assistant read the stores through the store clients; "
-                           "quest control, the projects builder and the stack component act on other containers.")
-    g.boundary(0, 0, 920, 318, "HUB · src/open_pulse/gui/hub/")
-    g.node("hub-auth", 30, 34, 520, 58, "Auth and tokens", "roles · sessions · reader tokens · named-graph scope",
+                           "metrics, the consoles and the assistant read the stores on the left through the store "
+                           "clients; quest control starts quests in the CLI; on the right the projects builder "
+                           "posts to the applier and the stack component uses the Docker socket.")
+    g.boundary(230, 0, 740, 442, "HUB · src/open_pulse/gui/hub/")
+    g.node("hub-auth", 260, 34, 420, 56, "Auth and tokens", "roles · sessions · reader tokens · graph scope",
            kind="system")
-    g.node("hub-pages", 570, 34, 320, 58, "Pages", "server-rendered Jinja2 templates")
-    xs = [30, 188, 346, 504]
+    g.node("hub-pages", 700, 34, 240, 56, "Pages", "server-rendered templates")
+    g.node("store-clients", 260, 112, 150, 228, "Store clients",
+           ["one SPARQL client", "applies graph scope", "", "failure tracking", "TTL cache"])
     comps = [("knowledge", "Knowledge layer", "catalog · entities"),
-             ("chaoss", "CHAOSS metrics", "registry · rollup"),
+             ("chaoss", "CHAOSS metrics", "registry · roll-ups"),
              ("consoles", "Query consoles", "read-only guards"),
              ("assistant", "Assistant and MCP", "LLM chat · tools")]
-    for (id, title, sub), x in zip(comps, xs):
-        g.node(id, x, 122, 146, 66, title, sub)
-    g.node("store-clients", 30, 226, 620, 64, "Store clients",
-           "the one SPARQL client (applies graph scope) · failure tracking · TTL cache")
-    side = [("quest-control", "Quest control", "launch · status · stop"),
-            ("projects-builder", "Projects builder", "select · preview · apply"),
-            ("ops", "Stack and services", "containers · logs · proxies")]
-    for (id, title, sub), y in zip(side, [122, 180, 238]):
-        g.node(id, 680, y, 210, 52, title, sub)
-    for id, *_ in comps:
-        x = g.p(id, "b")[0]
-        g.edge([(x, 188), (x, 226)])
-    g.node("stores", 30, 372, 620, 70, "Neo4j · Oxigraph · OpenSearch · Qdrant · DuckDB snapshots",
-           "the Hub only reads these", tag="DATABASES AND INDICES", kind="c2")
-    g.node("hubdb", 680, 372, 210, 70, "Hub database", "SQLite app.db", kind="c2", shape="cyl")
-    g.edge([(340, 290), (340, 372)], label="queries", lp=(340, 340))
-    g.edge([(785, 290), (785, 372)], label="history", lp=(785, 340))
-    g.node("t-cli", 1000, 122, 200, 52, "Open Pulse CLI", "container", kind="c1")
-    g.node("t-app", 1000, 180, 200, 52, "Projects applier", "container", kind="c1")
-    g.node("t-dock", 1000, 238, 200, 52, "Docker socket", "compose · containers", kind="ext")
-    g.link("quest-control", "t-cli", "exec")
-    g.link("projects-builder", "t-app", "POST")
-    g.link("ops", "t-dock", "SDK")
+    for (id, title, sub), y in zip(comps, [112, 172, 232, 292]):
+        g.node(id, 450, y, 200, 48, title, sub)
+        g.edge([(450, y + 24), (410, y + 24)])
+    g.node("quest-control", 260, 366, 190, 56, "Quest control", "launch · status · stop")
+    g.node("projects-builder", 720, 172, 220, 48, "Projects builder", "select · preview · apply")
+    g.node("ops", 720, 232, 220, 48, "Stack and services", "containers · logs · proxies")
+    g.node("stores", 0, 136, 190, 180, "Stores it reads",
+           ["Neo4j · Oxigraph", "Activity indices", "Vector index", "DuckDB snapshots"], tag="DATABASES · INDICES",
+           kind="c2")
+    g.node("t-cli", 0, 362, 190, 64, "Open Pulse CLI", "container", kind="c1")
+    g.edge([(260, 226), (190, 226)], label="queries", lp=(225, 208))
+    g.edge([(260, 394), (190, 394)], label="exec", lp=(225, 376))
+    g.node("t-app", 1010, 164, 190, 64, "Projects applier", "container", kind="c1")
+    g.node("t-dock", 1010, 244, 190, 64, "Docker socket", "compose · containers", kind="ext")
+    g.node("hubdb", 1010, 340, 190, 64, "Hub database", "SQLite app.db", kind="c2", shape="cyl")
+    g.edge([(940, 196), (1010, 196)], label="POST", lp=(975, 178))
+    g.edge([(940, 262), (1010, 262)], label="SDK", lp=(975, 244))
+    g.edge([(830, 280), (830, 372), (1010, 372)], label="history", lp=(900, 372))
     g.frame("zoom-2", 0, 0, 1200, 450, "arrive", pad=0)
     return g.render(maxh=540)
 
@@ -355,40 +392,117 @@ def model():
 
 
 def deploy():
-    """Deployment: the two proxies, the Hub and CLI, and the profile groups."""
-    g = Dg("dp", 1200, 460, "Deployment on one Docker host: an edge proxy terminates TLS and forwards to the "
-                           "Hub, or to the SPARQL proxy for /sparql; the SPARQL proxy asks the Hub to authorise "
-                           "reads and forwards to Oxigraph; the Hub executes quests in the CLI container. Other "
-                           "services are grouped by compose profile and overlay.")
-    g.node("who", 0, 130, 150, 80, "Browser", ["or an agent"], tag="PERSON", kind="person")
-    g.node("edge", 210, 130, 190, 80, "Edge proxy", ["Caddy · TLS"], tag="PROFILE edge", kind="code")
-    g.node("hub", 570, 24, 220, 84, "Hub", ["container port 8000"], tag="PROFILE hub", kind="c1")
-    g.node("sp", 570, 232, 220, 84, "SPARQL proxy", ["Caddy · port 7878"], tag="PROFILE sparql", kind="code")
-    g.node("cli", 930, 24, 270, 84, "open-pulse-cli", ["same image as the Hub"], tag="CLI OVERLAY", kind="c1")
-    g.node("oxi", 930, 232, 270, 84, "Oxigraph", ["/query · /update · /store"], tag="PROFILE sparql", kind="c2",
-           shape="cyl")
-    g.link("who", "edge", "HTTPS", kind="accent")
-    g.edge([(400, 152), (485, 152), (485, 66), (570, 66)], label="everything else", lp=(485, 108))
-    g.edge([(400, 188), (485, 188), (485, 274), (570, 274)], label="/sparql/*", lp=(485, 232))
-    g.edge([(680, 232), (680, 108)], dash=True, label="forward_auth: may this read?", lp=(680, 170))
-    g.link("hub", "cli", "docker exec")
-    g.link("sp", "oxi", "forwards")
-    groups = [("g1", "always on", ["neo4j"]),
-              ("g2", "profile crawler", ["crawler"]),
-              ("g3", "profile extractor", ["git-metadata-extractor · gme-qdrant", "gme-gimie-api · selenium"]),
-              ("g4", "GrimoireLab overlay", ["mordred · sortinghat · opensearch-node1", "projects-applier · mariadb · valkey …"])]
-    xs = [0, 200, 400, 800]
-    ws = [180, 180, 380, 400]
-    for (id, title, sub), x, w in zip(groups, xs, ws):
-        g.node(id, x, 370, w, 84, title, sub, kind="code", dash=True)
-    g.text(0, 356, "THE OTHER SERVICES, BY COMPOSE PROFILE OR OVERLAY", "tg", anchor="start")
+    """Deployment: acquisition on the left, the gateway on the right."""
+    g = Dg("dp", 1200, 470, "Deployment on one Docker host, left to right: the crawler and extractor profiles, and "
+                           "the Sources service that this stack file does not declare yet; the CLI container; the "
+                           "stores; the Hub and the SPARQL proxy; the edge proxy that browsers and dashboards "
+                           "reach; the GrimoireLab overlay.")
+    g.node("g-crawler", 0, 44, 250, 70, "crawler", ["open-pulse-crawler"], tag="PROFILE crawler", kind="c1")
+    g.node("g-extractor", 0, 134, 250, 96, "git-metadata-extractor",
+           ["gme-qdrant · gme-gimie-api", "selenium"], tag="PROFILE extractor", kind="c1")
+    g.node("g-sources", 0, 256, 250, 104, "Sources service",
+           ["gme-sources: declared only in the", "GME and sources compose files"],
+           tag="NOT IN THIS STACK FILE YET", kind="c1", dash=True)
+    g.node("cli", 290, 44, 160, 80, "open-pulse-cli", ["Hub's image"], tag="CLI OVERLAY", kind="c1")
+    g.node("oxi", 480, 180, 180, 80, "Oxigraph", ["oxigraph"], tag="PROFILE sparql", kind="c2", shape="cyl")
+    g.node("neo", 480, 300, 180, 80, "Neo4j", ["neo4j"], tag="ALWAYS ON", kind="c2", shape="cyl")
+    g.node("hub", 730, 44, 180, 80, "Hub", ["container port 8000"], tag="PROFILE hub", kind="c1")
+    g.node("sp", 730, 180, 180, 80, "SPARQL proxy", ["Caddy · port 7878"], tag="PROFILE sparql", kind="code")
+    g.node("edge", 1020, 112, 180, 80, "Edge proxy", ["Caddy · TLS"], tag="PROFILE edge", kind="code")
+    g.node("who", 1020, 262, 180, 76, "Browser", ["dashboard · agent"], tag="PERSON OR CLIENT", kind="person")
+    g.node("g-grim", 730, 380, 470, 84, "GrimoireLab overlay",
+           ["mordred · sortinghat · opensearch-node1", "projects-applier · mariadb · valkey …"],
+           kind="code", dash=True)
+    g.edge([(730, 84), (450, 84)], label="docker exec", lp=(590, 84))
+    g.edge([(730, 220), (660, 220)])
+    g.text(695, 206, "forwards", "lab")
+    g.edge([(820, 180), (820, 124)], dash=True, label="forward_auth", lp=(820, 152))
+    g.edge([(1020, 135), (965, 135), (965, 84), (910, 84)], label="other paths", lp=(965, 108))
+    g.edge([(1020, 170), (965, 170), (965, 220), (910, 220)], label="/sparql/*", lp=(965, 196))
+    g.edge([(1110, 262), (1110, 192)], kind="accent", label="HTTPS", lp=(1110, 228))
     return g.render(maxh=540)
+
+
+def crawlerfig():
+    """Inside the Crawler API: one process."""
+    g = Dg("cf", 1200, 290, "Inside the crawler: the API routers create a job; the job manager runs the breadth-"
+                           "first crawl engine in the background and writes job files; the engine uses the GitHub "
+                           "clients, the platform adapters and the enrichment helpers to reach the platforms.")
+    xs = row(5, 196)
+    g.node("crawler-api", xs[0], 20, 196, 76, "API routers", "endpoints · bearer check")
+    g.node("crawler-jobs", xs[1], 20, 196, 76, "Job manager", "background runners")
+    g.node("crawler-engine", xs[2], 20, 196, 76, "BFS crawl engine", "rounds · frontier", kind="system")
+    g.node("crawler-github", xs[3], 20, 196, 76, "GitHub clients", "REST · GraphQL · cache")
+    g.node("plat", xs[4], 20, 196, 162, "Source platforms",
+           ["GitHub", "GitLab · Zenodo", "Infoscience · DataCite", "Hugging Face"], tag="EXTERNAL", kind="ext")
+    g.node("crawl-files", xs[1], 196, 196, 76, "Crawl job files", "request · state · snapshot", kind="c3")
+    g.node("crawler-enrich", xs[2], 196, 196, 76, "Enrichment", "SBOM · dependents")
+    g.node("crawler-adapters", xs[3], 196, 196, 76, "Platform adapters", "picked by URL host")
+    g.link("crawler-api", "crawler-jobs")
+    g.link("crawler-jobs", "crawler-engine")
+    g.link("crawler-engine", "crawler-github")
+    g.edge([(xs[3] + 196, 58), (xs[4], 58)])
+    g.link("crawler-jobs", "crawl-files", "writes")
+    g.link("crawler-engine", "crawler-enrich")
+    g.edge([(xs[2] + 196, 80), (xs[2] + 223, 80), (xs[2] + 223, 234), (xs[3], 234)])
+    g.edge([(xs[3] + 196, 234), (xs[4] + 98, 234), (xs[4] + 98, 182)])
+    return g.render()
+
+
+def gmefig():
+    """Inside GME: from the API to JSON-LD."""
+    g = Dg("gf", 1200, 290, "Inside the metadata extractor: the API stores a job; the job runner calls the "
+                           "extraction service, which runs the orchestrator, its agents and then the stage chains "
+                           "that produce JSON-LD; the SQLite cache holds jobs and results; agents and stages call "
+                           "the Sources service through the sources client.")
+    xs = row(6, 172)
+    top = [("gme-api", "API layer", "POST /v2/extract", "code"),
+           ("gme-jobs", "Job runner", "asyncio · heartbeat", "code"),
+           ("gme-service", "Extraction service", "pipeline cache", "code"),
+           ("gme-orchestrator", "Orchestrator", "plan per entity type", "system"),
+           ("gme-agents", "Agents", "rule-based or LLM", "code"),
+           ("gme-stages", "Stage chains", "→ JSON-LD", "code")]
+    for (id, title, sub, kind), x in zip(top, xs):
+        g.node(id, x, 20, 172, 76, title, sub, kind=kind)
+    for (a, *_a), (b, *_b) in zip(top, top[1:]):
+        g.link(a, b)
+    wide = xs[2] + 172 - xs[1]
+    g.node("gme-cache", xs[1], 196, wide, 76, "GME cache and jobs", "SQLite providers.db", kind="c2", shape="cyl")
+    g.node("gme-providers", xs[3], 196, 172, 76, "Providers", "GitHub · ORCID · ROR")
+    g.node("gme-sources-client", xs[4], 196, wide, 76, "Sources client", "HTTP → the Sources service")
+    for id in ("gme-jobs", "gme-service", "gme-orchestrator", "gme-agents", "gme-stages"):
+        x = g.p(id, "b")[0]
+        g.edge([(x, 96), (x, 196)])
+    return g.render()
+
+
+def sourcesfig():
+    """Inside the Sources service: the per-index pipeline and what the service answers."""
+    steps = [("s1", "fetch upstream", "the platform's API or dump", "code"),
+             ("s2", "write DuckDB", "records + chunks ledger", "c3"),
+             ("s3", "embed", "embedding API", "code"),
+             ("s4", "upsert Qdrant", "one or more collections", "c2"),
+             ("s5", "publish snapshot", "<name>.ro.duckdb", "c3")]
+    g = flow("sf", steps, "Per-index pipeline of the Sources service: fetch from the upstream platform, write "
+                          "DuckDB, embed, upsert into Qdrant, publish a read-only snapshot. The service also "
+                          "offers a management API, retrieval and extractor routes, federated search and a "
+                          "read-only MCP endpoint.", box_h=72, gap=48, y0=34, H=290)
+    g.text(0, 20, "THE PIPELINE OF ONE INDEX, RUN AS AN INGEST JOB", "tg", anchor="start")
+    g.text(0, 176, "WHAT THE SERVICE ANSWERS", "tg", anchor="start")
+    serve = [("m1", "Management API", "ingest · search · stats"),
+             ("m2", "Retrieval and extractor", "routes called by GME"),
+             ("m3", "Federated search", "manifest · adapters"),
+             ("m4", "Read-only MCP", "tools at /mcp/")]
+    for (id, title, sub), x in zip(serve, row(4, 270)):
+        g.node(id, x, 190, 270, 76, title, sub)
+    return g.render()
 
 
 FIGURES = {
     "legend": legend, "context": context, "containers": containers, "hubcomp": hubcomp,
     "clicomp": clicomp, "questflow": questflow, "questseq": questseq, "ckstates": ckstates,
     "browseseq": browseseq, "chaoss": chaoss, "applyseq": applyseq, "model": model, "deploy": deploy,
+    "crawlerfig": crawlerfig, "gmefig": gmefig, "sourcesfig": sourcesfig,
 }
 
 if __name__ == "__main__":

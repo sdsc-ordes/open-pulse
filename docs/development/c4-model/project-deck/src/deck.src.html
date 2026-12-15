@@ -340,16 +340,17 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
 
   <section>
     <span class="eyebrow">Deck map</span>
-    <h2>Six chapters, details below each one</h2>
-    <div class="map" style="grid-template-columns: repeat(6, 1fr)">
+    <h2>Seven chapters, details below each one</h2>
+    <div class="map" style="grid-template-columns: repeat(7, 1fr)">
       <div class="map-col"><b>1 · What it is</b><span>Seeds in, ecosystem out</span><span>Vocabulary</span></div>
       <div class="map-col"><b>2 · Architecture</b><span>Notation</span><span>L1 Context</span><span>L2 Containers</span><span>L3 Hub components</span><span>Who touches which store</span><span>CLI components</span></div>
-      <div class="map-col"><b>3 · Running a quest</b><span>Seven steps</span><span>Registry and YAML</span><span>One run, end to end</span><span>Checkpoint and resume</span></div>
-      <div class="map-col"><b>4 · The Hub at work</b><span>Catalog and entity</span><span>CHAOSS metrics</span><span>Metric code</span><span>Apply projects</span><span>Roles and access</span><span>Write gate code</span></div>
-      <div class="map-col"><b>5 · Data and deployment</b><span>One repository, five names</span><span>Records per store</span><span>Compose stack</span></div>
-      <div class="map-col"><b>6 · Working on it</b><span>Folder map</span><span>Checks</span><span>Pitfalls</span></div>
+      <div class="map-col"><b>3 · Acquisition</b><span>Where sources come from</span><span>Crawler</span><span>Sources service</span><span>Metadata extractor</span></div>
+      <div class="map-col"><b>4 · Running a quest</b><span>Seven steps</span><span>Registry and YAML</span><span>One run, end to end</span><span>Checkpoint and resume</span></div>
+      <div class="map-col"><b>5 · The Hub at work</b><span>Catalog and entity</span><span>CHAOSS metrics</span><span>Metric code</span><span>Apply projects</span><span>Roles and access</span><span>Write gate code</span></div>
+      <div class="map-col"><b>6 · Data and deployment</b><span>One repository, five names</span><span>Records per store</span><span>Compose stack</span></div>
+      <div class="map-col"><b>7 · Working on it</b><span>Folder map</span><span>Checks</span><span>Pitfalls</span></div>
     </div>
-    <p class="small">Chapters 3 and 4 follow the four key flows of the project brief. The closing slide links to the architecture explorer, which uses the same ids and names.</p>
+    <p class="small">Chapters 4 and 5 follow the four key flows of the project brief. The closing slide links to the architecture explorer, which uses the same ids and names. Architecture figures read left to right: crawling and parsing on the left, operations on the right.</p>
   </section>
 </section>
 
@@ -364,7 +365,7 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
         <ul class="small">
           <li><b>For whom:</b> research institutions that want to see and compare the software, data and people of their ecosystem from one self-hosted node.</li>
           <li><b>Three stores hold the result:</b> a property graph (Neo4j), RDF (Oxigraph) and activity indices (OpenSearch).</li>
-          <li><b>This repository</b> is the orchestration layer. The crawler and the metadata extractor are separate repositories, run as published images.</li>
+          <li><b>This repository</b> is the orchestration layer. The crawler, the Sources service and the metadata extractor are separate repositories, run as published images.</li>
         </ul>
       </div>
       <div>
@@ -389,7 +390,7 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
 
   <section>
     <span class="eyebrow">1 · What it is</span>
-    <h2>Ten words you will meet in every file</h2>
+    <h2>The words you will meet in every file</h2>
     <table class="grid">
       <thead><tr><th>Term</th><th>Meaning</th><th>Where it is defined</th></tr></thead>
       <tbody>
@@ -397,6 +398,8 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
         <tr><td><b>Step</b></td><td>One stage of a quest; seven exist and each can be disabled</td><td><code>pipeline/runner.py</code> <code>STEP_REGISTRY</code></td></tr>
         <tr><td><b>Checkpoint</b></td><td>Which steps finished, with a hash of each step's config</td><td><code>.quest-checkpoints/&lt;quest&gt;.json</code></td></tr>
         <tr><td><b>GME</b></td><td>git-metadata-extractor: returns JSON-LD metadata for a repository</td><td>separate repository; client in <code>services/metadata_extractor.py</code></td></tr>
+        <tr><td><b>Sources service</b></td><td>The microservice that ingests each source platform into a DuckDB index and Qdrant collections; GME calls it over HTTP</td><td>separate repository (<code>open-pulse-sources</code>)</td></tr>
+        <tr><td><b>WebKit dashboard</b></td><td>A web client generated with the open-pulse-webkit kit, published as a static site; it reaches a node only through the HTTPS gateway with a reader token, by default as snapshots taken at build time</td><td>separate repository (<code>open-pulse-webkit</code>)</td></tr>
         <tr><td><b>Named graph</b></td><td>The RDF graph a run is loaded into: <code>{base}/{YYYY-MM}/{runtime}</code>; publishing adds it to the default graph</td><td><code>services/sparql_store.py</code></td></tr>
         <tr><td><b>Reader token</b></td><td>An admin-issued credential (<code>rdr_…</code>), stored hashed, optionally limited to some named graphs</td><td><code>gui/hub/tokens.py</code></td></tr>
         <tr><td><b>projects.json</b></td><td>GrimoireLab's list of projects and their repositories per backend</td><td>written by the applier</td></tr>
@@ -405,7 +408,7 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
         <tr><td><b>CHAOSS metric</b></td><td>A community-health metric declared as a <code>MetricSpec</code>; <i>unavailable</i> is never reported as zero</td><td><code>gui/hub/chaoss/metrics/</code></td></tr>
       </tbody>
     </table>
-    <aside class="notes">Taken from the vocabulary table of the project brief. Paths in the last column are relative to src/open_pulse/ unless they start with config/, infra/ or a dot.</aside>
+    <aside class="notes">Taken from the vocabulary table of the project brief, plus the Sources service and the WebKit dashboard (src/open-pulse-webkit/README.md: agent skills and a new-dashboard wizard that scaffold the client; the kit ships no app of its own; credentials stay server-side, so live data needs a credential-holding proxy). Paths in the last column are relative to src/open_pulse/ unless they start with config/, infra/ or a dot.</aside>
   </section>
 </section>
 
@@ -426,22 +429,22 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
 
   <section data-auto-animate>
     <div class="crumbs" data-id="crumbs"><span>LEVEL</span><b class="on" data-id="cr1">L1 Context</b><b data-id="cr2">L2 Containers</b><b data-id="cr3">L3 Hub components</b></div>
-    <h2>Three kinds of people use a node, and it depends on four outside systems</h2>
+    <h2>Source platforms feed a node from the left; readers and operations sit on the right</h2>
     <!--FIG:context-->
     <p class="down-hint">↓ zoom into Open Pulse</p>
     <aside class="notes">
-      Actors: operator (signs in as admin, also uses the CLI), researcher (reader password or reader token), visitor (only when the node sets HUB_PUBLIC_KNOWLEDGE). GrimoireLab is third-party software that the node runs itself: it reads our projects.json and writes our activity indices, hence the two arrowheads. The MCP client is the only external system that calls in. The outlined box is the one the next slide zooms into.
+      Left: who calls which platform. The Sources service ingests fifteen platforms; the crawler also reaches GitHub, GitLab, Zenodo, Infoscience and Hugging Face through adapters, plus DataCite (only github.com is enabled by default, CRAWLER_PLATFORMS). GME calls GitHub, ORCID, ROR, Infoscience, OpenAlex and the package registries (npm, PyPI, conda, crates.io, RubyGems, Go proxy) directly; the crawler uses PyPI; the Hub looks up facet labels in Wikidata and Crossref. GitLab means three instances (EPFL, ETHZ, SDSC). Right: the researcher (reader password or reader token), the visitor (only when the node sets HUB_PUBLIC_KNOWLEDGE), the MCP client, then GrimoireLab (third-party software the node runs itself: it reads our projects.json and writes our activity indices, hence two arrowheads) and the operator (admin, also uses the CLI). The LLM and embedding API serves the assistant, GME and the Sources service. The outlined box is the one the next slide zooms into.
     </aside>
   </section>
 
   <section data-auto-animate>
     <div class="crumbs" data-id="crumbs"><span>LEVEL</span><b data-id="cr1">L1 Context</b><b class="on" data-id="cr2">L2 Containers</b><b data-id="cr3">L3 Hub components</b></div>
-    <h2>Five applications run; eight stores hold the data</h2>
+    <h2>Seven applications run; ten stores hold the data</h2>
     <!--FIG:containers-->
-    <div class="paths"><span class="where"><b>infra/open-pulse-stack/docker-compose.yml</b> main stack</span><span class="where"><b>docker-compose.cli.yml</b> the CLI</span><span class="where"><b>docker-compose.grimoirelab.yml</b> applier, OpenSearch</span></div>
+    <div class="paths"><span class="where"><b>infra/open-pulse-stack/docker-compose.yml</b> main stack</span><span class="where"><b>docker-compose.cli.yml</b> the CLI</span><span class="where"><b>docker-compose.grimoirelab.yml</b> applier, OpenSearch</span><span class="where"><b>src/open-pulse-webkit/README.md</b> the dashboard kit</span></div>
     <p class="down-hint">↓ zoom into the Hub</p>
     <aside class="notes">
-      The thirteen containers of the brief. Not containers: the edge proxy and the SPARQL proxy (deployment), Selenium and gimie-api (helpers of GME), mordred-maintenance, the one-shot prepare services, Portainer, and GrimoireLab's own MariaDB, Valkey, nginx and dashboards. The CLI also posts to the applier in the apply_grimoire_projects step; that arrow is left out to keep the picture readable.
+      Seventeen containers. Arrows show who calls or writes; labels are left out where the columns are close, and the store matrix two slides down spells them out. Not drawn: the Hub also reads the source index snapshots and the vector index; the Hub's proxies reach the crawler and GME; the CLI posts to the applier in the apply_grimoire_projects step; GrimoireLab writes the activity indices. The WebKit dashboard is a client generated with the open-pulse-webkit kit and published as a static site; it reaches the node only through the HTTPS gateway with a reader token. Not containers: the edge proxy and the SPARQL proxy (deployment), Selenium and gimie-api (helpers), mordred-maintenance, the one-shot prepare services, Portainer, and GrimoireLab's own MariaDB, Valkey, nginx and dashboards.
     </aside>
   </section>
 
@@ -451,7 +454,7 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
     <!--FIG:hubcomp-->
     <div class="paths"><span class="where"><b>gui/hub/auth.py</b> · tokens.py</span><span class="where"><b>gui/hub/knowledge/sparql.py</b> · stores.py</span><span class="where"><b>gui/hub/chaoss/</b></span><span class="where"><b>gui/hub/routes/</b> pipeline.py · projects.py · stack.py</span></div>
     <aside class="notes">
-      Ten components, ids as in the brief: hub-auth, hub-pages, knowledge, store-clients, chaoss, consoles, assistant, quest-control, projects-builder, ops. Not drawn: the assistant streams chat completions from the LLM API and, like ops, reaches GME and the crawler through the Hub's proxies; auth and the consoles also use the Hub database.
+      Ten components, ids as in the brief: hub-auth, hub-pages, knowledge, store-clients, chaoss, consoles, assistant, quest-control, projects-builder, ops. Data is on the left and operations on the right, as in the other figures. Not drawn: the assistant streams chat completions from the LLM API and, like ops, reaches GME and the crawler through the Hub's proxies; auth and the consoles also use the Hub database.
     </aside>
   </section>
 
@@ -459,21 +462,23 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
     <span class="eyebrow">2 · Architecture</span>
     <h2>Almost every store has a single writer, and the Hub mostly reads</h2>
     <table class="grid">
-      <thead><tr><th>Store (id in the brief)</th><th class="c1">Hub</th><th class="c1">CLI steps</th><th class="c1">GME</th><th class="c1">Applier</th><th>GrimoireLab</th><th>What is in it</th></tr></thead>
+      <thead><tr><th>Store (id in the brief)</th><th class="c1">Hub</th><th class="c1">CLI steps</th><th class="c1">Crawler</th><th class="c1">Sources</th><th class="c1">GME</th><th class="c1">Applier</th><th>GrimoireLab</th></tr></thead>
       <tbody>
-        <tr><td><code>neo4j</code> Neo4j graph</td><td class="c">reads</td><td class="c on-c2">writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td><code>Repo</code>, <code>User</code>, <code>Org</code> and their relations</td></tr>
-        <tr><td><code>oxigraph</code> Oxigraph RDF store</td><td class="c">reads</td><td class="c on-c2">writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td>one named graph per run, plus the default graph</td></tr>
-        <tr><td><code>opensearch</code> Activity indices</td><td class="c">reads</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c on-c2">writes</td><td>raw and enriched git, issue, pull-request, repository indices</td></tr>
-        <tr><td><code>qdrant</code> Vector index</td><td class="c">reads</td><td class="c off">—</td><td class="c on-c2">writes</td><td class="c off">—</td><td class="c off">—</td><td>one collection per source</td></tr>
-        <tr><td><code>index-files</code> Source index files</td><td class="c">reads</td><td class="c off">—</td><td class="c on-c3">writes</td><td class="c off">—</td><td class="c off">—</td><td>DuckDB files; the Hub opens read-only snapshots</td></tr>
-        <tr><td><code>hub-db</code> Hub database</td><td class="c on-c2">reads, writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td>reader tokens, access log, saved queries, history</td></tr>
-        <tr><td><code>quest-files</code> Quest workspace</td><td class="c on-c3">logs; quest YAML</td><td class="c on-c3">reads, writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td>configs, checkpoints, crawl graph, JSON-LD, logs, archives</td></tr>
-        <tr><td><code>projects-conf</code> GrimoireLab configuration</td><td class="c">reads</td><td class="c off">—</td><td class="c off">—</td><td class="c on-c3">writes</td><td class="c">reads</td><td><code>projects.json</code>, <code>setup.cfg</code></td></tr>
+        <tr><td><code>crawl-files</code> Crawl job files</td><td class="c off" style="width:6.5em">—</td><td class="c off" style="width:6.5em">—</td><td class="c on-c3" style="width:6.5em">reads, writes</td><td class="c off" style="width:6.5em">—</td><td class="c off" style="width:6.5em">—</td><td class="c off" style="width:6.5em">—</td><td class="c off" style="width:6.5em">—</td></tr>
+        <tr><td><code>index-files</code> Source index files</td><td class="c">snapshots</td><td class="c off">—</td><td class="c off">—</td><td class="c on-c3">writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td></tr>
+        <tr><td><code>qdrant</code> Vector index</td><td class="c">reads</td><td class="c off">—</td><td class="c off">—</td><td class="c on-c2">writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td></tr>
+        <tr><td><code>gme-cache</code> GME cache and jobs</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c on-c2">reads, writes</td><td class="c off">—</td><td class="c off">—</td></tr>
+        <tr><td><code>quest-files</code> Quest workspace</td><td class="c on-c3">logs; YAML</td><td class="c on-c3">reads, writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td></tr>
+        <tr><td><code>neo4j</code> Neo4j graph</td><td class="c">reads</td><td class="c on-c2">writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td></tr>
+        <tr><td><code>oxigraph</code> Oxigraph RDF store</td><td class="c">reads</td><td class="c on-c2">writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td></tr>
+        <tr><td><code>opensearch</code> Activity indices</td><td class="c">reads</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c on-c2">writes</td></tr>
+        <tr><td><code>hub-db</code> Hub database</td><td class="c on-c2">reads, writes</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td></tr>
+        <tr><td><code>projects-conf</code> GrimoireLab configuration</td><td class="c">reads</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c off">—</td><td class="c on-c3">writes</td><td class="c">reads</td></tr>
       </tbody>
     </table>
-    <p class="small">The Hub reads the quest run logs and archives and writes quest YAML files. The <code>apply_grimoire_projects</code> step also reads Neo4j to group repositories by owner.</p>
+    <p class="small">GME opens no DuckDB file and no Qdrant collection: it asks the Sources service over HTTP. The WebKit dashboard touches no store directly: it goes through the gateway. The Hub writes quest YAML files and reads run logs; the <code>apply_grimoire_projects</code> step also reads Neo4j.</p>
     <div class="paths"><span class="where"><b>services/</b> neo4j.py · sparql_store.py (writers)</span><span class="where"><b>gui/hub/knowledge/</b> stores.py · sparql.py · opensearch.py · qdrant.py · duckdb_browser.py (readers)</span></div>
-    <aside class="notes">Derived from the relationships table of the brief. Coloured cells are writers. Checked against the code on 2026-12-15.</aside>
+    <aside class="notes">Rows follow the figures, from acquisition to operations. Coloured cells are writers. The Hub reads the read-only snapshots (name.ro.duckdb) that the Sources service publishes, not the live index files. Checked against the code and the submodules on 2026-12-15.</aside>
   </section>
 
   <section>
@@ -497,10 +502,101 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
   </section>
 </section>
 
-<!-- ================================================================ CH 3 · RUNNING A QUEST -->
+<!-- ================================================================ CH 3 · ACQUISITION -->
 <section>
   <section>
-    <span class="eyebrow">3 · Running a quest</span>
+    <span class="eyebrow">3 · Acquisition</span>
+    <h2>Every source platform has its own index; the crawler reaches five of them as well</h2>
+    <table class="grid">
+      <thead><tr><th>Platform</th><th>What the Sources service indexes</th><th>Qdrant collections</th><th>Also crawled</th></tr></thead>
+      <tbody>
+        <tr><td>GitHub</td><td>repositories, users, organisations</td><td><code>github_repos</code>, <code>github_users</code>, <code>github_organizations</code></td><td class="c on-c1">●</td></tr>
+        <tr><td>GitLab (EPFL, ETHZ, SDSC instances)</td><td>projects, groups, users of each instance</td><td>named like the index, e.g. <code>gitlab_epfl_projects</code></td><td class="c on-c1">●</td></tr>
+        <tr><td>Hugging Face</td><td>models, datasets, spaces, users, organisations, papers</td><td><code>huggingface_&lt;kind&gt;</code></td><td class="c on-c1">●</td></tr>
+        <tr><td>Zenodo</td><td>records; communities (DuckDB only)</td><td><code>zenodo_records</code></td><td class="c on-c1">●</td></tr>
+        <tr><td>Infoscience</td><td>articles, persons, organisations, text chunks</td><td><code>infoscience_&lt;kind&gt;</code></td><td class="c on-c1">●</td></tr>
+        <tr><td>ETH Research Collection</td><td>the DSpace repository</td><td><code>ethz_research_collection_…</code></td><td class="c off">—</td></tr>
+        <tr><td>OpenAlex</td><td>works, authors, institutions, sources, topics, concepts</td><td><code>works</code>, <code>authors</code>, <code>institutions</code>, …</td><td class="c off">—</td></tr>
+        <tr><td>ORCID</td><td>ORCID records</td><td><code>orcid_&lt;scope&gt;_&lt;entity&gt;</code></td><td class="c off">—</td></tr>
+        <tr><td>ROR</td><td>the registry dump, downloaded via Zenodo</td><td><code>ror_&lt;mode&gt;</code></td><td class="c off">—</td></tr>
+        <tr><td>SNSF</td><td>the Data Portal and its CSV files</td><td><code>snsf_&lt;scope&gt;</code></td><td class="c off">—</td></tr>
+        <tr><td>SWISSUbase</td><td>entities, fetched through a Selenium browser</td><td><code>swissubase_entities</code></td><td class="c off">—</td></tr>
+        <tr><td>RenkuLab</td><td>projects, groups, users, data connectors</td><td><code>renkulab_&lt;kind&gt;</code></td><td class="c off">—</td></tr>
+        <tr><td>Docker Hub</td><td>index <code>dockerhub</code></td><td><code>dockerhub</code></td><td class="c off">—</td></tr>
+        <tr><td>OA Monitor</td><td>journals, publications, publishers, organisations</td><td><code>oamonitor_&lt;kind&gt;</code></td><td class="c off">—</td></tr>
+        <tr><td>EPFL Graph</td><td>disciplines</td><td><code>epfl_graph_disciplines</code></td><td class="c off">—</td></tr>
+      </tbody>
+    </table>
+    <div class="paths"><span class="where"><b>src/open-pulse-sources/open_pulse_sources/index/</b>&lt;name&gt;/</span><span class="where"><b>src/open-pulse-sources/config/index/</b>&lt;name&gt;.yaml</span><span class="where"><b>src/open-pulse-crawler/src/open_pulse_crawler/platforms/</b></span></div>
+    <p class="down-hint">↓ the three services, one slide each</p>
+    <aside class="notes">Each index is a DuckDB file under the index directory (the index-files store) plus the Qdrant collections listed. The crawler has adapters for GitLab, Zenodo, Infoscience, DataCite and Hugging Face beside its GitHub clients; only github.com is enabled by default (CRAWLER_PLATFORMS). Read from the submodule src/open-pulse-sources (0.4.0 plus seven commits) and src/open-pulse-crawler (3.0.0).</aside>
+  </section>
+
+  <section>
+    <span class="eyebrow">3 · Acquisition</span>
+    <h2>The crawler is one process: an API, a job manager and a breadth-first engine</h2>
+    <div class="flowstack">
+    <!--FIG:crawlerfig-->
+    <div class="small">
+      <ul>
+        <li><b>No worker, queue or database:</b> a crawl runs as a background task of the API process, each round on a thread pool.</li>
+        <li><b>Rounds:</b> seeds are round 0; each round processes the frontier, skips visited nodes and queues what it discovers, until <code>max_rounds</code>.</li>
+        <li><b>Job states:</b> <code>pending</code> → <code>running</code> → <code>completed</code> | <code>failed</code> | <code>cancelled</code>; <code>running</code> ⇄ <code>paused</code>; a cancelled or failed job can be resumed.</li>
+        <li><b>Job files:</b> <code>request.json</code>, <code>state.json</code> (queue, visited, graph) and <code>graph.snapshot.json</code> per job; the job registry itself is in memory.</li>
+        <li><b>What Open Pulse calls:</b> <code>POST /api/v1/crawl/graphql</code>, then <code>GET /api/v1/crawl/{job_id}</code> and <code>GET /api/v1/graph/{job_id}</code>.</li>
+        <li><b>Graph output:</b> users, orgs, repos and teams, each keyed by canonical URL.</li>
+      </ul>
+      <span class="where"><b>src/open-pulse-crawler/src/open_pulse_crawler/</b> api/v1.py · api/deps.py · crawler.py · platforms/ · dependency_utils.py</span>
+    </div>
+    </div>
+    <aside class="notes">Container crawler, store crawl-files. Component ids: crawler-api, crawler-jobs, crawler-engine, crawler-github, crawler-adapters, crawler-enrich. JobStatus is in api/deps.py; the engine class is GitHubCrawler in crawler.py. The in-memory registry is lost on restart; the files let a job resume. The crawler also has a CLI and an optional GUI that the Open Pulse stack does not use. Version 3.0.0.</aside>
+  </section>
+
+  <section>
+    <span class="eyebrow">3 · Acquisition</span>
+    <h2>The Sources service owns the indices: it ingests, embeds, publishes and answers</h2>
+    <div class="flowstack">
+    <!--FIG:sourcesfig-->
+    <div class="small">
+      <ul>
+        <li><b>One writer per index:</b> a <code>writer_lock</code> and a single worker; the service listens on port 8080.</li>
+        <li><b>Ingest job states:</b> <code>pending</code> → <code>running</code> → <code>completed</code> | <code>failed</code>, kept in a SQLite cache.</li>
+        <li><b>Snapshots:</b> <code>publish_snapshot</code> writes <code>&lt;name&gt;.ro.duckdb</code> atomically, without the <code>chunks</code> table; the Hub's catalog browses these copies.</li>
+        <li><b>For GME:</b> <code>POST /v2/retrieval/{provider}/{method}</code> and <code>POST /v2/extractor/…</code> (disciplines, concepts, acronyms, ensure-indexed).</li>
+        <li><b>Embeddings and reranking</b> come from an OpenAI-compatible API.</li>
+        <li><b>Auth:</b> a bearer <code>API_TOKEN</code>; without one configured the service answers 503.</li>
+      </ul>
+      <span class="where"><b>src/open-pulse-sources/open_pulse_sources/</b> service/app.py · service/api.py · service/indices/ · index/_snapshot.py · index/_federated/ · mcp_server/server.py</span>
+    </div>
+    </div>
+    <aside class="notes">Container sources; stores index-files and qdrant. Its description in service/app.py says it was extracted from git-metadata-extractor's /v2/indices surface, which is why routes keep the /v2 prefix. Routes: POST /v2/indices/{name}/ingest and /search, GET /v2/manifest, /v2/retrieval, /v2/extractor, /v2/snapshots, MCP at /mcp/. Vectors: cosine distance. A Selenium grid helps with SWISSUbase and the GitHub dependents scraper.</aside>
+  </section>
+
+  <section>
+    <span class="eyebrow">3 · Acquisition</span>
+    <h2>GME turns one GitHub URL into JSON-LD through agents and stage chains</h2>
+    <div class="flowstack">
+    <!--FIG:gmefig-->
+    <div class="small">
+      <ul>
+        <li><b>In, out:</b> a GitHub repository, user or organisation URL in; JSON-LD in the Open Pulse ontology shapes out.</li>
+        <li><b>Runtimes:</b> <code>rule_based</code> (deterministic), <code>hybrid</code> (rule-based agents, then an LLM refinement stage), <code>llm</code> (LLM agents).</li>
+        <li><b>Job states:</b> <code>pending</code> → <code>running</code> → <code>completed</code> | <code>failed</code> | <code>cancelled</code>; a job without a heartbeat is marked failed.</li>
+        <li><b>Agent order:</b> repository, person, organisation, article, membership, contribution.</li>
+        <li><b>Its SQLite file</b> holds provider responses, whole-pipeline results and the job records.</li>
+        <li><b>Sources client:</b> every use of the indices is an HTTP call; GME opens no DuckDB or Qdrant.</li>
+      </ul>
+      <span class="where"><b>src/git-metadata-extractor/git_metadata_extractor/</b> api/extract.py · jobs.py · services/extraction.py · pipeline/orchestrator.py · agents/ · providers/sources_service.py</span>
+    </div>
+    </div>
+    <aside class="notes">Container gme, store gme-cache. Component ids: gme-api, gme-jobs, gme-service, gme-orchestrator, gme-agents, gme-stages, gme-providers, gme-sources-client, gme-cache. The stage chains reconcile entities, resolve organisations against ROR, refine with an LLM in hybrid, validate, and build the JSON-LD. Open Pulse calls POST /v2/extract and polls GET /v2/jobs/{job_id}. Version 4.3.0: no v1 API, GitHub host only. Keys starting with an underscore are stripped, or renamed to gme-internal: when internal fields are requested.</aside>
+  </section>
+</section>
+
+<!-- ================================================================ CH 4 · RUNNING A QUEST -->
+<section>
+  <section>
+    <span class="eyebrow">4 · Running a quest</span>
     <h2>A quest runs up to seven steps, always in the same order</h2>
     <div class="flowstack">
     <!--FIG:questflow-->
@@ -521,7 +617,7 @@ html.no-reveal, html.no-reveal body { height: auto; overflow: auto; }
   </section>
 
   <section>
-    <span class="eyebrow">3 · Running a quest</span>
+    <span class="eyebrow">4 · Running a quest</span>
     <h2>The order is a dictionary in the code, and the quest YAML only switches steps on</h2>
     <div class="cols wide-left">
       <div>
@@ -581,7 +677,7 @@ quest:
   </section>
 
   <section>
-    <span class="eyebrow">3 · Running a quest</span>
+    <span class="eyebrow">4 · Running a quest</span>
     <h2>A checkpoint records what finished, so a resume repeats only what it must</h2>
     <div class="cols">
       <div><!--FIG:ckstates--><p class="small">The checkpoint file <code>.quest-checkpoints/&lt;quest.name&gt;.json</code> holds <code>status</code>, <code>completed_tasks</code>, <code>task_hashes</code> and <code>failed_task</code>. It is written atomically.</p></div>
@@ -604,7 +700,7 @@ quest:
   </section>
 </section>
 
-<!-- ================================================================ CH 4 · THE HUB AT WORK -->
+<!-- ================================================================ CH 5 · THE HUB AT WORK -->
 <section>
   <section>
     <span class="step">Key flow 2 · browse the catalog and open an entity</span>
@@ -613,7 +709,7 @@ quest:
     <!--FIG:browseseq-->
     <div class="paths"><span class="where"><b>gui/hub/routes/hub.py</b> api_catalog · hub_entity · resolve_stream</span><span class="where"><b>gui/hub/knowledge/</b> catalog.py browse · registry.py resolve · resolvers/base.py build_entity</span></div>
     <aside class="notes">
-      With a graph facet the catalog runs a paged SPARQL query first (knowledge/facets.py). build_entity gathers SPARQL facts about the IRI, Neo4j neighbours, identity reconciliation and a vector look-up. Lazy panels: activity from OpenSearch, CHAOSS, backlinks and related from Qdrant, presence. Everything is limited to the named graphs the reader's token allows. These routes use maybe_require_auth, so they are public when HUB_PUBLIC_KNOWLEDGE is set.
+      The DuckDB snapshots are the read-only copies published by the Sources service. With a graph facet the catalog runs a paged SPARQL query first (knowledge/facets.py). build_entity gathers SPARQL facts about the IRI, Neo4j neighbours, identity reconciliation and a vector look-up. Lazy panels: activity from OpenSearch, CHAOSS, backlinks and related from Qdrant, presence. Everything is limited to the named graphs the reader's token allows. These routes use maybe_require_auth, so they are public when HUB_PUBLIC_KNOWLEDGE is set.
     </aside>
     <p class="down-hint">↓ metrics, applying projects, access</p>
   </section>
@@ -640,7 +736,7 @@ quest:
   </section>
 
   <section>
-    <span class="eyebrow">4 · The Hub at work</span>
+    <span class="eyebrow">5 · The Hub at work</span>
     <h2>A metric is a declaration; the guard around its compute is written once</h2>
     <div class="cols">
       <div>
@@ -694,7 +790,7 @@ return result
   </section>
 
   <section>
-    <span class="eyebrow">4 · The Hub at work</span>
+    <span class="eyebrow">5 · The Hub at work</span>
     <h2>Two roles, plus tokens that narrow a reader to some named graphs</h2>
     <table class="grid">
       <thead><tr><th>What</th><th>admin</th><th>reader</th><th>reader token with a scope</th><th>visitor</th></tr></thead>
@@ -708,7 +804,7 @@ return result
       </tbody>
     </table>
     <div class="cols small">
-      <p><b>How a scope is enforced.</b> <code>require_auth</code> pins the token's graph list for the request; the one SPARQL client sends it as <code>default-graph-uri</code> and <code>named-graph-uri</code>, so the endpoint restricts the dataset whatever the query text says.</p>
+      <p><b>How a scope is enforced.</b> <code>require_auth</code> pins the token's graph list for the request; the one SPARQL client sends it as <code>default-graph-uri</code> and <code>named-graph-uri</code>, so the endpoint restricts the dataset whatever the query text says. A WebKit dashboard is one more holder of a reader token.</p>
       <p><b>Two things to remember.</b> The Hub holds the Docker socket, so <code>HUB_AUTH</code> is in effect a root credential on the host. Reading through the SPARQL proxy directly is authorised by the Hub but is <i>not</i> limited by a token's scope.</p>
     </div>
     <div class="paths"><span class="where"><b>gui/hub/auth.py</b> _match_credential · require_auth · maybe_require_auth · require_admin</span><span class="where"><b>gui/hub/knowledge/sparql.py</b> scope_params</span><span class="where"><b>gui/hub/routes/system.py</b> store_auth</span></div>
@@ -716,7 +812,7 @@ return result
   </section>
 
   <section>
-    <span class="eyebrow">4 · The Hub at work</span>
+    <span class="eyebrow">5 · The Hub at work</span>
     <h2>Every route that changes something depends on one function</h2>
     <pre><code class="language-python" data-trim data-line-numbers="|6-8|11-13"><script type="text/template">
 def require_writable(
@@ -742,10 +838,10 @@ def require_writable(
   </section>
 </section>
 
-<!-- ================================================================ CH 5 · DATA AND DEPLOYMENT -->
+<!-- ================================================================ CH 6 · DATA AND DEPLOYMENT -->
 <section>
   <section>
-    <span class="eyebrow">5 · Data and deployment</span>
+    <span class="eyebrow">6 · Data and deployment</span>
     <h2>One repository has a different name in each store; the GitHub URL ties them together</h2>
     <table class="grid">
       <thead><tr><th>Store</th><th>How the repository <code>owner/repo</code> is identified</th><th>Written by</th><th>Where to look</th></tr></thead>
@@ -764,7 +860,7 @@ def require_writable(
   </section>
 
   <section>
-    <span class="eyebrow">5 · Data and deployment</span>
+    <span class="eyebrow">6 · Data and deployment</span>
     <h2>Four stores, four shapes of record</h2>
     <!--FIG:model-->
     <div class="paths"><span class="where"><b>services/neo4j.py</b> node and relation merges</span><span class="where"><b>gui/hub/chaoss/metrics/</b> the queries that read all three</span><span class="where"><b>gui/hub/tokens.py</b> _ensure_schema</span></div>
@@ -772,28 +868,28 @@ def require_writable(
   </section>
 
   <section>
-    <span class="eyebrow">5 · Data and deployment</span>
+    <span class="eyebrow">6 · Data and deployment</span>
     <h2>One compose project on one host; two proxies stand in front</h2>
     <!--FIG:deploy-->
     <div class="cols small">
       <ul>
-        <li><b>Three compose files</b>, image-only, configured by <code>infra/.env</code>: the main stack, the CLI overlay and the GrimoireLab overlay.</li>
-        <li><b>Profiles</b> select services: <code>crawler</code>, <code>extractor</code>, <code>sparql</code>, <code>hub</code>, <code>edge</code>, <code>orchestration</code>.</li>
+        <li><b>Three compose files</b>, image-only, configured by <code>infra/.env</code>; profiles <code>crawler</code>, <code>extractor</code>, <code>sparql</code>, <code>hub</code>, <code>edge</code>, <code>orchestration</code> select services.</li>
+        <li><b>Oxigraph:</b> writes use the proxy's own admin user; reads are delegated to the Hub. All state lives under <code>data/</code>.</li>
       </ul>
       <ul>
-        <li><b>Writes to Oxigraph</b> (<code>/update</code>, <code>/store</code>) use the proxy's own admin user; reads are delegated to the Hub.</li>
-        <li><b>All state</b> lives under <code>data/</code>, one directory per service. Hub and CLI share one image and both mount the Docker socket.</li>
+        <li><b>Not split here yet:</b> this stack file declares no Sources service and still mounts the index directory into <code>git-metadata-extractor</code>; the GME and sources compose files declare it as <code>gme-sources</code>.</li>
+        <li><b>Legacy mode:</b> the CLI still offers the <code>v1_gimie</code> extraction mode, although GME 4.3.0 has no v1 API.</li>
       </ul>
     </div>
-    <div class="paths"><span class="where"><b>infra/open-pulse-stack/</b> docker-compose*.yml</span><span class="where"><b>infra/services/</b> edge-proxy/Caddyfile · sparql-proxy/Caddyfile</span><span class="where"><b>tools/images/Dockerfile-open-pulse</b></span></div>
-    <aside class="notes">The edge proxy also redirects /docs to the public documentation site. The gated read paths of the SPARQL proxy must include /store, because an unauthenticated GET /store returns the whole dataset. Code reaches the Hub and the CLI only through a new image. The stack on a node is live: recreate one service with "up -d --no-deps service" and never run "docker compose down" casually (AGENTS.md sections 2, 5 and 11).</aside>
+    <div class="paths"><span class="where"><b>infra/open-pulse-stack/docker-compose.yml</b></span><span class="where"><b>src/git-metadata-extractor/tools/deploy/docker-compose.yml</b> gme-sources</span><span class="where"><b>infra/services/</b> edge-proxy/Caddyfile · sparql-proxy/Caddyfile</span></div>
+    <aside class="notes">The Sources service is drawn dashed because only the GME compose file (service gme-sources, with SOURCES_API_URL pointing at it) and the sources repository's own compose file declare it. In this repository's stack file the git-metadata-extractor service still depends on gme-qdrant and mounts the index directory, and scripts/gme-reindex/gme-reindex.sh still runs index modules inside the GME container, which GME 4.3.0 (the submodule pin) no longer has. The stack file runs GME from an image variable, not a pinned version. The Hub and the CLI share one image and both mount the Docker socket. The edge proxy also redirects /docs to the public documentation site. The gated read paths of the SPARQL proxy must include /store, because an unauthenticated GET /store returns the whole dataset. Code reaches the Hub and the CLI only through a new image. The stack on a node is live: recreate one service with "up -d --no-deps service" and never run "docker compose down" casually (AGENTS.md sections 2, 5 and 11).</aside>
   </section>
 </section>
 
-<!-- ================================================================ CH 6 · WORKING ON IT -->
+<!-- ================================================================ CH 7 · WORKING ON IT -->
 <section>
   <section>
-    <span class="eyebrow">6 · Working on it</span>
+    <span class="eyebrow">7 · Working on it</span>
     <h2>Only src/open_pulse ships; everything else configures, deploys or documents it</h2>
     <div class="cols">
 <pre class="tree"><code class="nohighlight language-plaintext">open-pulse/
@@ -825,7 +921,7 @@ def require_writable(
           <li><b>To query a store from the Hub:</b> go through <code>knowledge/stores.py</code> and <code>knowledge/sparql.py</code>, never around them</li>
           <li><b>To change a service or a mount:</b> <code>infra/open-pulse-stack/</code></li>
         </ul>
-        <p>Other folders under <code>src/</code> are optional git submodules (crawler, GME, ontology, web kit). Nothing in the build, the image or the tests reads them.</p>
+        <p>Other folders under <code>src/</code> are optional git submodules (crawler, sources, GME, ontology, web kit). Nothing in the build, the image or the tests reads them.</p>
       </div>
     </div>
     <p class="down-hint">↓ the checks, then the pitfalls</p>
@@ -833,7 +929,7 @@ def require_writable(
   </section>
 
   <section>
-    <span class="eyebrow">6 · Working on it</span>
+    <span class="eyebrow">7 · Working on it</span>
     <h2>Three commands before every push, and a branch that is never main or develop</h2>
     <div class="cols">
       <div>
@@ -873,8 +969,8 @@ python -B build.py deck.src.html --figs figs.json
   </section>
 
   <section>
-    <span class="eyebrow">6 · Working on it</span>
-    <h2>Easy to get wrong, and five places where the code and the guide disagree</h2>
+    <span class="eyebrow">7 · Working on it</span>
+    <h2>Easy to get wrong, and seven places where code, stack file and guide disagree</h2>
     <div class="cols small">
       <div>
         <p><b>Pitfalls of the pipeline</b> (AGENTS.md section 6)</p>
@@ -889,17 +985,19 @@ python -B build.py deck.src.html --figs figs.json
         </ul>
       </div>
       <div>
-        <p><b>Where the code differs from AGENTS.md</b> (the code wins)</p>
+        <p><b>Where code, stack file and guide disagree</b> (the code wins)</p>
         <ul>
           <li>One quest-wide <code>retry</code> wraps every step; steps have no retry policy of their own. <code>pipeline/runner.py</code></li>
           <li><code>max_workers</code> defaults to 6, although the guide says to keep it at 1: set it in your quest. <code>pipeline/config.py</code></li>
-          <li><code>GET /api/v1/metrics/chaoss</code> returns the metric catalogue; values come from the <code>repositories/…</code> and <code>projects/…</code> endpoints. <code>chaoss/routes.py</code></li>
-          <li><code>/</code> shows the operator overview to admins and redirects readers to <code>/hub</code>. <code>gui/hub/main.py</code></li>
-          <li>CHAOSS metrics also read the <code>github_repos</code> DuckDB index and README cards, not only the three stores. <code>chaoss/metrics/backends.py</code></li>
+          <li><code>GET /api/v1/metrics/chaoss</code> returns the metric catalogue; values come from the <code>repositories/…</code> and <code>projects/…</code> endpoints.</li>
+          <li><code>/</code> shows the operator overview to admins and redirects readers to <code>/hub</code>.</li>
+          <li>CHAOSS metrics also read the <code>github_repos</code> DuckDB index and README cards, not only the three stores.</li>
+          <li>The stack file declares no Sources service and still mounts the index directory into GME, which no longer writes it. <code>docker-compose.yml</code></li>
+          <li>The CLI keeps a <code>v1_gimie</code> mode that calls a v1 route GME 4.3.0 does not have. <code>services/metadata_extractor.py</code></li>
         </ul>
       </div>
     </div>
-    <aside class="notes">Left column: AGENTS.md section 6, plus the setup.cfg rule from section 5. Right column: the section "Where the code differs from AGENTS.md" of the project brief, each item checked against the code at 000a6f2. The comment in config/quest.example.yml also says "Retry policy applied per-step", which means the one quest-wide policy is applied around each step.</aside>
+    <aside class="notes">Left column: AGENTS.md section 6, plus the setup.cfg rule from section 5. Right column: the first five are the section "Where the code differs from AGENTS.md" of the project brief, each checked against the code at 000a6f2; the last two come from reading the GME and sources submodules. AGENTS.md also still describes gme-qdrant as the vector store for GME's indices. The comment in config/quest.example.yml also says "Retry policy applied per-step", which means the one quest-wide policy is applied around each step.</aside>
   </section>
 </section>
 

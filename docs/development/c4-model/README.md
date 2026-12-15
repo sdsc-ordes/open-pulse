@@ -7,29 +7,42 @@ Every box, arrow and flow step cites the file it comes from.
 
 | Page | Open | What it is |
 | --- | --- | --- |
-| Presentation | [`project-deck/index.html`](project-deck/index.html) | 27 slides: what Open Pulse is, the containers, the four key flows, roles, data and deployment, where things live |
-| Architecture explorer | [`architecture-explorer/standalone.html`](architecture-explorer/standalone.html) | Interactive C4 map (context, containers, components, code), four step-through scenarios, the data model and the deployment view |
-| User stories | [`user-stories/index.html`](user-stories/index.html) | Eight stories for the node operator, the researcher and the visitor, with their screens and acceptance criteria checked against the code |
+| Presentation | [`project-deck/index.html`](project-deck/index.html) | 31 slides: what Open Pulse is, the source platforms and the containers, the three acquisition services, the key flows, roles, data and deployment, where things live |
+| Architecture explorer | [`architecture-explorer/standalone.html`](architecture-explorer/standalone.html) | Interactive C4 map (context, containers, components, code) with the crawler, the metadata extractor and the Sources service opened down to their code, six step-through scenarios, the data model and the deployment view |
+| User stories | [`user-stories/index.html`](user-stories/index.html) | Ten stories for the node operator, the researcher and the visitor, with their screens and acceptance criteria checked against the code |
 | Project brief | [`project-brief.md`](project-brief.md) | The evidence the three pages are built from |
 
 Each page is one self-contained HTML file: download it and open it in a
 browser. `architecture-explorer/index.html` is the same explorer with its
 images kept as files in `img/`.
 
+## Reading the diagrams
+
+The maps read left to right, following the data: the source platforms, the
+services that acquire from them (the crawler, the Sources service, the
+metadata extractor), the quest pipeline, the knowledge stores, the Hub and the
+dashboards people read, and the operations side on the right.
+
+The crawler, the metadata extractor, the Sources service and the WebKit are
+described from the submodules under `src/` at their pinned commits (run
+`git submodule update --init` before rebuilding, so the cited paths resolve).
+The Sources service is drawn as part of a node because the extractor depends
+on it; this repository's stack file does not declare it yet.
+
 ## Captures
 
-| | |
-| --- | --- |
-| ![Deck: containers](captures/deck-containers.png) | ![Deck: run a quest](captures/deck-quest-flow.png) |
-| ![Explorer: containers](captures/explorer-containers.png) | ![Explorer: inside the Hub](captures/explorer-hub-components.png) |
-| ![Explorer: run a quest as a sequence](captures/explorer-run-quest-sequence.png) | ![Explorer: data model](captures/explorer-data.png) |
-| ![Explorer: deployment](captures/explorer-deployment.png) | ![User stories: overview](captures/stories-overview.png) |
-| ![User stories: run a quest](captures/stories-run-quest.png) | ![User stories: reader token](captures/stories-reader-token.png) |
+One per page.
+
+![Deck: containers](captures/deck-containers.png)
+
+![Explorer: containers](captures/explorer-containers.png)
+
+![User stories: overview](captures/stories-overview.png)
 
 ## Screens
 
 The screens of the Hub shown in the explorer and the stories page are
-illustrative wireframes drawn from the templates, marked as such, except the
+illustrative wireframes drawn from the code, marked as such, except the
 three CHAOSS screenshots reused from
 `src/open_pulse/gui/hub/static/img/docs/`.
 

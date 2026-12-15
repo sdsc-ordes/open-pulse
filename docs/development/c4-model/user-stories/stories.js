@@ -7,17 +7,17 @@
 window.STORIES = {
   project: 'Open Pulse',
   key: 'open-pulse-user-stories',
-  summary: 'A node operator crawls open-source ecosystems into the stores and controls who may read them; researchers browse the catalog, read CHAOSS metrics, query the stores and ask the assistant; visitors read the knowledge pages when the node opens them.',
+  summary: 'A node operator crawls open-source ecosystems into the stores and controls who may read them; researchers browse the catalog, read CHAOSS metrics, query the stores, ask the assistant and build dashboards on its data; visitors read the knowledge pages when the node opens them.',
   model: '../architecture-explorer/model.js',
   explorer: '../architecture-explorer/index.html',
 
   personas: [
     { id: 'operator', name: 'Node operator',
       desc: 'Signs in to the Hub with the admin credential and also runs the open-pulse CLI on the host.',
-      goals: ['Run quests and follow their steps', 'Tell GrimoireLab which repositories to collect', 'Issue and revoke reader tokens, and see what each one calls'] },
+      goals: ['Run quests and follow their steps', 'Keep the source indices filled', 'Tell GrimoireLab which repositories to collect', 'Issue and revoke reader tokens, and see what each one calls'] },
     { id: 'researcher', name: 'Researcher',
       desc: 'Signs in as reader, with the shared reader password or a reader token issued by the operator.',
-      goals: ['Find a repository and see what the node knows about it', 'Read community-health metrics and check how each value was computed', 'Query the stores without being able to change them', 'Ask the assistant, in the Hub or from an MCP client'] },
+      goals: ['Find a repository and see what the node knows about it', 'Read community-health metrics and check how each value was computed', 'Query the stores without being able to change them', 'Ask the assistant, in the Hub or from an MCP client', 'Publish a dashboard built on the node\'s data'] },
     { id: 'visitor', name: 'Visitor',
       desc: 'Has no account. Exists only on a node that sets HUB_PUBLIC_KNOWLEDGE.',
       goals: ['Read the catalog, the entity pages and the CHAOSS pages without signing in'] }
@@ -49,7 +49,7 @@ window.STORIES = {
         { id: 'quests-launch', title: 'Quests page: choose and start a quest', src: '../architecture-explorer/img/wire-quests.svg', step: 1, kind: 'wireframe', illustrative: true,
           caption: 'Illustrative wireframe drawn from templates/pipeline.html, not a screenshot; placeholder content. Reused from the architecture explorer.',
           alt: 'The Quests page: ongoing and launch tabs, the Pipeline runs table, one card per pipeline step, the Archives list and the selected quest YAML with its run controls.' },
-        { id: 'run-detail', title: 'Ongoing tab: one run opened', src: 'img/wire-run-detail.svg', step: 43, kind: 'wireframe', illustrative: true,
+        { id: 'run-detail', title: 'Ongoing tab: one run opened', src: 'img/wire-run-detail.svg', step: 47, kind: 'wireframe', illustrative: true,
           caption: 'Illustrative wireframe drawn from templates/pipeline.html, not a screenshot; quest names, times and counters are placeholders. The step cards appear only once the run log carries their counters.',
           alt: 'The Pipeline runs table with a running and a completed quest; below it the opened run with a status pill, an auto-refresh 5s checkbox, a Stop button, one pill per step (crawler done, frontier_extend skipped, neo4j_upload done, metadata_extractor running, the rest pending), step cards with counters and the tail of the runner log.' }
       ],
@@ -219,7 +219,7 @@ window.STORIES = {
         { path: 'src/open_pulse/gui/hub/templates/users.html', line: 10, label: '"Create a reader token" form' }
       ],
       status: 'implemented',
-      notes: 'The scope is a list of RDF named graphs. The Cypher and OpenSearch consoles do not read it (routes/databases.py: only the SPARQL route calls request_scope_graphs, line 287), so a scoped token still reads the whole Neo4j graph and the activity indices. The model has no scenario for this story, so it has no step-by-step journey.',
+      notes: 'The scope is a list of RDF named graphs. It is applied by the Hub\'s own routes only: the SPARQL endpoint behind the gateway (/sparql/query) accepts a scoped token and gives it the whole store (routes/system.py:66, "Full store access"). The Cypher and OpenSearch consoles do not read it (routes/databases.py: only the SPARQL route calls request_scope_graphs, line 287), so a scoped token still reads the whole Neo4j graph and the activity indices. The model has no scenario for this story, so it has no step-by-step journey.',
       tags: ['access', 'admin'] },
 
     // ------------------------------------------------------------------ 6
@@ -343,6 +343,89 @@ window.STORIES = {
       ],
       status: 'implemented',
       notes: 'The journey is the first ten steps of the model\'s browse scenario; its steps name the researcher, a visitor takes the same steps without a session. The sign-in page is outside that journey, so it is listed after it. On a public node a scoped reader token is not limited on these pages either: the public gate clears the named-graph limit before any credential is read (auth.py:348-350).',
-      tags: ['access', 'public'] }
+      tags: ['access', 'public'] },
+
+    // ------------------------------------------------------------------ 9
+    { id: 'index-source', title: 'Index a source through the Sources service', actor: 'operator',
+      want: 'to hand the Sources service a list of repositories and read back what was ingested, skipped and failed',
+      soThat: 'they are in the source index, searchable by meaning and visible in the Hub catalog',
+      scenario: 'index-source',
+      acceptance: [
+        'Given the service has an API token configured and the operator sends it as a bearer token, when they POST /v2/indices/github_repos/ingest with a list of owner/name handles, then the answer is 202 with a job id, the status "pending" and the address to poll. Verified in code: src/open-pulse-sources/open_pulse_sources/service/api.py:454, src/open-pulse-sources/open_pulse_sources/service/api.py:478, src/open-pulse-sources/open_pulse_sources/service/api.py:490.',
+        'Authentication fails closed: with no API_TOKEN configured every request answers 503 "Auth not configured: API_TOKEN is unset"; without a bearer token 401 "Missing bearer token"; with a wrong one 401 "Invalid bearer token". Verified in code: src/open-pulse-sources/open_pulse_sources/service/auth.py:26, src/open-pulse-sources/open_pulse_sources/service/auth.py:32, src/open-pulse-sources/open_pulse_sources/service/auth.py:39.',
+        'When the job store is not available (the service cache is disabled) the request answers 503 and no job is created. Verified in code: src/open-pulse-sources/open_pulse_sources/service/api.py:468.',
+        'A request names between 1 and 1000 repositories and no other field. Verified in code: src/open-pulse-sources/open_pulse_sources/service/api_models.py:16, src/open-pulse-sources/open_pulse_sources/service/api_models.py:51.',
+        'A job is pending, then running, then completed or failed. Verified in code: src/open-pulse-sources/open_pulse_sources/service/api_models.py:20, src/open-pulse-sources/open_pulse_sources/service/indices/github_repos.py:100, src/open-pulse-sources/open_pulse_sources/service/indices/github_repos.py:137, src/open-pulse-sources/open_pulse_sources/service/indices/github_repos.py:152.',
+        'Single writer: jobs that write the same index run one after the other behind a per-index lock, a job stays pending while it waits, and the image starts the service with one worker. Verified in code: src/open-pulse-sources/open_pulse_sources/service/indices/_writer_lock.py:9, src/open-pulse-sources/open_pulse_sources/service/indices/github_repos.py:86, src/open-pulse-sources/tools/image/Dockerfile:36.',
+        'One repository that fails does not stop the others: each gets its own outcome in the summary, with the counts requested, ingested, skipped_404 and failed. Verified in code: src/open-pulse-sources/open_pulse_sources/service/indices/github_repos.py:69, src/open-pulse-sources/open_pulse_sources/service/indices/github_repos.py:138.',
+        'When the GitHub index module is not available on the deployment, the job fails at once with "github index module unavailable on this deployment". Verified in code: src/open-pulse-sources/open_pulse_sources/service/indices/github_repos.py:105.',
+        'A failed embed step does not fail the job: it is recorded in the summary under "embed" with ok false and the error, and the job is completed. Verified in code: src/open-pulse-sources/open_pulse_sources/service/indices/_embed_step.py:156, src/open-pulse-sources/open_pulse_sources/service/indices/github_repos.py:137.',
+        'Snapshot publication: after the embed step the service checkpoints the index file and publishes a read-only copy "<name>.ro.duckdb" beside it, written to a temporary file and moved into place, with every table except "chunks". Verified in code: src/open-pulse-sources/open_pulse_sources/service/indices/_embed_step.py:161, src/open-pulse-sources/open_pulse_sources/index/_snapshot.py:39, src/open-pulse-sources/open_pulse_sources/index/_snapshot.py:100, src/open-pulse-sources/open_pulse_sources/index/_snapshot.py:118.',
+        'A snapshot that fails, or is skipped because one was published within the configured minimum interval, does not fail the job; the summary says "published": false with the reason or the error. Verified in code: src/open-pulse-sources/open_pulse_sources/index/_snapshot.py:93, src/open-pulse-sources/open_pulse_sources/index/_snapshot.py:128, src/open-pulse-sources/open_pulse_sources/service/indices/_embed_step.py:120.',
+        'GET /v2/indices/jobs/{job_id} needs the same bearer token and returns the job record; an unknown id answers 404. Verified in code: src/open-pulse-sources/open_pulse_sources/service/api.py:1854, src/open-pulse-sources/open_pulse_sources/service/api.py:1871.',
+        'Not verified (nothing was run): that the Hub catalog shows the new rows afterwards, and that the vectors are in the collection.',
+        'Not verified as deployable on a node from this repository: infra/open-pulse-stack/docker-compose.yml declares no Sources service; the model draws it as the extractor\'s and the service\'s own compose files declare it.'
+      ],
+      screens: [
+        { id: 'sources-ingest', title: 'The request, the 202 and the finished job', src: 'img/wire-sources-ingest.svg', step: 22, kind: 'wireframe', illustrative: true,
+          caption: 'Illustrative terminal wireframe, not a capture: the service was not called. There is no page for this story, it is an API; the field names are those of the code and every value is a placeholder.',
+          alt: 'A terminal: a POST to /v2/indices/github_repos/ingest with a bearer token and two repository handles, answered 202 with a job id and the status pending; a GET of the job answered 200 with the status completed and a summary of requested, ingested, skipped and failed items, the embed step, the checkpoint and the published snapshot; and the same POST without a token answered 401 "Missing bearer token".' }
+      ],
+      source: [
+        { path: 'src/open-pulse-sources/open_pulse_sources/service/api.py', line: 460, label: 'github_ingest_post(): 202, job pending, background task' },
+        { path: 'src/open-pulse-sources/open_pulse_sources/service/auth.py', line: 13, label: 'verify_token(): 503 when API_TOKEN is unset, 401 otherwise' },
+        { path: 'src/open-pulse-sources/open_pulse_sources/service/api_models.py', line: 20, label: 'IndexIngestJobStatus: pending, running, completed, failed' },
+        { path: 'src/open-pulse-sources/open_pulse_sources/service/indices/github_repos.py', line: 87, label: 'run_github_repos_ingest_job(): behind the writer lock' },
+        { path: 'src/open-pulse-sources/open_pulse_sources/service/indices/_writer_lock.py', line: 19, label: 'serialized_writer(): one job per index at a time' },
+        { path: 'src/open-pulse-sources/open_pulse_sources/service/indices/_embed_step.py', line: 125, label: 'run_embed_step(): embed, checkpoint, snapshot; never raises' },
+        { path: 'src/open-pulse-sources/open_pulse_sources/index/_snapshot.py', line: 69, label: 'publish_snapshot(): temporary file, then os.replace' },
+        { path: 'src/open-pulse-sources/open_pulse_sources/service/api.py', line: 1854, label: 'index_ingest_job_status(): 404 for an unknown job' }
+      ],
+      status: 'implemented',
+      notes: 'The Hub has no page or route for this: the operator calls the Sources service directly, and the extractor triggers the same work for one item (ensure-indexed). The paths are in the open-pulse-sources submodule, so their links point at this repository only when the submodule is checked out. The lock is per index and lives in one process: with more than one worker it would not serialise writers.',
+      tags: ['sources', 'admin', 'api'] },
+
+    // ------------------------------------------------------------------ 10
+    { id: 'webkit-dashboard', title: 'Build and publish a dashboard on a node\'s data', actor: 'researcher',
+      want: 'to describe a dashboard to my coding agent and have it query a node with my reader token, bake the answers at build time and publish a static site',
+      soThat: 'other researchers and visitors can read it without credentials, and every number on it says where it comes from',
+      goal: 'A published dashboard on the node\'s data that holds no credential.',
+      trigger: 'The author copies the open-pulse-webkit template (or installs its plugin), puts a reader token in .env and types /new-dashboard in a coding agent.',
+      preconditions: ['The author holds a reader token issued by the node operator (story "Issue a scoped reader token and revoke it").', 'The node is reachable through its HTTPS gateway: the Hub, and the SPARQL endpoint under /sparql.', 'Node.js and a coding agent that reads the kit\'s skills.'],
+      outcome: 'A static site in src/your-web/ whose data was queried at build time and shipped as JSON. Viewers open it without credentials and never call the node. Each page carries the attribution bar and each data card the "How is this computed?" disclosure.',
+      acceptance: [
+        'Given the author has put a reader token in .env, when they run "npm run check-connectivity", then five endpoints are checked through the gateway (Cypher, SPARQL, OpenSearch, the CHAOSS API and the Hub) and each prints ✔, ✖ or, for a value still a placeholder, a skip. Verified in code: src/open-pulse-webkit/tools/check-connectivity.mjs:122, src/open-pulse-webkit/tools/check-connectivity.mjs:138, src/open-pulse-webkit/tools/check-connectivity.mjs:156, src/open-pulse-webkit/tools/check-connectivity.mjs:172, src/open-pulse-webkit/tools/check-connectivity.mjs:183, src/open-pulse-webkit/tools/check-connectivity.mjs:65.',
+        'One credential covers every read: it is sent as HTTP Basic, and the Hub checks only the password part. Verified in code: src/open-pulse-webkit/.env.example:19, src/open-pulse-webkit/tools/check-connectivity.mjs:69, src/open_pulse/gui/hub/auth.py:280.',
+        'SPARQL goes to <gateway>/sparql/query: the edge proxy strips /sparql and forwards to the SPARQL proxy, which asks the Hub whether the credential is valid (allowed, 401, or 429 after repeated failures). Verified in code: src/open-pulse-webkit/tools/check-connectivity.mjs:141, infra/services/edge-proxy/Caddyfile:43, infra/services/sparql-proxy/Caddyfile:74, src/open_pulse/gui/hub/routes/system.py:61.',
+        'On that SPARQL path a reader token\'s named-graph scope is not applied: a valid token reads the whole store. Verified in code: src/open_pulse/gui/hub/routes/system.py:66.',
+        'Cypher goes to the Hub\'s console route, where a reader runs in a read transaction and a write is refused (403). Verified in code: src/open-pulse-webkit/.claude/skills/query-neo4j/SKILL.md:8, src/open_pulse/gui/hub/routes/databases.py:316, src/open_pulse/gui/hub/routes/databases.py:373.',
+        'OpenSearch goes to the Hub\'s console route, as SQL or as a search body. Verified in code: src/open-pulse-webkit/.claude/skills/query-opensearch/SKILL.md:8, src/open_pulse/gui/hub/routes/databases.py:678.',
+        'CHAOSS metrics are read from GET /api/v1/metrics/chaoss/…, and collections from /api/hub/c/…. Verified in code: src/open-pulse-webkit/.claude/skills/query-chaoss/SKILL.md:25, src/open_pulse/gui/hub/chaoss/routes.py:632, src/open-pulse-webkit/.claude/skills/op-collections/SKILL.md:62, src/open_pulse/gui/hub/routes/hub.py:723.',
+        'Running or stopping a quest and controlling a crawl need an admin credential; with a reader token the Hub answers 403 "Reader sessions can\'t trigger mutating endpoints." Verified in code: src/open-pulse-webkit/.env.example:28, src/open_pulse/gui/hub/auth.py:385.',
+        'The wizard is told never to ask for a credential in the chat, to add .env to .gitignore before the author creates it, and to scaffold nothing until the author has approved a one-page plan (DASHBOARD.md). Verified in code: src/open-pulse-webkit/.claude/skills/new-dashboard/SKILL.md:14, src/open-pulse-webkit/.claude/skills/new-dashboard/SKILL.md:27, src/open-pulse-webkit/.claude/skills/new-dashboard/SKILL.md:95.',
+        'The default is a static site: a build-time script (scripts/fetch-data.mjs) queries the stores and writes JSON into src/data/, so the credential stays at build time; live data needs a server-side proxy that holds it, never client code. Verified in code: src/open-pulse-webkit/.claude/skills/new-dashboard/SKILL.md:91, src/open-pulse-webkit/.claude/skills/new-dashboard/SKILL.md:110, src/open-pulse-webkit/README.md:251.',
+        'Every route must show the attribution bar "Built using openpulse.science at <build timestamp>", and every data card the same "How is this computed?" disclosure with the fields Source, Method, Refresh and Caveats. Verified in code: src/open-pulse-webkit/.claude/skills/frontend-dev/SKILL.md:87, src/open-pulse-webkit/.claude/skills/frontend-dev/SKILL.md:88, src/open-pulse-webkit/README.md:166.',
+        'Not verified: that a generated dashboard follows these rules. The wizard, the snapshot script and the two required parts are instructions to a coding agent in the skill files; the kit ships no app and has no code or test that enforces them, and no dashboard was generated for this page.',
+        'Not verified (nothing was run): the connectivity check against a node, and publishing to a static host.'
+      ],
+      screens: [
+        { id: 'webkit-page', title: 'A page of a generated dashboard', src: 'img/wire-webkit-dashboard.svg', kind: 'wireframe', illustrative: true,
+          caption: 'Illustrative wireframe, not a screenshot and not an existing page: the kit ships no app, each author\'s agent generates the pages. It shows the two parts the skills require, the attribution bar and a metric card with its "How is this computed?" disclosure open; everything else is placeholder. The dashed box is not part of the page.',
+          alt: 'A dashboard page: at the very top a bar "Built using openpulse.science at <build timestamp>", a header with the dashboard title and theme links, three metric cards, the first with an open "How is this computed?" panel listing Source, Method, Refresh and Caveats, and a chart card with the same disclosure closed.' }
+      ],
+      source: [
+        { path: 'src/open-pulse-webkit/README.md', line: 45, label: 'the /new-dashboard wizard' },
+        { path: 'src/open-pulse-webkit/.env.example', line: 21, label: 'OPENPULSE_ENDPOINT and OPENPULSE_AUTH: one gateway, one reader token' },
+        { path: 'src/open-pulse-webkit/tools/check-connectivity.mjs', line: 122, label: 'the five checks through the gateway' },
+        { path: 'src/open-pulse-webkit/.claude/skills/new-dashboard/SKILL.md', line: 91, label: 'publishing: static with build-time snapshots, or a server-side proxy' },
+        { path: 'src/open-pulse-webkit/.claude/skills/frontend-dev/SKILL.md', line: 87, label: 'required: attribution bar and provenance disclosure' },
+        { path: 'infra/services/edge-proxy/Caddyfile', line: 43, label: '/sparql/* to the SPARQL proxy, the rest to the Hub' },
+        { path: 'src/open_pulse/gui/hub/routes/system.py', line: 61, label: 'store_auth(): the check behind the SPARQL proxy' },
+        { path: 'src/open_pulse/gui/hub/routes/databases.py', line: 316, label: 'cypher_query(): read transaction for a reader' },
+        { path: 'src/open_pulse/gui/hub/chaoss/routes.py', line: 632, label: 'chaoss_api_repo_metrics()' }
+      ],
+      status: 'implemented',
+      notes: 'Who is who: the author is a researcher who holds a reader token and works with a coding agent in their own repository; the model has no separate person for the author. The viewers are researchers and visitors, who open the published site and never reach the node. The model has no scenario for this story, so it has no step-by-step journey; in order, the author runs the wizard and the query skills, they call the gateway with the reader token (SPARQL, the Cypher and OpenSearch consoles, the CHAOSS API), the answers are baked into JSON at build time, and the static site is published. "Implemented" describes the kit and the Hub routes it calls; the dashboard itself is generated per author. The paths under src/open-pulse-webkit are in a submodule.',
+      tags: ['webkit', 'dashboard', 'reader'] }
   ]
 };
