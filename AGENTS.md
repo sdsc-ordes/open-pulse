@@ -128,6 +128,7 @@ open-pulse/
     landing/                        # static landing page + env-wizard, node-builder → /
     general/                        # general documentation (Markdown) → /docs/general/
     development/                    # development documentation (Markdown) → /docs/development/
+                                    #   c4-model/: generated C4 architecture pages
     site/                           # Docusaurus setup: config, sidebars, theme
     internal/                       # design notes, not published
   .github/workflows/                # CI, publishing, releases (section 10)
@@ -539,3 +540,4 @@ repository only records the new pin. See `src/README.md`.
 | Image | `tools/images/README.md` |
 | Registering a node | `docs/development/operations/register-a-node.md`, `nodes/README.md` |
 | Release checklist | `docs/development/operations/release-checklist.md` |
+| C4 model (deck, explorer, user stories) | `docs/development/c4-model/README.md` |

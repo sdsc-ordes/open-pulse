@@ -10,6 +10,11 @@ const sidebars = {
     "getting-started/index",
     "architecture/index",
     {
+      type: "doc",
+      id: "c4-model/README",
+      label: "C4 model"
+    },
+    {
       type: "category",
       label: "Concepts",
       items: [
