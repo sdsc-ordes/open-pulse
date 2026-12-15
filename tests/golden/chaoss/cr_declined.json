@@ -138,7 +138,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "declined prs (last 90 days)",
+   "label": "declined PRs (last 90 days)",
    "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
    "queries": [
     {
@@ -241,7 +241,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "declined prs (last 2 years)",
+   "label": "declined PRs (last 2 years)",
    "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
    "queries": [
     {
@@ -428,7 +428,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "declined prs (last 90 days)",
+   "label": "declined PRs (last 90 days)",
    "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
    "queries": [
     {
@@ -514,7 +514,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "declined prs (last 90 days)",
+   "label": "declined PRs (last 90 days)",
    "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
    "queries": [
     {
@@ -781,7 +781,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "declined prs (last 90 days)",
+   "label": "declined PRs (last 90 days)",
    "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
    "queries": [
     {
@@ -872,7 +872,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "declined prs (last 90 days)",
+   "label": "declined PRs (last 90 days)",
    "notes": "Closed-without-merge PRs — explicit rejections or stale work the maintainers closed without shipping. The other half of ``cr_accepted``.",
    "queries": [
     {

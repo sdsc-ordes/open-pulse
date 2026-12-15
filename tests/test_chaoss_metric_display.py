@@ -622,3 +622,39 @@ def test_console_still_rejects_a_dsl_body_without_index(console: Any) -> None:
     assert err.value.status_code == 400
     assert "'index'" in err.value.detail
     assert console.upstream == []
+
+
+# ── Labels keep their acronyms ───────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("slug", "label"),
+    [
+        ("cr_accepted", "merged PRs (last 90 days)"),
+        ("cr_declined", "declined PRs (last 90 days)"),
+        ("cr_duration", "median days from PR open to merge (last 90 days)"),
+        ("pr_time_to_close", "median days from PR open to close (last 90 days)"),
+    ],
+)
+def test_pr_labels_do_not_lowercase_the_acronym(
+    slug: str, label: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``label.lower()`` rendered "merged prs (last 90 days)"."""
+    assert _run(slug, "data", monkeypatch, tmp_path).label == label
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Merged PRs", "merged PRs"),
+        ("Days from PR open to merge", "days from PR open to merge"),
+        ("PRs merged", "PRs merged"),
+        ("GitHub stars", "GitHub stars"),
+        ("already lower", "already lower"),
+        ("", ""),
+    ],
+)
+def test_lower_first_word(text: str, expected: str) -> None:
+    from open_pulse.gui.hub.chaoss.metrics.model import _lower_first_word
+
+    assert _lower_first_word(text) == expected

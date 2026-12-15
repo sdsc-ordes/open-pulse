@@ -146,7 +146,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to close (last 90 days)",
+   "label": "median days from PR open to close (last 90 days)",
    "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
    "queries": [
     {
@@ -236,7 +236,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to close (last 2 years)",
+   "label": "median days from PR open to close (last 2 years)",
    "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
    "queries": [
     {
@@ -412,7 +412,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to close (last 90 days)",
+   "label": "median days from PR open to close (last 90 days)",
    "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
    "queries": [
     {
@@ -674,7 +674,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to close (last 90 days)",
+   "label": "median days from PR open to close (last 90 days)",
    "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
    "queries": [
     {
@@ -764,7 +764,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to close (last 90 days)",
+   "label": "median days from PR open to close (last 90 days)",
    "notes": "Time-to-close considers *all* closed PRs — merged + declined. Differs from ``cr_duration`` which is acceptance-speed only. A wide gap between the two means the project closes-without-merging slowly.",
    "queries": [
     {

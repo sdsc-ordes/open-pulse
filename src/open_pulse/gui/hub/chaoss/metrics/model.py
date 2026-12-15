@@ -145,6 +145,17 @@ def _no_data(
     )
 
 
+# ── Display wording ──────────────────────────────────────────────────────
+
+
+def _lower_first_word(text: str) -> str:
+    """``text`` ready to continue a sentence: a capitalised first word is
+    lowercased, everything else is left alone. ``str.lower()`` on the whole
+    label would also flatten acronyms ("Merged PRs" → "merged prs")."""
+    head, sep, rest = text.partition(" ")
+    return (head.lower() if head.istitle() else head) + sep + rest
+
+
 @dataclass
 class MetricSpec:
     """Static description of a CHAOSS metric this hub implements."""

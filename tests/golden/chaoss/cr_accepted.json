@@ -128,7 +128,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "merged prs (last 90 days)",
+   "label": "merged PRs (last 90 days)",
    "notes": "The acceptance half of ``closure_ratio`` — PRs that actually shipped. Pair with ``cr_declined`` to read the accept/reject split.",
    "queries": [
     {
@@ -226,7 +226,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "merged prs (last 2 years)",
+   "label": "merged PRs (last 2 years)",
    "notes": "The acceptance half of ``closure_ratio`` — PRs that actually shipped. Pair with ``cr_declined`` to read the accept/reject split.",
    "queries": [
     {
@@ -408,7 +408,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "merged prs (last 90 days)",
+   "label": "merged PRs (last 90 days)",
    "notes": "The acceptance half of ``closure_ratio`` — PRs that actually shipped. Pair with ``cr_declined`` to read the accept/reject split.",
    "queries": [
     {
@@ -489,7 +489,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "merged prs (last 90 days)",
+   "label": "merged PRs (last 90 days)",
    "notes": "The acceptance half of ``closure_ratio`` — PRs that actually shipped. Pair with ``cr_declined`` to read the accept/reject split.",
    "queries": [
     {
@@ -741,7 +741,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "merged prs (last 90 days)",
+   "label": "merged PRs (last 90 days)",
    "notes": "The acceptance half of ``closure_ratio`` — PRs that actually shipped. Pair with ``cr_declined`` to read the accept/reject split.",
    "queries": [
     {
@@ -827,7 +827,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "merged prs (last 90 days)",
+   "label": "merged PRs (last 90 days)",
    "notes": "The acceptance half of ``closure_ratio`` — PRs that actually shipped. Pair with ``cr_declined`` to read the accept/reject split.",
    "queries": [
     {

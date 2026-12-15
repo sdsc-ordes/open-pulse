@@ -146,7 +146,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to merge (last 90 days)",
+   "label": "median days from PR open to merge (last 90 days)",
    "notes": "Acceptance speed — the time from PR open to merge for PRs that actually shipped. A rising number can signal a review-capacity squeeze.",
    "queries": [
     {
@@ -236,7 +236,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to merge (last 2 years)",
+   "label": "median days from PR open to merge (last 2 years)",
    "notes": "Acceptance speed — the time from PR open to merge for PRs that actually shipped. A rising number can signal a review-capacity squeeze.",
    "queries": [
     {
@@ -412,7 +412,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to merge (last 90 days)",
+   "label": "median days from PR open to merge (last 90 days)",
    "notes": "Acceptance speed — the time from PR open to merge for PRs that actually shipped. A rising number can signal a review-capacity squeeze.",
    "queries": [
     {
@@ -674,7 +674,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to merge (last 90 days)",
+   "label": "median days from PR open to merge (last 90 days)",
    "notes": "Acceptance speed — the time from PR open to merge for PRs that actually shipped. A rising number can signal a review-capacity squeeze.",
    "queries": [
     {
@@ -764,7 +764,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "median days from pr open to merge (last 90 days)",
+   "label": "median days from PR open to merge (last 90 days)",
    "notes": "Acceptance speed — the time from PR open to merge for PRs that actually shipped. A rising number can signal a review-capacity squeeze.",
    "queries": [
     {

@@ -25,6 +25,7 @@ from .backends import (
 from .model import (
     MetricResult,
     QueryTrace,
+    _lower_first_word,
     _no_data,
 )
 from .recipes import (
@@ -784,7 +785,7 @@ def _pr_count_metric(
     return MetricResult(
         slug=slug,
         value=str(total),
-        label=f"{label.lower()} (last {window_label(window_days)})",
+        label=f"{_lower_first_word(label)} (last {window_label(window_days)})",
         secondary=None,
         queries=traces,
         series=monthly,
@@ -932,7 +933,7 @@ def _pr_percentile_metric(
     return MetricResult(
         slug=slug,
         value=f"{p50:.1f} {unit}",
-        label=f"median {label.lower()} (last {window_label(window_days)})",
+        label=f"median {_lower_first_word(label)} (last {window_label(window_days)})",
         secondary=(
             f"{total} PRs · P90 {p90:.1f} {unit}" if p90 is not None else f"{total} PRs"
         ),
