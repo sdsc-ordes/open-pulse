@@ -79,3 +79,33 @@ def test_unification_on_empty_path_implies_data_path(
     data = _run(slug, "data", monkeypatch, tmp_path)
     if empty.unification:
         assert data.unification, slug
+
+
+# ── technical_fork: the label names the store the number came from ───────
+
+
+def test_technical_fork_label_names_github_when_sparql_answers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    result = _run("technical_fork", "data", monkeypatch, tmp_path)
+    assert result.label == "forks (GitHub-reported)"
+    assert result.secondary.startswith(f"GitHub-reported: {result.value}")
+
+
+def test_technical_fork_label_names_the_graph_on_neo4j_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """No ``pulse:githubRepoForks`` triple → the headline is the Neo4j
+    observed-fork count and must not be labelled GitHub-reported."""
+
+    def no_fork_triple(fake: FakeBackends) -> None:
+        answer = fake.sparql_select
+        fake.sparql_select = lambda q: (  # type: ignore[method-assign]
+            [] if "githubRepoForks" in q else answer(q)
+        )
+
+    result = _run("technical_fork", "data", monkeypatch, tmp_path, no_fork_triple)
+    assert result.value.isdigit()
+    assert result.secondary == f"in graph: {result.value}"
+    assert "GitHub" not in result.label
+    assert result.label == "forks (observed in graph)"

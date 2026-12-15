@@ -182,7 +182,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "forks (GitHub-reported)",
+   "label": "forks (observed in graph)",
    "notes": "A snapshot, not a time-series. The GitHub-reported count (SPARQL) is authoritative; the Neo4j count is the subset the crawler has actually enqueued and walked.",
    "queries": [
     {
@@ -398,7 +398,7 @@
    "error": null,
    "examples": [],
    "headline_tone": null,
-   "label": "forks (GitHub-reported)",
+   "label": "forks (observed in graph)",
    "notes": "A snapshot, not a time-series. The GitHub-reported count (SPARQL) is authoritative; the Neo4j count is the subset the crawler has actually enqueued and walked.",
    "queries": [
     {

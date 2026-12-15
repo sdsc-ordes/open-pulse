@@ -127,7 +127,13 @@ def _metric_technical_fork(
         recipes=tf_recipes,
         slug="technical_fork",
         value=str(headline),
-        label="forks (GitHub-reported)",
+        # Name the store the headline actually came from: the Neo4j count
+        # is the fallback when the graph holds no GitHub-reported figure.
+        label=(
+            "forks (GitHub-reported)"
+            if values["sparql"] is not None
+            else "forks (observed in graph)"
+        ),
         secondary=" · ".join(bits),
         queries=traces,
         notes=(
