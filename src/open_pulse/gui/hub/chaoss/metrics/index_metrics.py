@@ -189,8 +189,18 @@ def _metric_docs_discoverability(
         label="documentation signals present",
         secondary=(", ".join(present) or "none"),
         queries=[trace],
+        # ``label`` / ``detail`` / ``source`` is the shape the card renders;
+        # ``signal`` / ``present`` are the keys this metric used to emit on
+        # their own and stay for API consumers.
         examples=[
-            {"signal": name, "present": "yes" if ok else "no"} for name, ok in signals
+            {
+                "label": name,
+                "detail": "present" if ok else "missing",
+                "source": "Index",
+                "signal": name,
+                "present": "yes" if ok else "no",
+            }
+            for name, ok in signals
         ],
         visual={"kind": "donut", "fraction": fraction, "tone": tone},
         notes=(

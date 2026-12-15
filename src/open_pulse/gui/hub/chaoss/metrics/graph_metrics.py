@@ -799,7 +799,13 @@ def _metric_upstream_dependencies(
         label="direct upstream dependencies",
         secondary=(", ".join(tops[:5]) + ("…" if len(tops) > 5 else "")) or None,
         queries=traces,
-        examples=[{"dependency": d} for d in tops],
+        # ``label`` / ``detail`` / ``source`` is the shape the card renders;
+        # ``dependency`` is the key this metric used to emit on its own and
+        # stays for API consumers.
+        examples=[
+            {"label": d, "detail": "", "source": "Neo4j", "dependency": d}
+            for d in tops
+        ],
         notes=(
             "Counts distinct outbound ``DEPENDS_ON`` edges resolved to "
             "concrete upstream repositories. Reflects what the crawler "

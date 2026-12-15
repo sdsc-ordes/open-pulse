@@ -109,3 +109,47 @@ def test_technical_fork_label_names_the_graph_on_neo4j_fallback(
     assert result.secondary == f"in graph: {result.value}"
     assert "GitHub" not in result.label
     assert result.label == "forks (observed in graph)"
+
+
+# ── Example pills: every metric emits the shape the card template reads ──
+
+_CARD_TEMPLATE = (
+    Path(metrics_mod.__file__).resolve().parents[2]
+    / "templates/chaoss/_metric_card_body.html"
+)
+
+
+def test_card_template_reads_label_detail_source() -> None:
+    """The contract the next test relies on, read off the template itself."""
+    html = _CARD_TEMPLATE.read_text(encoding="utf-8")
+    for field in ("ex.source", "ex.label", "ex.detail"):
+        assert field in html, field
+
+
+@pytest.mark.parametrize("scenario", ["data", "sparse"])
+@pytest.mark.parametrize("slug", SLUGS)
+def test_examples_have_the_shape_the_card_renders(
+    slug: str, scenario: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``upstream_dependencies`` and ``docs_discoverability`` used to emit
+    ``{"dependency": …}`` / ``{"signal": …, "present": …}`` — the card
+    rendered one empty pill per row."""
+    for ex in _run(slug, scenario, monkeypatch, tmp_path).examples:
+        assert ex.get("label"), (slug, ex)
+        assert ex.get("source"), (slug, ex)
+        assert isinstance(ex.get("detail"), str), (slug, ex)
+
+
+def test_reshaped_examples_keep_their_original_keys(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    deps = _run("upstream_dependencies", "data", monkeypatch, tmp_path).examples
+    assert deps and all(ex["dependency"] == ex["label"] for ex in deps)
+
+    docs = _run("docs_discoverability", "data", monkeypatch, tmp_path).examples
+    assert [ex["signal"] for ex in docs] == [ex["label"] for ex in docs]
+    assert {ex["present"] for ex in docs} <= {"yes", "no"}
+    assert all(
+        ex["detail"] == ("present" if ex["present"] == "yes" else "missing")
+        for ex in docs
+    )

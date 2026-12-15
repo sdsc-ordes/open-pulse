@@ -53,20 +53,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "present",
+     "label": "README",
      "present": "yes",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Homepage / docs link",
      "present": "yes",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Wiki",
      "present": "yes",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "good",
@@ -117,20 +129,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "present",
+     "label": "README",
      "present": "yes",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Homepage / docs link",
      "present": "yes",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Wiki",
      "present": "yes",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "good",
@@ -224,20 +248,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "present",
+     "label": "README",
      "present": "yes",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Homepage / docs link",
      "present": "yes",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Wiki",
      "present": "yes",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "good",
@@ -358,20 +394,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "missing",
+     "label": "README",
      "present": "no",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Homepage / docs link",
      "present": "no",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Wiki",
      "present": "no",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "danger",
@@ -422,20 +470,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "present",
+     "label": "README",
      "present": "yes",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Homepage / docs link",
      "present": "yes",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Wiki",
      "present": "yes",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "good",

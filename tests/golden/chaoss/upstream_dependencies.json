@@ -58,25 +58,46 @@
    "error": null,
    "examples": [
     {
-     "dependency": "upstream/lib-a"
+     "dependency": "upstream/lib-a",
+     "detail": "",
+     "label": "upstream/lib-a",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-b"
+     "dependency": "upstream/lib-b",
+     "detail": "",
+     "label": "upstream/lib-b",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-c"
+     "dependency": "upstream/lib-c",
+     "detail": "",
+     "label": "upstream/lib-c",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-d"
+     "dependency": "upstream/lib-d",
+     "detail": "",
+     "label": "upstream/lib-d",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-e"
+     "dependency": "upstream/lib-e",
+     "detail": "",
+     "label": "upstream/lib-e",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-f"
+     "dependency": "upstream/lib-f",
+     "detail": "",
+     "label": "upstream/lib-f",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-g"
+     "dependency": "upstream/lib-g",
+     "detail": "",
+     "label": "upstream/lib-g",
+     "source": "Neo4j"
     }
    ],
    "headline_tone": "info",
@@ -134,25 +155,46 @@
    "error": null,
    "examples": [
     {
-     "dependency": "upstream/lib-a"
+     "dependency": "upstream/lib-a",
+     "detail": "",
+     "label": "upstream/lib-a",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-b"
+     "dependency": "upstream/lib-b",
+     "detail": "",
+     "label": "upstream/lib-b",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-c"
+     "dependency": "upstream/lib-c",
+     "detail": "",
+     "label": "upstream/lib-c",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-d"
+     "dependency": "upstream/lib-d",
+     "detail": "",
+     "label": "upstream/lib-d",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-e"
+     "dependency": "upstream/lib-e",
+     "detail": "",
+     "label": "upstream/lib-e",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-f"
+     "dependency": "upstream/lib-f",
+     "detail": "",
+     "label": "upstream/lib-f",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-g"
+     "dependency": "upstream/lib-g",
+     "detail": "",
+     "label": "upstream/lib-g",
+     "source": "Neo4j"
     }
    ],
    "headline_tone": "info",
@@ -248,25 +290,46 @@
    "error": null,
    "examples": [
     {
-     "dependency": "upstream/lib-a"
+     "dependency": "upstream/lib-a",
+     "detail": "",
+     "label": "upstream/lib-a",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-b"
+     "dependency": "upstream/lib-b",
+     "detail": "",
+     "label": "upstream/lib-b",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-c"
+     "dependency": "upstream/lib-c",
+     "detail": "",
+     "label": "upstream/lib-c",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-d"
+     "dependency": "upstream/lib-d",
+     "detail": "",
+     "label": "upstream/lib-d",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-e"
+     "dependency": "upstream/lib-e",
+     "detail": "",
+     "label": "upstream/lib-e",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-f"
+     "dependency": "upstream/lib-f",
+     "detail": "",
+     "label": "upstream/lib-f",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-g"
+     "dependency": "upstream/lib-g",
+     "detail": "",
+     "label": "upstream/lib-g",
+     "source": "Neo4j"
     }
    ],
    "headline_tone": "info",
@@ -324,25 +387,46 @@
    "error": null,
    "examples": [
     {
-     "dependency": "upstream/lib-a"
+     "dependency": "upstream/lib-a",
+     "detail": "",
+     "label": "upstream/lib-a",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-b"
+     "dependency": "upstream/lib-b",
+     "detail": "",
+     "label": "upstream/lib-b",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-c"
+     "dependency": "upstream/lib-c",
+     "detail": "",
+     "label": "upstream/lib-c",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-d"
+     "dependency": "upstream/lib-d",
+     "detail": "",
+     "label": "upstream/lib-d",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-e"
+     "dependency": "upstream/lib-e",
+     "detail": "",
+     "label": "upstream/lib-e",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-f"
+     "dependency": "upstream/lib-f",
+     "detail": "",
+     "label": "upstream/lib-f",
+     "source": "Neo4j"
     },
     {
-     "dependency": "upstream/lib-g"
+     "dependency": "upstream/lib-g",
+     "detail": "",
+     "label": "upstream/lib-g",
+     "source": "Neo4j"
     }
    ],
    "headline_tone": "info",
