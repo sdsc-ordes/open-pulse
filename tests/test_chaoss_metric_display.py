@@ -309,6 +309,8 @@ def _graph_answers(
         # Zero stars is still the stars headline (``is not None``).
         (0, 7, 3, "0", "stars"),
         (None, 7, 3, "3", "dependents"),
+        # The examples query stops at 20 even when the count is higher.
+        (None, 7, 37, "37", "dependents"),
         # No stars and no dependents → forks; js used ``stars ?? dependents``
         # and stopped at the number 0.
         (None, 7, 0, "7", "forks"),
@@ -329,7 +331,7 @@ def test_project_popularity_recipe_selects_like_the_metric(
     binding = {
         k: _lit(v) for k, v in (("stars", stars), ("forks", forks)) if v is not None
     }
-    names = [f"https://github.com/dep/repo-{i}" for i in range(dependents)]
+    names = [f"https://github.com/dep/repo-{i}" for i in range(min(dependents, 20))]
 
     def neo4j(cypher: str) -> list[dict[str, Any]]:
         if "count(DISTINCT dep) AS n" in cypher:
@@ -350,9 +352,12 @@ def test_project_popularity_recipe_selects_like_the_metric(
     replies = [
         {"rows": [[binding.get(v, {}).get("value") for v in ("stars", "forks")]]},
         {"rows": [[n] for n in names]},
+        {"rows": [[dependents]]},
     ]
     printed = _run_python_recipe(result.recipes["python"], replies, monkeypatch, capsys)
     assert printed == headline
+    for script in result.recipes.values():
+        assert "RETURN count(DISTINCT dep) AS n" in script
 
 
 def test_project_popularity_bash_and_js_recipes_keep_unreported_apart_from_zero(
@@ -361,10 +366,12 @@ def test_project_popularity_bash_and_js_recipes_keep_unreported_apart_from_zero(
     recipes = _run("project_popularity", "data", monkeypatch, tmp_path).recipes
     # jq: ``// 0`` turned "not reported" into 0, which then read as a value.
     assert "// 0" not in _extract_line(recipes["bash"])
+    assert "dependents=$v3" in recipes["bash"]
     assert 'if [ "$stars" != "null" ]; then headline=$stars' in recipes["bash"]
     assert 'elif [ "$dependents" != "0" ]; then headline=$dependents' in recipes["bash"]
     assert 'elif [ "$forks" != "null" ]; then headline=$forks' in recipes["bash"]
     assert "?? dependents" not in recipes["js"]
+    assert "const dependents = v3;" in recipes["js"]
     assert "stars !== null ? stars" in recipes["js"]
     assert ": dependents ? dependents" in recipes["js"]
     assert ": forks !== null ? forks" in recipes["js"]
