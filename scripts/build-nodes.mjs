@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generate docs/data/nodes.json from nodes/*.yaml.
+// Generate docs/landing/data/nodes.json from nodes/*.yaml.
 // Zero deps — inline YAML parser handles the subset documented in
 // nodes/README.md (top-level key/value, # comments, `|` block strings).
 // CI runs this and diffs the result against the committed JSON;
@@ -11,7 +11,7 @@ import { dirname, join, basename } from "node:path";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nodesDir = join(repoRoot, "nodes");
-const outFile = join(repoRoot, "docs/data/nodes.json");
+const outFile = join(repoRoot, "docs/landing/data/nodes.json");
 
 function parseSimpleYaml(text) {
   const lines = text.split("\n");

@@ -16,6 +16,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "no row",
@@ -29,7 +30,7 @@
    "series_unit": "events",
    "slug": "docs_discoverability",
    "unavailable": false,
-   "unification": "",
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
    "value": "—",
    "visual": null
   }
@@ -53,20 +54,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "present",
+     "label": "README",
      "present": "yes",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Homepage / docs link",
      "present": "yes",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Wiki",
      "present": "yes",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "good",
@@ -76,6 +89,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",
@@ -117,20 +131,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "present",
+     "label": "README",
      "present": "yes",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Homepage / docs link",
      "present": "yes",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Wiki",
      "present": "yes",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "good",
@@ -140,6 +166,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",
@@ -187,6 +214,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "no row",
@@ -200,7 +228,7 @@
    "series_unit": "events",
    "slug": "docs_discoverability",
    "unavailable": false,
-   "unification": "",
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
    "value": "—",
    "visual": null
   }
@@ -224,20 +252,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "present",
+     "label": "README",
      "present": "yes",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Homepage / docs link",
      "present": "yes",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Wiki",
      "present": "yes",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "good",
@@ -247,6 +287,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",
@@ -286,6 +327,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "no row",
@@ -299,7 +341,7 @@
    "series_unit": "events",
    "slug": "docs_discoverability",
    "unavailable": false,
-   "unification": "",
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
    "value": "—",
    "visual": null
   }
@@ -321,6 +363,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "no row",
@@ -334,7 +377,7 @@
    "series_unit": "events",
    "slug": "docs_discoverability",
    "unavailable": false,
-   "unification": "",
+   "unification": "Fraction of four boolean signals present (README · homepage · wiki · pages).",
    "value": "—",
    "visual": null
   }
@@ -358,20 +401,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "missing",
+     "label": "README",
      "present": "no",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Homepage / docs link",
      "present": "no",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Wiki",
      "present": "no",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "danger",
@@ -381,6 +436,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",
@@ -422,20 +478,32 @@
    "error": null,
    "examples": [
     {
+     "detail": "present",
+     "label": "README",
      "present": "yes",
-     "signal": "README"
+     "signal": "README",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Homepage / docs link",
      "present": "yes",
-     "signal": "Homepage / docs link"
+     "signal": "Homepage / docs link",
+     "source": "Index"
     },
     {
+     "detail": "present",
+     "label": "Wiki",
      "present": "yes",
-     "signal": "Wiki"
+     "signal": "Wiki",
+     "source": "Index"
     },
     {
+     "detail": "missing",
+     "label": "Pages site",
      "present": "no",
-     "signal": "Pages site"
+     "signal": "Pages site",
+     "source": "Index"
     }
    ],
    "headline_tone": "good",
@@ -445,6 +513,7 @@
     {
      "engine": "duckdb",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "SELECT homepage, license_spdx, readme_path, primary_language, raw\nFROM repos\nWHERE lower(owner) = lower('acme-labs') AND lower(name) = lower('widget.py')\nLIMIT 1",
      "result_summary": "1 row",

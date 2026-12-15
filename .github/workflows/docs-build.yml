@@ -6,14 +6,16 @@ on:
       - main
       - docs
     paths:
-      - "docs-site/**"
+      - "docs/**"
+      - "!docs/internal/**"
       - ".github/workflows/docs-build.yml"
   push:
     branches:
       - main
       - docs
     paths:
-      - "docs-site/**"
+      - "docs/**"
+      - "!docs/internal/**"
       - ".github/workflows/docs-build.yml"
 
 permissions:
@@ -34,7 +36,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: docs-site
+        working-directory: docs/site
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -49,7 +51,7 @@ jobs:
         with:
           node-version: "24"
           cache: pnpm
-          cache-dependency-path: docs-site/pnpm-lock.yaml
+          cache-dependency-path: docs/site/pnpm-lock.yaml
 
       - name: Install docs dependencies
         run: pnpm install --frozen-lockfile
@@ -64,5 +66,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: docs-preview-${{ github.event.pull_request.number }}
-          path: docs-site/build
+          path: docs/site/build
           if-no-files-found: error

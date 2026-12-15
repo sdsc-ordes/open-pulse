@@ -927,7 +927,7 @@ def require_writable(
 ├─ infra/open-pulse-stack/   ← compose files, grimoirelab/
 ├─ infra/services/           ← Caddyfiles of the two proxies
 ├─ tools/images/             ← the single image: CLI + Hub
-└─ docs-site/                ← Docusaurus documentation</code></pre>
+└─ docs/                     ← landing page and documentation</code></pre>
       <div class="small">
         <p><b>Where to look first</b></p>
         <ul>
@@ -977,7 +977,7 @@ python -B build.py deck.src.html --figs figs.json
         <ul class="small">
           <li>Branch, open a pull request against <code>develop</code>, let CI pass.</li>
           <li>Semantic commits (<code>feat:</code>, <code>fix:</code>, <code>docs:</code>, …): release-please derives the version from them.</li>
-          <li>Docs: <code>cd docs-site &amp;&amp; pnpm install &amp;&amp; pnpm build</code>; the build fails on broken links.</li>
+          <li>Docs: <code>cd docs/site &amp;&amp; pnpm install &amp;&amp; pnpm build</code>; the build fails on broken links.</li>
         </ul>
       </div>
     </div>
@@ -1024,11 +1024,11 @@ python -B build.py deck.src.html --figs figs.json
     <h1><span class="h1-org">sdsc-ordes/</span><span>open-pulse</span></h1>
     <a class="repo-link" href="../architecture-explorer/index.html">Architecture explorer: the same model, clickable <span aria-hidden="true">↗</span></a>
     <div class="kv closing-kv">
-      <span>deck built</span><b>2026-12-15 10:58 UTC+0100</b>
+      <span>deck built</span><b>2026-12-15 11:54 UTC+0100</b>
       <span>checked against</span><b>develop at commit 000a6f2, read on 2026-12-15</b>
       <span>model</span><b>docs/development/c4-model/project-brief.md</b>
       <span>sources</span><b>docs/development/c4-model/project-deck/src/ (rebuild to refresh the timestamp)</b>
-      <span>read more</span><b>AGENTS.md · INSTALL.md · docs-site/docs/ · github.com/sdsc-ordes/open-pulse</b>
+      <span>read more</span><b>AGENTS.md · INSTALL.md · docs/development/ · github.com/sdsc-ordes/open-pulse</b>
       <span>made with</span><b><a href="https://github.com/caviri/c4-model-agentic-plugin" target="_blank" rel="noopener">c4-model-agentic-plugin</a></b>
     </div>
     <aside class="notes">The explorer lives in docs/development/c4-model/architecture-explorer/ and is generated separately; the link is relative. The build timestamp is written by build.py each time the deck is rebuilt.</aside>

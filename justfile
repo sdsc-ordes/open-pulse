@@ -5,7 +5,7 @@ set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 # CI install (uv sync --group dev --group test + pytest-cov) so a green
 # run here predicts a green PR.
 pre-commit:
-    npx markdownlint-cli2 --config .markdownlint.jsonc --fix "**/*.md" "#docs-site/node_modules/**" "#.venv/**" "#.venv-matrix/**"
+    npx markdownlint-cli2 --config .markdownlint.jsonc --fix "**/*.md" "#docs/site/node_modules/**" "#.venv/**" "#.venv-matrix/**"
     uv run --with pre-commit pre-commit run --all-files
     uv sync --group dev --group test
     uv run --with pytest-cov pytest -q --cov=src --cov-report=term-missing --cov-report=xml

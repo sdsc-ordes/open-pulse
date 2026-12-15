@@ -20,6 +20,7 @@
     {
      "engine": "sparql",
      "error": "SPARQL timeout",
+     "index": null,
      "mode": null,
      "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
      "result_summary": "no triple yet (repo not re-extracted with develop GME)",
@@ -29,6 +30,7 @@
     {
      "engine": "readme",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
      "result_summary": "no README card",
@@ -64,6 +66,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
      "result_summary": "87%",
@@ -103,6 +106,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
      "result_summary": "87%",
@@ -154,6 +158,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
      "result_summary": "no triple yet (repo not re-extracted with develop GME)",
@@ -163,6 +168,7 @@
     {
      "engine": "readme",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
      "result_summary": "no README card",
@@ -198,6 +204,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
      "result_summary": "87%",
@@ -237,6 +244,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
      "result_summary": "87%",
@@ -280,6 +288,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
      "result_summary": "error",
@@ -289,6 +298,7 @@
     {
      "engine": "readme",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
      "result_summary": "no README card",
@@ -336,6 +346,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
      "result_summary": "no triple yet (repo not re-extracted with develop GME)",
@@ -345,6 +356,7 @@
     {
      "engine": "readme",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
      "result_summary": "card read",
@@ -396,6 +408,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Coverage % the GME parsed from the README, promoted to the graph\n# as a gme-internal triple (auto-published with include_internal_fields).\nPREFIX pulse: <https://open-pulse.epfl.ch/ontology#>\nPREFIX gme:   <https://openpulse.science/git-metadata-extractor#>\nSELECT ?coverage WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        gme:test_coverage ?coverage .\n} LIMIT 1",
      "result_summary": "error",
@@ -405,6 +418,7 @@
     {
      "engine": "readme",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "-- README card: <data>/index/github/cards/acme-labs/widget.py/README.md\n-- parse_test_coverage(readme): shields.io 'coverage-NN%' badge or text 'coverage: NN%'",
      "result_summary": "card read",

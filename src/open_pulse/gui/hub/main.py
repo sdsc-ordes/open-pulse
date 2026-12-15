@@ -80,7 +80,7 @@ app = FastAPI(
 
 # Legacy-path deprecation shim: rewrites pre-v1 paths to their /api/v1 target
 # and stamps Deprecation/Sunset/Link on the way out. Added outermost so the
-# rewrite happens before routing. See .deprecation / docs/reference/api-v1.md.
+# rewrite happens before routing. See .deprecation / docs/internal/reference/api-v1.md.
 app.add_middleware(DeprecationMiddleware)
 
 app.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")

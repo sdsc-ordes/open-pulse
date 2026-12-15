@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .backends import _AUTHOR_BUCKET_CAP, _AUTHOR_PAGE_SIZE
+from .backends import _AUTHOR_BUCKET_CAP, _AUTHOR_PAGE_SIZE, _TTFA_FIELDS
 from .model import QueryTrace
 
 _API_PATH_BY_ENGINE = {
@@ -52,11 +52,22 @@ def _js_pretty_object(obj: Any, indent: int = 2) -> str:
 def _os_request(trace: QueryTrace) -> tuple[dict[str, Any], bool]:
     """The ``/api/databases/opensearch/query`` body that replays ``trace``,
     and whether its query parsed as JSON (it always does for the DSL traces
-    the metrics emit; a non-JSON query is passed through as text)."""
+    the metrics emit; a non-JSON query is passed through as text).
+
+    The console's DSL mode takes the target index *inside* the query object
+    — ``{"mode": "dsl", "query": {"index": "<index>", "size": 0, …}}`` — and
+    answers 400 without it; it pops ``index`` and posts the rest to
+    ``/<index>/_search``. The trace's ``query`` is only that rest, so the
+    index it was sent to is put back in front here.
+    """
+    mode = trace.mode or "dsl"
     try:
-        return {"mode": trace.mode or "dsl", "query": json.loads(trace.query)}, True
+        query = json.loads(trace.query)
     except Exception:  # noqa: BLE001
-        return {"mode": trace.mode or "dsl", "query": trace.query}, False
+        return {"mode": mode, "query": trace.query}, False
+    if isinstance(query, dict) and trace.index:
+        query = {"index": trace.index, **query}
+    return {"mode": mode, "query": query}, True
 
 
 def _build_recipes(
@@ -208,11 +219,11 @@ def _build_recipes(
     return {"python": python_script, "bash": bash_script, "js": js_script}
 
 
-def _author_recipe_prelude(trace_no: int, body: dict[str, Any]) -> dict[str, str]:
+def _author_recipe_prelude(trace_no: int, trace: QueryTrace) -> dict[str, str]:
     """Recipe snippets (``python`` / ``bash`` / ``js``) that rebuild the
-    per-person ``authors`` list from trace ``trace_no`` the same way
-    :func:`_collect_authors` does: follow ``after_key`` across pages,
-    then merge alias rows per ``author_uuid``. Each metric appends its
+    per-person ``authors`` list from ``trace`` (trace number ``trace_no``)
+    the same way :func:`_collect_authors` does: follow ``after_key`` across
+    pages, then merge alias rows per ``author_uuid``. Each metric appends its
     own one-line filter over ``authors``.
     """
     n = trace_no
@@ -265,7 +276,7 @@ def _author_recipe_prelude(trace_no: int, body: dict[str, Any]) -> dict[str, str
     )
     js = (
         "// Read every composite page (follow after_key), then merge alias rows per person.\n"
-        f"const pageBody = {json.dumps({'mode': 'dsl', 'query': body})};\n"
+        f"const pageBody = {json.dumps(_os_request(trace)[0])};\n"
         "const rows = [];\n"
         f"let resp = r{n};\n"
         "for (;;) {\n"
@@ -341,6 +352,18 @@ def _sparql_int(n: int = 1) -> dict[str, str]:
     }
 
 
+def _sparql_optional_int(n: int = 1, col: int = 0) -> dict[str, str]:
+    """Column ``col`` of the first row of a SPARQL result as an integer, or
+    ``None`` / ``null`` when there is no row or the variable is unbound — for
+    the metrics that tell a reported 0 from "not reported"."""
+    cell = f"r{n}['rows'][0][{col}]"
+    return {
+        "python": f"int({cell}) if r{n}.get('rows') and {cell} is not None else None",
+        "bash": f"(.rows[0][{col}] | if . == null then null else tonumber end)",
+        "js": f"r{n}.rows?.[0]?.[{col}] != null ? Number(r{n}.rows[0][{col}]) : null",
+    }
+
+
 def _os_field(n: int, *path: str) -> dict[str, str]:
     """One number out of an OpenSearch response, by its path under ``raw``
     (``"aggregations", "reviewed", "doc_count"``); 0 when absent."""
@@ -360,6 +383,25 @@ def _os_median(agg: str) -> dict[str, str]:
         "python": f"r1.get('raw', {{}}).get('aggregations', {{}}).get('{agg}', {{}}).get('values', {{}}).get('50.0')",
         "bash": f'.raw.aggregations.{agg}.values."50.0" // 0',
         "js": f"r1.raw?.aggregations?.{agg}?.values?.['50.0'] ?? 0",
+    }
+
+
+def _os_ttfa_median() -> dict[str, str]:
+    """The response-time P50 in trace 1, read the way ``_ttfa_read`` reads it:
+    from the first ``_TTFA_FIELDS`` name that has documents (``count_<i>`` >
+    0), not unconditionally from ``median_0``."""
+    k = len(_TTFA_FIELDS)
+    return {
+        "python": "next((aggs.get(f'median_{i}', {}).get('values', {}).get('50.0')"
+        " for aggs in [r1.get('raw', {}).get('aggregations', {})]"
+        f" for i in range({k}) if aggs.get(f'count_{{i}}', {{}}).get('doc_count')), None)",
+        "bash": f".raw.aggregations as $a | first(range({k}) as $i"
+        ' | select(($a["count_\\($i)"].doc_count // 0) > 0)'
+        ' | $a["median_\\($i)"].values."50.0") // 0',
+        "js": "(() => { const aggs = r1.raw?.aggregations ?? {};"
+        f" for (let i = 0; i < {k}; i++)"
+        " if (aggs[`count_${i}`]?.doc_count) return aggs[`median_${i}`]?.values?.['50.0'] ?? 0;"
+        " return 0; })()",
     }
 
 

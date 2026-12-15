@@ -5,7 +5,7 @@ anything: it says what the project is, where things live, how the running
 stack is wired, and the rules and pitfalls that are not visible from the code.
 
 - **Installing or operating a node?** Follow [`INSTALL.md`](INSTALL.md) and
-  `docs-site/docs/operations/deployment.md`. This file is about *working on*
+  `docs/development/operations/deployment.md`. This file is about *working on*
   the repository.
 - **Keep this file current.** If you change the layout, the CLI, the compose
   services, the pipeline steps or the release flow, update the matching section
@@ -100,7 +100,7 @@ open-pulse/
 
   tests/                            # pytest suite
   config/                           # quest YAMLs (quest.example.yml, …)
-  nodes/                            # hosted-node definitions → docs/data/nodes.json
+  nodes/                            # hosted-node definitions → docs/landing/data/nodes.json
   scripts/
     op                              # host wrapper: docker exec into open-pulse-cli
     build-nodes.mjs  chaoss_warm.sh  fix-data-perms.sh  extractor-test.sh
@@ -124,9 +124,13 @@ open-pulse/
 
   tools/images/Dockerfile-open-pulse  # the single image: CLI + Hub
   .devcontainer/                    # devcontainer (Python 3.13 + uv)
-  docs/                             # static landing page (index.html, env-wizard, …)
-                                    #   development/c4-model/: generated C4 architecture pages
-  docs-site/                        # Docusaurus documentation source
+  docs/                             # the website, see docs/README.md
+    landing/                        # static landing page + env-wizard, node-builder → /
+    general/                        # general documentation (Markdown) → /docs/general/
+    development/                    # development documentation (Markdown) → /docs/development/
+                                    #   c4-model/: generated C4 architecture pages
+    site/                           # Docusaurus setup: config, sidebars, theme
+    internal/                       # design notes, not published
   .github/workflows/                # CI, publishing, releases (section 10)
   data/                             # runtime data, bind-mounted, gitignored
   dev/                              # local planning notes, gitignored
@@ -321,7 +325,7 @@ collections), `/status`, `/services`, `/stack`, `/pipeline`, `/projects`,
 **MCP** (`mcp_server.py`): `/mcp` exposes the assistant tools to MCP clients.
 It takes a hub credential as `Authorization: Bearer <token>`; readers get the
 read tools, admins also get `extract_metadata` and `run_crawler`. Reference:
-`docs-site/docs/reference/mcp.md`.
+`docs/development/reference/mcp.md`.
 
 **APIs:**
 
@@ -340,7 +344,7 @@ read tools, admins also get `extract_metadata` and `run_crawler`. Reference:
 | `/api/stats/*` | `routes/stats.py` | Aggregated counts and history. |
 
 Unversioned routes that have a `/api/v1` successor are flagged by
-`deprecation.py`; the mapping is in `docs/reference/api-v1.md`.
+`deprecation.py`; the mapping is in `docs/internal/reference/api-v1.md`.
 
 **Knowledge layer** (`knowledge/`): `stores.py` holds the store clients,
 `sparql.py` is the single SPARQL client (it applies a reader token's
@@ -382,7 +386,7 @@ it with a fixture.
   with `UPDATE_GOLDEN=1 python -m pytest tests/test_chaoss_metrics_golden.py`. Grouped as Community, Popularity
   and Quality. API: `GET /api/v1/metrics/chaoss` with `window` (days),
   `category`, `include=traces,recipes,series`, `refresh`; plus `/topics` and
-  `/repos`. Reference: `docs-site/docs/reference/chaoss-api.md`.
+  `/repos`. Reference: `docs/development/reference/chaoss-api.md`.
 
 ## 9. Development workflow
 
@@ -416,7 +420,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":"$PWD" -w "$PWD" \
 ```
 
 For tests, copy the tracked tree somewhere writable and
-`pip install -e ".[hub]" pytest` there. Docs: `cd docs-site && pnpm install &&
+`pip install -e ".[hub]" pytest` there. Docs: `cd docs/site && pnpm install &&
 pnpm build` (Node 24, pnpm 9); the build fails on broken links.
 
 ### Changing dependencies
@@ -450,10 +454,13 @@ The prune keeps every digest referenced by a kept tag (the per-platform parts
 of a multi-arch image are untagged versions) and removes `sha256-…`
 attestation tags once their image is gone.
 
-**Documentation.** `docs/` is the static landing page; `docs-site/` is the
-Docusaurus source. The docs are built with `DOCS_BASE_URL`
+**Documentation.** `docs/landing/` is the static landing page; `docs/general/`
+and `docs/development/` are the Markdown docs, built by the Docusaurus setup in
+`docs/site/`. New development pages must also be listed in
+`docs/site/sidebars-development.js`. The docs are built with `DOCS_BASE_URL`
 (`/open-pulse/docs/` for this repo's Pages, `/docs/` for the organisation
-site) and `DOCS_SITE_URL`. `docs/docs/` is a build output and is gitignored.
+site) and `DOCS_SITE_URL`. `docs/site/build/` is the build output and is
+gitignored. Preview landing and docs together with `node scripts/dev-site.mjs`.
 
 **Releases.**
 
@@ -522,15 +529,15 @@ repository only records the new pin. See `src/README.md`.
 | --- | --- |
 | Task playbooks for agents | `.agents/skills/README.md` |
 | Installing a node | `INSTALL.md` |
-| Deployment and operations | `docs-site/docs/operations/deployment.md` |
-| Architecture | `docs-site/docs/architecture/index.md` |
-| Pipeline | `docs-site/docs/pipeline/index.md` |
-| Hub | `docs-site/docs/hub/index.md` |
-| Access control | `docs-site/docs/reference/access-control.md` |
-| CHAOSS API | `docs-site/docs/reference/chaoss-api.md` |
-| API v1 mapping | `docs/reference/api-v1.md` |
+| Deployment and operations | `docs/development/operations/deployment.md` |
+| Architecture | `docs/development/architecture/index.md` |
+| Pipeline | `docs/development/pipeline/index.md` |
+| Hub | `docs/development/hub/index.md` |
+| Access control | `docs/development/reference/access-control.md` |
+| CHAOSS API | `docs/development/reference/chaoss-api.md` |
+| API v1 mapping | `docs/internal/reference/api-v1.md` |
 | GrimoireLab assets | `infra/open-pulse-stack/grimoirelab/README.md` |
 | Image | `tools/images/README.md` |
-| Registering a node | `docs-site/docs/operations/register-a-node.md`, `nodes/README.md` |
-| Release checklist | `docs-site/docs/operations/release-checklist.md` |
+| Registering a node | `docs/development/operations/register-a-node.md`, `nodes/README.md` |
+| Release checklist | `docs/development/operations/release-checklist.md` |
 | C4 model (deck, explorer, user stories) | `docs/development/c4-model/README.md` |

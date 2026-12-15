@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.3](https://github.com/sdsc-ordes/open-pulse/compare/v2.2.2...v2.2.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **chaoss:** metric labels, footers, example pills and reproduce recipes ([#275](https://github.com/sdsc-ordes/open-pulse/issues/275)) ([624f818](https://github.com/sdsc-ordes/open-pulse/commit/624f818ae7d0f1086684d95263c3f3e7fd64b51a))
+
+
+### Documentation
+
+* **agents:** add task playbooks under .agents/skills ([#272](https://github.com/sdsc-ordes/open-pulse/issues/272)) ([c5574c8](https://github.com/sdsc-ordes/open-pulse/commit/c5574c8a1fcbdaedfbaeb853efea6ec51788394e))
+
 ## [2.2.2](https://github.com/sdsc-ordes/open-pulse/compare/v2.2.1...v2.2.2) (2026-12-15)
 
 

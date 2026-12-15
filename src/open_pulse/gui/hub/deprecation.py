@@ -1,6 +1,6 @@
 """Legacy-path deprecation harness for the API v1 migration.
 
-As the hub API moves to ``/api/v1/*`` (see ``docs/reference/api-v1.md``), old
+As the hub API moves to ``/api/v1/*`` (see ``docs/internal/reference/api-v1.md``), old
 paths keep working through this ASGI middleware. For a matched legacy request
 it:
 

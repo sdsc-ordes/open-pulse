@@ -27,6 +27,7 @@ trail stays continuous.
 
 from __future__ import annotations
 
+import json
 import hashlib
 import logging
 import os
@@ -276,11 +277,25 @@ def _open_in_databases(engine: str, query: str, mode: str | None = None) -> str:
 _CONSOLE_ENGINES = {"cypher", "sparql", "opensearch"}
 
 
-def _deep_link(engine: str, query: str, mode: str | None = None) -> str | None:
+def _deep_link(
+    engine: str, query: str, mode: str | None = None, index: str | None = None
+) -> str | None:
     """Console deep link for a trace, or None when the engine isn't one
-    the /databases page can execute (e.g. ``duckdb`` index reads)."""
+    the /databases page can execute (e.g. ``duckdb`` index reads).
+
+    The OpenSearch console's DSL mode takes the target index inside the
+    query object and rejects a body without it, while a trace keeps the
+    index apart from its query — so it is put back here.
+    """
     if engine not in _CONSOLE_ENGINES:
         return None
+    if index:
+        try:
+            body = json.loads(query)
+        except ValueError:
+            body = None
+        if isinstance(body, dict) and "index" not in body:
+            query = json.dumps({"index": index, **body}, indent=2)
     return _open_in_databases(engine, query, mode)
 
 
@@ -446,7 +461,7 @@ def chaoss_metric_card(
                 "query": t.query,
                 "result_summary": t.result_summary,
                 "error": t.error,
-                "deep_link": _deep_link(t.engine, t.query, t.mode),
+                "deep_link": _deep_link(t.engine, t.query, t.mode, t.index),
             }
         )
     return templates.TemplateResponse(
@@ -520,7 +535,7 @@ def _trace_to_dict(t: metrics_mod.QueryTrace) -> dict[str, Any]:
         "query": t.query,
         "result_summary": t.result_summary,
         "error": t.error,
-        "deep_link": _deep_link(t.engine, t.query, t.mode),
+        "deep_link": _deep_link(t.engine, t.query, t.mode, t.index),
     }
 
 

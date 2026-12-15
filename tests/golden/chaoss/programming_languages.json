@@ -16,6 +16,7 @@
     {
      "engine": "sparql",
      "error": "SPARQL timeout",
+     "index": null,
      "mode": null,
      "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
      "result_summary": "0 languages",
@@ -67,6 +68,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
      "result_summary": "3 languages",
@@ -84,7 +86,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "3",
    "visual": {
     "kind": "pill_cloud",
@@ -129,6 +131,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
      "result_summary": "3 languages",
@@ -146,7 +149,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "3",
    "visual": {
     "kind": "pill_cloud",
@@ -175,6 +178,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
      "result_summary": "0 languages",
@@ -226,6 +230,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
      "result_summary": "3 languages",
@@ -243,7 +248,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "3",
    "visual": {
     "kind": "pill_cloud",
@@ -288,6 +293,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
      "result_summary": "3 languages",
@@ -305,7 +311,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "3",
    "visual": {
     "kind": "pill_cloud",
@@ -334,6 +340,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
      "result_summary": "error",
@@ -375,6 +382,7 @@
     {
      "engine": "sparql",
      "error": null,
+     "index": null,
      "mode": null,
      "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
      "result_summary": "1 language",
@@ -392,7 +400,7 @@
    "series_unit": "events",
    "slug": "programming_languages",
    "unavailable": false,
-   "unification": "",
+   "unification": "Distinct `schema:programmingLanguage` triples in **SPARQL** (presence, not byte share — that's a Phase-3 ontology upgrade).",
    "value": "1",
    "visual": {
     "kind": "pill_cloud",
@@ -419,6 +427,7 @@
     {
      "engine": "sparql",
      "error": "sparql exploded",
+     "index": null,
      "mode": null,
      "query": "# Every detected language for the repo. The metadata extractor\n# emits one triple per language (no relative-weight data yet),\n# so this is a presence-set, not a distribution.\nPREFIX schema: <http://schema.org/>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nSELECT DISTINCT ?lang WHERE {\n  ?repo pulse:githubRepositoryHandle \"acme-labs/widget.py\" ;\n        schema:programmingLanguage ?lang .\n}\nORDER BY ?lang",
      "result_summary": "error",

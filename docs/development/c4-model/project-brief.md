@@ -373,7 +373,7 @@ One environment is described by the files: a single Docker host running the comp
 - The gimie-api sidecar and the ontology repository; the WebKit's skills and wizard beyond the client they generate; the crawler's REST and v2 crawl paths and the extractor's `llm` runtime beyond a mention.
 - The legacy Streamlit UI (`gui/grimoire_streamlit.py`) and `utils/grimoire/sparql_config.py`, a placeholder that queries nothing.
 - The placeholder `grimoirelab-db` / `grimoirelab-worker` services, Portainer, the standalone recipes under `infra/services/`, and the legacy intake cron job.
-- The landing page (`docs/`), the documentation site (`docs-site/`), the node registry (`nodes/`) and the release workflows.
+- The landing page and the documentation site (`docs/`), the node registry (`nodes/`) and the release workflows.
 - The canvas page and the top-N leaderboards (`knowledge/stats.py`) beyond a mention.
 
 ### Where the code differs from `AGENTS.md`

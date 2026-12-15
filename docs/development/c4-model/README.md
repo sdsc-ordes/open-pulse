@@ -1,19 +1,19 @@
 # C4 model of Open Pulse
 
 Architecture documentation for developers joining the project, generated from
-the code at `develop` (`000a6f2`) with the
+the code at `develop` with the
 [c4-model-agentic-plugin](https://github.com/caviri/c4-model-agentic-plugin).
 Every box, arrow and flow step cites the file it comes from.
 
 | Page | Open | What it is |
 | --- | --- | --- |
-| Presentation | [`project-deck/index.html`](project-deck/index.html) | 31 slides: what Open Pulse is, the source platforms and the containers, the three acquisition services, the key flows, roles, data and deployment, where things live |
-| Architecture explorer | [`architecture-explorer/standalone.html`](architecture-explorer/standalone.html) | Interactive C4 map (context, containers, components, code) with the crawler, the metadata extractor and the Sources service opened down to their code, six step-through scenarios, the data model and the deployment view |
-| User stories | [`user-stories/index.html`](user-stories/index.html) | Ten stories for the node operator, the researcher and the visitor, with their screens and acceptance criteria checked against the code |
+| Presentation | [`project-deck/index.html`](https://github.com/sdsc-ordes/open-pulse/blob/develop/docs/development/c4-model/project-deck/index.html) | 31 slides: what Open Pulse is, the source platforms and the containers, the three acquisition services, the key flows, roles, data and deployment, where things live |
+| Architecture explorer | [`architecture-explorer/standalone.html`](https://github.com/sdsc-ordes/open-pulse/blob/develop/docs/development/c4-model/architecture-explorer/standalone.html) | Interactive C4 map (context, containers, components, code) with the crawler, the metadata extractor and the Sources service opened down to their code, six step-through scenarios, the data model and the deployment view |
+| User stories | [`user-stories/index.html`](https://github.com/sdsc-ordes/open-pulse/blob/develop/docs/development/c4-model/user-stories/index.html) | Ten stories for the node operator, the researcher and the visitor, with their screens and acceptance criteria checked against the code |
 | Project brief | [`project-brief.md`](project-brief.md) | The evidence the three pages are built from |
 
-Each page is one self-contained HTML file: download it and open it in a
-browser. `architecture-explorer/index.html` is the same explorer with its
+Each page is one self-contained HTML file: download it (the links go to the
+file on GitHub; use its download button) and open it in a browser. `architecture-explorer/index.html` is the same explorer with its
 images kept as files in `img/`.
 
 ## Reading the diagrams

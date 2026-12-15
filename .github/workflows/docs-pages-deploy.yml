@@ -1,12 +1,10 @@
 name: docs-pages-deploy
 
-# Publishes the consolidated docs/ directory to GitHub Pages:
-#   - docs/index.html              the project landing
-#   - docs/env-wizard/             the static infra/.env wizard
-#   - docs/env-builder.html        legacy env helper
-#   - docs/assets, docs/statics    landing assets
-#   - docs/docs/                   built Docusaurus site (this workflow
-#                                  populates it from docs-site/)
+# Publishes the site to GitHub Pages, assembled from docs/:
+#   - docs/landing/   static landing page + browser tools (env-wizard,
+#                     node-builder, env-builder) → served at the site root
+#   - docs/site/  Docusaurus project, built into docs/site/build/
+#                     → served at /open-pulse/docs/
 
 on:
   push:
@@ -14,7 +12,7 @@ on:
       - main
     paths:
       - "docs/**"
-      - "docs-site/**"
+      - "!docs/internal/**"
       - "nodes/**"
       - "scripts/build-nodes.mjs"
       - ".github/workflows/docs-pages-deploy.yml"
@@ -52,34 +50,35 @@ jobs:
         with:
           node-version: "24"
           cache: pnpm
-          cache-dependency-path: docs-site/pnpm-lock.yaml
+          cache-dependency-path: docs/site/pnpm-lock.yaml
 
       - name: Install docs dependencies
-        working-directory: docs-site
+        working-directory: docs/site
         run: pnpm install --frozen-lockfile
 
       - name: Regenerate hosted-nodes manifest from nodes/*.yaml
         # Zero-deps inline parser — see scripts/build-nodes.mjs.
         # Re-runs on every deploy so the landing reflects the latest
         # node definitions even if the PR author forgot to commit the
-        # regenerated docs/data/nodes.json.
+        # regenerated docs/landing/data/nodes.json.
         run: node scripts/build-nodes.mjs
 
       - name: Build Docusaurus
-        working-directory: docs-site
+        working-directory: docs/site
         env:
           CI: "true"
-          # Pages serves the repo at /open-pulse/, and the consolidated
-          # tree puts Docusaurus output under docs/docs/, so the public
-          # docs path is /open-pulse/docs/.
+          # Pages serves the repo at /open-pulse/ and the docs live one
+          # level down, so the public docs path is /open-pulse/docs/.
           DOCS_BASE_URL: "/open-pulse/docs/"
         run: pnpm build
 
-      - name: Stage Docusaurus build into docs/docs/
+      - name: Assemble site (landing at root, docs under docs/)
         run: |
-          rm -rf docs/docs
-          mkdir -p docs/docs
-          cp -R docs-site/build/. docs/docs/
+          rm -rf _site
+          mkdir -p _site/docs
+          cp -R docs/landing/. _site/
+          cp -R docs/site/build/. _site/docs/
+          touch _site/.nojekyll
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
@@ -87,7 +86,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: docs
+          path: _site
 
   deploy:
     name: Deploy to GitHub Pages
