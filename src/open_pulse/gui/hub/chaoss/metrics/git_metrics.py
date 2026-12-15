@@ -131,6 +131,11 @@ def _metric_contributors(
     body_text = json.dumps(body, indent=2)
     raw = os_mod._post("/git_*_enriched/_search", body)
     contrib_series: list[dict[str, Any]] = []
+    # One title for the request, answered or not — it names the query.
+    title = (
+        f"Cardinality of git authors on {origin} since {cutoff_iso[:10]} "
+        "(with monthly trend)"
+    )
     if raw is not None:
         aggs = raw.get("aggregations") or {}
         n = _agg_value(aggs, "by_author")
@@ -140,21 +145,14 @@ def _metric_contributors(
         )
         traces.append(
             _os_trace(
-                f"Cardinality of git authors on {origin} since {cutoff_iso[:10]} (with monthly trend)",
+                title,
                 body_text,
                 f"{n} distinct authors · {len(contrib_series)} months",
                 index=_GIT_INDEX,
             )
         )
     else:
-        traces.append(
-            _os_no_response(
-                f"Cardinality of git authors on {origin} since {cutoff_iso[:10]}",
-                body_text,
-                "empty",
-                index=_GIT_INDEX,
-            )
-        )
+        traces.append(_os_no_response(title, body_text, "empty", index=_GIT_INDEX))
 
     # Headline: prefer the largest observed non-zero value among the
     # windowed stores (OpenSearch / SPARQL), falling back to Neo4j's

@@ -720,3 +720,19 @@ def test_committers_note_names_author_uuid(
     note = _run("committers", "data", monkeypatch, tmp_path).notes
     assert f"*contributors* (``{counted}``)" in note
     assert "author_name" not in note
+
+
+# ── contributors: one trace title, answered or not ───────────────────────
+
+
+def test_contributors_trace_title_is_the_same_on_success_and_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The unanswered trace dropped "(with monthly trend)" although it is
+    the same request."""
+    answered = _run("contributors", "data", monkeypatch, tmp_path).queries[-1]
+    unanswered = _run("contributors", "no_index", monkeypatch, tmp_path).queries[-1]
+    assert answered.error is None and unanswered.error is not None
+    assert answered.query == unanswered.query
+    assert answered.title == unanswered.title
+    assert answered.title.endswith("(with monthly trend)")
