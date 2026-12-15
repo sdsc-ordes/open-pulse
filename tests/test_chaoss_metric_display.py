@@ -8,6 +8,8 @@ here states one such property, against the same deterministic fake backends.
 
 from __future__ import annotations
 
+import sys
+import types
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +52,49 @@ def _run(
             return spec.compute(FULL, BASE, window_days)
         finally:
             metrics_mod._origin_forms_cache.clear()
+
+
+def _run_python_recipe(
+    script: str,
+    replies: list[Any],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> str:
+    """Execute a metric's python reproduce recipe with ``requests`` replaced
+    by a stub that answers the script's POSTs with ``replies`` in order.
+    Returns the headline the script prints (``"<label> = <headline>"``)."""
+    pending = iter(replies)
+
+    class _Reply:
+        def __init__(self, body: Any) -> None:
+            self._body = body
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> Any:
+            return self._body
+
+    requests = types.ModuleType("requests")
+    requests.post = lambda url, json=None, auth=None, timeout=None: _Reply(  # type: ignore[attr-defined]
+        next(pending)
+    )
+    requests_auth = types.ModuleType("requests.auth")
+    requests_auth.HTTPBasicAuth = lambda user, password: (user, password)  # type: ignore[attr-defined]
+    requests.auth = requests_auth  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "requests", requests)
+    monkeypatch.setitem(sys.modules, "requests.auth", requests_auth)
+    monkeypatch.setenv("OPENPULSE_TOKEN", "test-token")
+    capsys.readouterr()
+    exec(compile(script, "<recipe>", "exec"), {"__name__": "__recipe__"})  # noqa: S102
+    return capsys.readouterr().out.strip().rsplit(" = ", 1)[1]
+
+
+def _extract_line(script: str, var: str = "v1") -> str:
+    """The line of a recipe that pulls ``var`` out of a response."""
+    starts = (f"{var} = ", f"{var}=$(", f"  const {var} = ")
+    (line,) = [ln for ln in script.splitlines() if ln.startswith(starts)]
+    return line
 
 
 # ── "How values combine" footer ──────────────────────────────────────────
@@ -153,3 +198,75 @@ def test_reshaped_examples_keep_their_original_keys(
         ex["detail"] == ("present" if ex["present"] == "yes" else "missing")
         for ex in docs
     )
+
+
+# ── first_response: the recipe follows the metric's field fallback ───────
+
+
+def _capture_search(fake: FakeBackends, seen: list[dict[str, Any]], edit: Any) -> None:
+    """Wrap the fake OpenSearch: ``edit(aggregations)`` each answer in place
+    and keep it in ``seen``."""
+    answer = fake.os_post
+
+    def os_post(path: str, body: dict[str, Any]) -> dict[str, Any] | None:
+        raw = answer(path, body)
+        if raw is not None and "aggregations" in raw:
+            edit(raw["aggregations"])
+            seen.append(raw)
+        return raw
+
+    fake.os_post = os_post  # type: ignore[method-assign]
+
+
+def _only_plain_ttfa_field(aggs: dict[str, Any]) -> None:
+    """A GrimoireLab without the bot study: ``…_without_bot`` (field 0) is on
+    no document, the plain ``time_to_first_attention`` (field 1) is."""
+    if "count_0" in aggs:
+        aggs["count_0"]["doc_count"] = 0
+        aggs["median_0"]["values"]["50.0"] = None
+        aggs["p90_0"]["values"]["90.0"] = None
+
+
+@pytest.mark.parametrize("edit", [lambda aggs: None, _only_plain_ttfa_field])
+def test_first_response_recipe_reads_the_field_the_metric_read(
+    edit: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The metric takes the first response-time field that has documents;
+    the recipe always read ``median_0`` and printed "—" on the fallback."""
+    seen: list[dict[str, Any]] = []
+    result = _run(
+        "first_response",
+        "data",
+        monkeypatch,
+        tmp_path,
+        lambda fake: _capture_search(fake, seen, edit),
+    )
+    aggs = seen[-1]["aggregations"]
+    field = 1 if edit is _only_plain_ttfa_field else 0
+    assert result.value == f"{aggs[f'median_{field}']['values']['50.0']:.1f} h"
+
+    # What the console returns for an aggregation-only search.
+    reply = {"raw": {"aggregations": aggs}}
+    headline = _run_python_recipe(
+        result.recipes["python"], [reply], monkeypatch, capsys
+    )
+    assert headline == result.value
+
+
+def test_first_response_recipe_fallback_in_bash_and_js(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    recipes = _run("first_response", "data", monkeypatch, tmp_path).recipes
+    n_fields = len(metrics_mod._TTFA_FIELDS)
+    for lang, count_ref in (
+        ("python", "f'count_{i}'"),
+        ("bash", '"count_\\($i)"'),
+        ("js", "`count_${i}`"),
+    ):
+        line = _extract_line(recipes[lang])
+        assert "median_0" not in line, lang
+        assert count_ref in line, lang
+        assert f"range({n_fields})" in line or f"i < {n_fields}" in line, lang

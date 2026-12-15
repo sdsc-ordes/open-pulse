@@ -33,6 +33,7 @@ from .recipes import (
     _duration_headline,
     _os_field,
     _os_median,
+    _os_ttfa_median,
     _whole_response,
 )
 from .traces import (
@@ -237,9 +238,8 @@ def _metric_first_response(
     fr_recipes = _build_recipes(
         label="first_response",
         traces=traces,
-        extracts=[
-            _os_median("median_0"),
-        ],
+        # Same field fallback as ``_ttfa_read`` above — not always median_0.
+        extracts=[_os_ttfa_median()],
         combine=_duration_headline("h"),
     )
     return MetricResult(

@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .backends import _AUTHOR_BUCKET_CAP, _AUTHOR_PAGE_SIZE
+from .backends import _AUTHOR_BUCKET_CAP, _AUTHOR_PAGE_SIZE, _TTFA_FIELDS
 from .model import QueryTrace
 
 _API_PATH_BY_ENGINE = {
@@ -360,6 +360,25 @@ def _os_median(agg: str) -> dict[str, str]:
         "python": f"r1.get('raw', {{}}).get('aggregations', {{}}).get('{agg}', {{}}).get('values', {{}}).get('50.0')",
         "bash": f'.raw.aggregations.{agg}.values."50.0" // 0',
         "js": f"r1.raw?.aggregations?.{agg}?.values?.['50.0'] ?? 0",
+    }
+
+
+def _os_ttfa_median() -> dict[str, str]:
+    """The response-time P50 in trace 1, read the way ``_ttfa_read`` reads it:
+    from the first ``_TTFA_FIELDS`` name that has documents (``count_<i>`` >
+    0), not unconditionally from ``median_0``."""
+    k = len(_TTFA_FIELDS)
+    return {
+        "python": "next((aggs.get(f'median_{i}', {}).get('values', {}).get('50.0')"
+        " for aggs in [r1.get('raw', {}).get('aggregations', {})]"
+        f" for i in range({k}) if aggs.get(f'count_{{i}}', {{}}).get('doc_count')), None)",
+        "bash": f".raw.aggregations as $a | first(range({k}) as $i"
+        ' | select(($a["count_\\($i)"].doc_count // 0) > 0)'
+        ' | $a["median_\\($i)"].values."50.0") // 0',
+        "js": "(() => { const aggs = r1.raw?.aggregations ?? {};"
+        f" for (let i = 0; i < {k}; i++)"
+        " if (aggs[`count_${i}`]?.doc_count) return aggs[`median_${i}`]?.values?.['50.0'] ?? 0;"
+        " return 0; })()",
     }
 
 
