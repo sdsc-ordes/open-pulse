@@ -41,6 +41,8 @@
   --sdsc-bg: var(--sdsc-white);
   --sdsc-surface: var(--sdsc-surface-blue);
   --sdsc-card: var(--sdsc-white);
+  --section-alt-bg: var(--sdsc-white);          /* every other section */
+  --section-alt-card: var(--sdsc-surface-blue);
   --sdsc-text: var(--sdsc-black);
   --sdsc-heading: var(--sdsc-black);
   --sdsc-text-muted: var(--sdsc-grey);          /* labels, captions, metadata */
@@ -64,6 +66,8 @@
   --sdsc-bg: #1a1a1a;
   --sdsc-surface: #1a1a1a;
   --sdsc-card: var(--sdsc-gray-800);
+  --section-alt-bg: #141414;
+  --section-alt-card: var(--sdsc-gray-800);
   --sdsc-text: var(--sdsc-white);
   --sdsc-heading: var(--sdsc-white);
   --sdsc-text-muted: var(--sdsc-gray-300);
@@ -377,7 +381,12 @@ a.tag:hover {
 }
 
 .section {
-  padding: 64px 0;
+  padding: 56px 0;
+}
+
+.section--alt {
+  --sdsc-card: var(--section-alt-card);
+  background: var(--section-alt-bg);
 }
 
 .section h2 {
@@ -385,7 +394,7 @@ a.tag:hover {
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
-  margin-bottom: 32px;
+  margin-bottom: 24px;
 }
 
 .grid {
@@ -394,6 +403,10 @@ a.tag:hover {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .grid--4 {
@@ -445,7 +458,8 @@ a.tag:hover {
   pointer-events: none;
 }
 
-/* Calm the graph behind the copy column so the text keeps AA contrast. */
+/* The graph itself stays right of the copy (animation.js); this calms the stars
+ * behind the text. */
 .hero::after {
   content: "";
   position: absolute;
@@ -532,6 +546,37 @@ a.tag:hover {
   .hero__hint {
     display: none;
   }
+}
+
+/* ── What it does ─────────────────────────────────────── */
+
+.feature {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feature__icon {
+  width: 24px;
+  height: 24px;
+  color: var(--sdsc-accent);
+}
+
+.feature h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.feature p {
+  flex: 1;
+  color: var(--sdsc-text-secondary);
+  font-size: 15px;
+}
+
+.feature a {
+  align-self: flex-start;
+  font-size: 14px;
 }
 
 /* ── Get started (two cards, same pattern as the repo cards) ── */
@@ -684,7 +729,7 @@ a.tag:hover {
   margin-bottom: -1px;
   background: transparent;
   color: var(--sdsc-text-secondary);
-  font: 400 15px/1 var(--sdsc-font-body);
+  font: 500 15px/1 var(--sdsc-font-body); /* same weight when active, so tabs do not shift */
   cursor: pointer;
   transition: color 200ms ease, border-color 200ms ease;
 }
@@ -701,13 +746,24 @@ a.tag:hover {
 .method-tab.is-active {
   color: var(--sdsc-link);
   border-bottom-color: var(--sdsc-accent);
-  font-weight: 500;
+}
+
+/* Panels are stacked in one cell: the tallest sets the height for all. */
+.method-panels {
+  display: grid;
 }
 
 .leaf-detail {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.leaf-detail.is-active {
+  visibility: visible;
 }
 
 .leaf-detail__summary {
@@ -759,6 +815,7 @@ a.tag:hover {
   align-self: flex-start;
   flex: none;
   margin: 8px 8px 8px 0;
+  min-width: 80px; /* fits "Copied" without resizing */
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--sdsc-blue-8);
@@ -808,43 +865,52 @@ a.tag:hover {
   color: var(--sdsc-accent);
 }
 
-.repo-card .tag {
-  align-self: flex-start;
-}
-
 /* ── News ─────────────────────────────────────────────── */
 
-.news-list {
+/* Newest first: a horizontal line on wide screens, vertical below 1024px. */
+.timeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   list-style: none;
   margin: 0;
-  padding: 0 24px;
-  max-width: 56rem;
+  padding: 6px 0 0;
 }
 
-.news-list li {
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  gap: 24px;
-  padding: 24px 0;
-  border-bottom: 1px solid var(--sdsc-border);
+.timeline li {
+  position: relative;
+  padding: 24px 24px 0 0;
+  border-top: 2px solid var(--sdsc-border);
 }
 
-.news-list li:last-child {
-  border-bottom: 0;
+.timeline li::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--sdsc-accent);
+  border-radius: 50%;
+  background: var(--sdsc-surface);
 }
 
-.news-list time {
-  color: var(--sdsc-text-muted);
+.timeline li:first-child::before {
+  background: var(--sdsc-accent);
+}
+
+.timeline time {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--sdsc-text-secondary);
   font-size: 14px;
   font-weight: 500;
-  padding-top: 2px;
 }
 
-.news-list a {
+.timeline a {
   font-weight: 500;
 }
 
-.news-list p {
+.timeline p {
   margin-top: 4px;
   color: var(--sdsc-text-secondary);
   font-size: 15px;
@@ -852,16 +918,28 @@ a.tag:hover {
 
 /* ── People ───────────────────────────────────────────── */
 
+.people {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 24px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .person {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  padding: 12px 0;
+  border-top: 1px solid var(--sdsc-border);
 }
 
 .person a {
+  align-self: flex-start;
   font-family: var(--sdsc-font-heading);
   font-weight: 600;
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .person span {
@@ -998,8 +1076,41 @@ a.tag:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .grid--2 {
+  .grid--2,
+  .grid--3 {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* No room beside the text: the graph runs behind it, faded. */
+  #constellation-canvas {
+    opacity: 0.3;
+  }
+
+  .hero__hint {
+    display: none;
+  }
+
+  .timeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .timeline li {
+    padding: 0 0 24px 28px;
+    border-top: 0;
+    border-left: 2px solid var(--sdsc-border);
+  }
+
+  .timeline li:last-child {
+    padding-bottom: 0;
+  }
+
+  .timeline li::before {
+    top: 4px;
+    left: -7px;
+  }
+
+  .people {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1016,9 +1127,8 @@ a.tag:hover {
     padding: 24px;
   }
 
-  .news-list li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+  .section {
+    padding: 40px 0;
   }
 }
 
@@ -1027,7 +1137,8 @@ a.tag:hover {
     padding: 0 16px;
   }
 
-  .grid--4 {
+  .grid--4,
+  .people {
     grid-template-columns: minmax(0, 1fr);
   }
 }
