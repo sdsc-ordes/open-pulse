@@ -18,6 +18,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Depends, Query
 
+from .. import appdb
 from ..auth import get_settings, require_auth
 from ..docker_client import list_services
 from ..knowledge import sparql, stores
@@ -32,6 +33,13 @@ _SCOPED_CACHE: dict[tuple[str, ...], tuple[float, dict[str, Any]]] = {}
 
 _HISTORY_INTERVAL = 60.0  # seconds between samples
 _HISTORY_RETENTION_DAYS = 30  # prune older rows on each insert
+
+# ``metrics_history.ts`` is stored as ``2026-05-04T01:00:06.254Z`` (the column
+# default). Cutoffs are compared as text, so they must be rendered in exactly
+# that shape — ``datetime('now', ?)`` uses a space separator, which sorts
+# before ``T`` and silently widens every window to the start of the cutoff's
+# UTC day. Takes one bound parameter: a modifier such as ``-6 hours``.
+_TS_SQL_OFFSET = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)"
 
 
 def _uptime_seconds(started_at_iso: str | None) -> int | None:
@@ -505,10 +513,7 @@ _HISTORY_ADDED_COLUMNS: tuple[str, ...] = (
 )
 
 
-def _history_db() -> sqlite3.Connection:
-    settings = get_settings()
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(settings.data_dir / "app.db")
+def _ensure_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         CREATE TABLE IF NOT EXISTS metrics_history (
@@ -533,7 +538,13 @@ def _history_db() -> sqlite3.Connection:
         if col_name not in existing:
             conn.execute(f"ALTER TABLE metrics_history ADD COLUMN {col_def}")
     conn.commit()
-    return conn
+
+
+appdb.register_schema("stats", _ensure_schema)
+
+
+def _history_db() -> sqlite3.Connection:
+    return appdb.connect(get_settings().data_dir)
 
 
 def _persist_sample(sample: dict[str, Any]) -> None:
@@ -577,7 +588,7 @@ def _persist_sample(sample: dict[str, Any]) -> None:
             ),
         )
         conn.execute(
-            "DELETE FROM metrics_history WHERE ts < datetime('now', ?)",
+            f"DELETE FROM metrics_history WHERE ts < {_TS_SQL_OFFSET}",
             (f"-{_HISTORY_RETENTION_DAYS} days",),
         )
         conn.commit()
@@ -677,7 +688,7 @@ def history(
         else:
             cutoff = _RANGE_MAP[range_]
             rows = conn.execute(
-                _HISTORY_SELECT + " WHERE ts > datetime('now', ?) ORDER BY ts ASC",
+                _HISTORY_SELECT + f" WHERE ts > {_TS_SQL_OFFSET} ORDER BY ts ASC",
                 (cutoff,),
             ).fetchall()
     finally:
