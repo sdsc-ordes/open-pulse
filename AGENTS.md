@@ -70,6 +70,8 @@ open-pulse/
   justfile                          # pre-commit helpers, regen-grimoire-config
   release-please-config.json  .release-please-manifest.json
   .pre-commit-config.yaml  .markdownlint.jsonc  .yamllint  .gitleaks.toml
+  .agents/skills/                   # task playbooks for agents (quests, crawling,
+                                    #   GME, Neo4j upload, GrimoireLab, deploying)
 
   src/
     open_pulse/                     # THE package (the only thing that ships)
@@ -517,6 +519,7 @@ repository only records the new pin. See `src/README.md`.
 
 | Topic | Location |
 | --- | --- |
+| Task playbooks for agents | `.agents/skills/README.md` |
 | Installing a node | `INSTALL.md` |
 | Deployment and operations | `docs-site/docs/operations/deployment.md` |
 | Architecture | `docs-site/docs/architecture/index.md` |
