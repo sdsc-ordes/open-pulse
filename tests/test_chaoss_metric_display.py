@@ -808,3 +808,41 @@ def test_no_summary_counts_one_of_a_plural(
     texts += [ex.get("detail", "") for ex in result.examples]
     for text in texts:
         assert not re.search(_ONE_OF_SOMETHING, text), (slug, text)
+
+
+# --- console support for the recipes -------------------------------------
+
+
+def test_console_response_carries_the_hit_total() -> None:
+    """Ratio recipes read ``raw.hits.total.value`` as their denominator."""
+    from open_pulse.gui.hub.routes import databases
+
+    body = {
+        "hits": {"total": {"value": 20, "relation": "eq"}, "hits": []},
+        "aggregations": {"self_merged": {"doc_count": 5}},
+    }
+    shaped = databases._shape_dsl_response(body)
+    assert shaped["raw"]["hits"]["total"]["value"] == 20
+    assert shaped["raw"]["aggregations"]["self_merged"]["doc_count"] == 5
+
+
+def test_opensearch_deep_link_includes_the_index() -> None:
+    """The console rejects a DSL body without ``index``; the "run query"
+    link must therefore carry the index the trace was sent to."""
+    import json
+    import urllib.parse
+
+    from open_pulse.gui.hub.chaoss import routes
+
+    link = routes._deep_link(
+        "opensearch", '{"size": 0, "query": {"match_all": {}}}', "dsl", "git_*_enriched"
+    )
+    assert link is not None
+    params = urllib.parse.parse_qs(link.split("#", 1)[1])
+    sent = json.loads(params["q"][0])
+    assert sent["index"] == "git_*_enriched"
+    assert sent["size"] == 0
+
+    # No index on the trace, or a non-JSON query: passed through untouched.
+    plain = routes._deep_link("sparql", "SELECT * WHERE { ?s ?p ?o }")
+    assert plain is not None and "index" not in plain
