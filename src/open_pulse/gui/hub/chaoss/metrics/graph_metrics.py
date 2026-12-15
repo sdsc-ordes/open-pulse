@@ -301,21 +301,31 @@ def _metric_project_popularity(
         dependent_names = [
             _from_gh_url(r["dependent"]) for r in rows if r.get("dependent")
         ]
-        # Count again without the LIMIT for an accurate total.
-        count_cypher = (
-            "// Total inbound DEPENDS_ON count (no limit).\n"
-            f"MATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
-            "RETURN count(DISTINCT dep) AS n"
+        traces.append(
+            _cypher_trace(title, cypher, _plural(len(dependent_names), "name"))
         )
+    except Exception as exc:  # noqa: BLE001
+        traces.append(_cypher_error(title, cypher, exc))
+
+    # The examples are capped. The card and its recipes need the same total.
+    count_cypher = (
+        "// Total inbound DEPENDS_ON count (no limit).\n"
+        f"MATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
+        "RETURN count(DISTINCT dep) AS n"
+    )
+    title = f"Total dependents of {full}"
+    try:
         count_rows = _neo4j_repo_run(count_cypher, full)
         dependents = int(count_rows[0].get("n") or 0) if count_rows else 0
         traces.append(
             _cypher_trace(
-                title, cypher, f"{_plural(dependents, 'total dependent')} in graph"
+                title,
+                count_cypher,
+                f"{_plural(dependents, 'total dependent')} in graph",
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(_cypher_error(title, cypher, exc))
+        traces.append(_cypher_error(title, count_cypher, exc))
 
     # Headline: stars when known (universally recognised), else the
     # dependent count, else forks.
@@ -366,11 +376,13 @@ def _metric_project_popularity(
             },
             # trace 2 — Neo4j list of dependents (top 20)
             _first_column(2),
+            # trace 3 — total distinct dependents, without the examples limit
+            _cypher_scalar(3),
         ],
         combine={
             "python": (
                 "stars, forks = v1\n"
-                "dependents = len(v2)\n"
+                "dependents = v3\n"
                 "if stars is not None:\n"
                 "    headline = stars\n"
                 "elif dependents:\n"
@@ -382,7 +394,7 @@ def _metric_project_popularity(
             ),
             "bash": (
                 "stars=$(echo \"$v1\" | jq '.[0]'); forks=$(echo \"$v1\" | jq '.[1]')\n"
-                "dependents=$(echo \"$v2\" | jq 'length')\n"
+                "dependents=$v3\n"
                 'if [ "$stars" != "null" ]; then headline=$stars\n'
                 'elif [ "$dependents" != "0" ]; then headline=$dependents\n'
                 'elif [ "$forks" != "null" ]; then headline=$forks\n'
@@ -390,7 +402,7 @@ def _metric_project_popularity(
             ),
             "js": (
                 "const [stars, forks] = v1;\n"
-                "const dependents = v2.length;\n"
+                "const dependents = v3;\n"
                 "const headline = stars !== null ? stars\n"
                 "  : dependents ? dependents\n"
                 "  : forks !== null ? forks\n"
