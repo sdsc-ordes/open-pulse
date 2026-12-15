@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2](https://github.com/sdsc-ordes/open-pulse/compare/v2.2.1...v2.2.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **hub:** enforce reader-token graph scope everywhere; one SPARQL client ([#266](https://github.com/sdsc-ordes/open-pulse/issues/266)) ([474bd57](https://github.com/sdsc-ordes/open-pulse/commit/474bd57d11d54430e818bef71686f30ee52fd650))
+* **hub:** stats history 1h/6h range filter; open app.db through one module ([#265](https://github.com/sdsc-ordes/open-pulse/issues/265)) ([d9cf31e](https://github.com/sdsc-ordes/open-pulse/commit/d9cf31ec8d559f4e5dbd0c83547c24987ba3943e))
+
+
+### Documentation
+
+* **agents:** document the modules added in 2.2.1 and 2.2.2 ([#269](https://github.com/sdsc-ordes/open-pulse/issues/269)) ([5050a0f](https://github.com/sdsc-ordes/open-pulse/commit/5050a0f8a299c4684182510a9d512e6672cba35d))
+
 ## [2.2.1](https://github.com/sdsc-ordes/open-pulse/compare/v2.2.0...v2.2.1) (2026-12-14)
 
 
