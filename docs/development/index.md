@@ -1,9 +1,9 @@
 ---
-title: Open Pulse Documentation
+title: Development Documentation
 slug: /
 ---
 
-# Open Pulse Documentation
+# Development Documentation
 
 :::tip New here?
 Start with **[What's inside Open Pulse](./explore/whats-inside.md)** — a

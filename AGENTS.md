@@ -115,10 +115,10 @@ open-pulse/
 
   docs/                       # Everything published to GitHub Pages / openpulse.science
     landing/                  # Static landing + env-wizard / node-builder tools (no build)
-    open-pulse/               # Open Pulse docs (Markdown, new guides go here) → /docs/
-    epfl/                     # EPFL deployment docs (Markdown; kept, not published)
+    general/                  # General documentation (Markdown, new guides go here) → /docs/general/
+    development/              # Development documentation (Markdown) → /docs/development/
     site/                     # Docusaurus setup only: config, sidebars, theme
-                              # (SDSC theme in src/css/custom.css); builds open-pulse/
+                              # (SDSC theme in src/css/custom.css); builds general/ + development/
     internal/                 # Internal design notes (not published)
   .devcontainer/              # VS Code/Cursor devcontainer config (Python + uv)
   .github/workflows/          # ci.yml · docker-validate.yml · release.yml · docs-*

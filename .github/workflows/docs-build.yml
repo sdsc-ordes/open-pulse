@@ -7,7 +7,6 @@ on:
       - docs
     paths:
       - "docs/**"
-      - "!docs/epfl/**"      # kept in the repo, not built
       - "!docs/internal/**"
       - ".github/workflows/docs-build.yml"
   push:
@@ -16,7 +15,6 @@ on:
       - docs
     paths:
       - "docs/**"
-      - "!docs/epfl/**"      # kept in the repo, not built
       - "!docs/internal/**"
       - ".github/workflows/docs-build.yml"
 

@@ -111,9 +111,9 @@ A high-level orientation; the authoritative map is
 | `infra/open-pulse-stack/`           | `docker-compose.yml` + overlays (`cli`, `grimoirelab`) and GrimoireLab assets.                   |
 | `infra/services/`                   | Single-service deployment references (Neo4j, Oxigraph, sparql-proxy, …).                         |
 | `tools/images/Dockerfile-open-pulse`| The unified image used as cli / orchestrator / hub.                                              |
-| `docs/epfl/`                        | These EPFL deployment docs (Markdown, not published).                                            |
-| `docs/open-pulse/`                  | Open Pulse docs (Markdown).                                                                      |
-| `docs/site/`                        | Docusaurus setup (config, sidebars, theme) that builds `docs/open-pulse/`.                       |
+| `docs/development/`                 | This development documentation (Markdown).                                                       |
+| `docs/general/`                     | General documentation (Markdown).                                                                |
+| `docs/site/`                        | Docusaurus setup (config, sidebars, theme) that builds `docs/general/` and `docs/development/`.  |
 | `docs/landing/`                     | Static landing + the `node-builder` and `env-wizard` browser apps.                               |
 | `scripts/op`                        | Host-side wrapper that `docker exec`s into `open-pulse-cli`.                                     |
 | `tests/`                            | Pytest suites (mock-based; no live-container integration tests yet).                             |
@@ -123,7 +123,7 @@ A high-level orientation; the authoritative map is
 Open Pulse is meant to be used by researchers, not only operators. If
 you have built something on top of the data — a notebook, a paper, a
 visualisation — open a PR adding it under
-[`docs/epfl/use-cases/`](../use-cases/index.md) or open a
+[`docs/development/use-cases/`](../use-cases/index.md) or open a
 [Discussion](https://github.com/sdsc-ordes/open-pulse/discussions). The
 maintainers will help shape it into a documented use case.
 

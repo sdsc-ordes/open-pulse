@@ -12,7 +12,7 @@ This repository uses a two-branch documentation model.
 ### `docs` branch
 
 - Stores the documentation source of truth.
-- Owns `docs/`: the Markdown docs in `docs/open-pulse/` and `docs/epfl/`, the Docusaurus setup in `docs/site/`, and the static landing in `docs/landing/`.
+- Owns `docs/`: the Markdown docs in `docs/general/` and `docs/development/`, the Docusaurus setup in `docs/site/`, and the static landing in `docs/landing/`.
 - Receives docs-only pull requests.
 
 ### `main` branch

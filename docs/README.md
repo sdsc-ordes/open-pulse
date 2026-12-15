@@ -8,11 +8,11 @@ docs/
   landing/        the homepage (static, no build step)       → /
     index.html  assets/  statics/  data/
     env-wizard/  node-builder/  env-builder.html
-  open-pulse/     Open Pulse docs, Markdown (new guides here) → /docs/
-  epfl/           EPFL deployment docs, Markdown              (not published, kept for reference)
+  general/        General documentation, Markdown (new guides here) → /docs/general/
+  development/    Development documentation, Markdown         → /docs/development/
   site/           Docusaurus setup only: no content of its own
-    docusaurus.config.js  sidebars.js
-    src/  static/   theme CSS, components, images
+    docusaurus.config.js  sidebars.js  sidebars-development.js
+    src/  static/   theme CSS, root redirect, images
   internal/       internal design notes (not published)
 ```
 
@@ -37,11 +37,14 @@ Docs edits hot-reload; landing edits show on refresh. Production build
 
 ## Documentation (Docusaurus)
 
-Add a page by dropping a Markdown file into `open-pulse/`; its sidebar is
-generated from the folder structure.
+- `general/`: add a page by dropping in a Markdown file; the sidebar is
+  generated from the folder structure.
+- `development/`: add the Markdown file, then list it in
+  `site/sidebars-development.js`.
 
-The EPFL deployment docs in `epfl/` live in the repo as plain Markdown
-(readable on GitHub) but are not built or linked from the website.
+`/docs/` redirects to `/docs/general/`. The development docs used to sit at
+the docs root, so their old URLs (e.g. `/docs/getting-started`) redirect to
+`/docs/development/…`.
 
 `DOCS_BASE_URL` sets where the docs are served: `/docs/` by default
 (local, openpulse.science) and

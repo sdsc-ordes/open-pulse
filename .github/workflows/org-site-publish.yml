@@ -21,7 +21,6 @@ on:
       - main
     paths:
       - "docs/**"
-      - "!docs/epfl/**"      # kept in the repo, not built
       - "!docs/internal/**"
       - "nodes/**"
       - "scripts/build-nodes.mjs"

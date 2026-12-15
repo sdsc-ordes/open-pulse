@@ -2,9 +2,14 @@
 
 const { themes: prismThemes } = require("prism-react-renderer");
 
-// Docusaurus setup for the Open Pulse docs (docs/open-pulse/), styled with the
-// SDSC UI kit (src/css/custom.css). Folder layout and how the landing and this
-// build are assembled: docs/README.md.
+// Docusaurus setup for the Open Pulse docs, styled with the SDSC UI kit
+// (src/css/custom.css). Two sets of docs:
+//
+//   docs/general/       general documentation       → <base>general/
+//   docs/development/   development documentation   → <base>development/
+//
+// <base> itself redirects to the general docs (src/pages/index.js). Folder
+// layout and how the landing and this build are assembled: docs/README.md.
 //
 // DOCS_BASE_URL sets where the docs are served:
 //   /docs/              local dev (node scripts/dev-site.mjs), openpulse.science
@@ -72,16 +77,39 @@ const config = {
       /** @type {import('@docusaurus/preset-classic').Options} */
       ({
         docs: {
-          path: "../open-pulse",
+          path: "../general",
           sidebarPath: require.resolve("./sidebars.js"),
-          routeBasePath: "/"
+          routeBasePath: "general"
         },
         blog: false,
-        pages: false,
         theme: {
           customCss: require.resolve("./src/css/custom.css")
         }
       })
+    ]
+  ],
+
+  plugins: [
+    [
+      "@docusaurus/plugin-content-docs",
+      {
+        id: "development",
+        path: "../development",
+        routeBasePath: "development",
+        sidebarPath: require.resolve("./sidebars-development.js")
+      }
+    ],
+    [
+      // The development docs used to live at the docs root (e.g.
+      // <base>getting-started). Keep those URLs working.
+      "@docusaurus/plugin-client-redirects",
+      {
+        createRedirects(existingPath) {
+          const prefix = "/development/";
+          if (!existingPath.startsWith(prefix) || existingPath === prefix) return undefined;
+          return [`/${existingPath.slice(prefix.length)}`];
+        }
+      }
     ]
   ],
 
@@ -99,11 +127,19 @@ const config = {
         title: "Open Pulse",
         logo: {
           alt: "",
+          href: "/general/",
           src: "img/logo.svg",
           srcDark: "img/logo-dark.svg"
         },
         items: [
-          { type: "docSidebar", sidebarId: "docsSidebar", label: "Overview", position: "left" },
+          { type: "docSidebar", sidebarId: "docsSidebar", label: "General", position: "left" },
+          {
+            type: "docSidebar",
+            sidebarId: "developmentSidebar",
+            docsPluginId: "development",
+            label: "Development",
+            position: "left"
+          },
           { type: "html", position: "right", value: landingLink("", "Open Pulse home", navLink) },
           { href: "https://github.com/sdsc-ordes/open-pulse", label: "GitHub", position: "right" },
           // SDSC header signature: one filled primary CTA on the right.
@@ -116,7 +152,8 @@ const config = {
           {
             title: "Documentation",
             items: [
-              { label: "Overview", to: "/" },
+              { label: "General", to: "/general/" },
+              { label: "Development", to: "/development/" },
               { html: landingLink("#get-started", "Get started", "footer__link-item") },
               { html: landingLink("node-builder/", "Add your node", "footer__link-item") }
             ]
