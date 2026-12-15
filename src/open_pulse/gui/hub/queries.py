@@ -23,6 +23,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .knowledge.stores import sparql_str
+
 PREFIXES = """\
 PREFIX schema: <http://schema.org/>
 PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -379,10 +381,6 @@ def facet_by_key(key: str) -> Facet | None:
 # ── Filter-builder: compose a SPARQL query from selected facet values ─────
 
 
-def _escape_literal(value: str) -> str:
-    return value.replace("\\", "\\\\").replace('"', '\\"')
-
-
 def _values_term(value: str) -> str:
     """Format one SPARQL VALUES term.
 
@@ -395,7 +393,7 @@ def _values_term(value: str) -> str:
     """
     if value.startswith(("http://", "https://")):
         return f"<{value}>"
-    return f'"{_escape_literal(value)}"'
+    return sparql_str(value)
 
 
 def build_filtered_query(selections: dict[str, list[str]]) -> str:

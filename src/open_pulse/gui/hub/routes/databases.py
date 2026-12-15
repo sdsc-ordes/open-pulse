@@ -23,7 +23,8 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from .. import tokens
 from ..auth import get_settings, require_auth, require_writable
 from ..db_examples import by_engine as db_examples_by_engine
-from .ai_tools import sandboxed_duckdb, sparql_scope_params, valid_opensearch_index
+from ..knowledge import sparql
+from .ai_tools import sandboxed_duckdb, valid_opensearch_index
 
 router = APIRouter(prefix="/api/databases", tags=["databases"])
 
@@ -78,6 +79,21 @@ def resolve_endpoint(
     if not custom.startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="endpoint must be an http(s) URL")
     return custom, False
+
+
+def console_sparql_auth(
+    payload: dict[str, Any], settings: Any, *, is_default: bool
+) -> tuple[str, str] | None:
+    """Basic credentials for a SPARQL console call: the body's
+    ``auth_user`` / ``auth_password`` win; the server-side store credentials
+    fill in only when querying the configured store (``is_default``), never
+    for a caller-chosen endpoint."""
+    user = (payload.get("auth_user") or "").strip()
+    pw = payload.get("auth_password") or ""
+    if is_default:
+        user = user or settings.sparql_user
+        pw = pw or settings.sparql_password
+    return (user, pw) if user and pw else None
 
 
 def request_scope_graphs(request: Request) -> tuple[str, ...]:
@@ -259,49 +275,35 @@ async def sparql_query(
     base, is_default = resolve_endpoint(
         request, payload.get("endpoint"), settings.sparql_url, suffix="/query"
     )
-    endpoint = base + "/query"
     query = (payload.get("query") or "").strip()
     if not query:
         raise HTTPException(status_code=400, detail="query is required")
     # A graph-scoped reader token only ever sees its allowed named graphs.
     try:
-        scope_params = sparql_scope_params(query, request_scope_graphs(request))
+        graphs = sparql.guard_raw_query(query, request_scope_graphs(request))
     except ValueError as e:
         raise HTTPException(status_code=403, detail=str(e)) from e
-    # Body wins; fall back to server-side SPARQL_AUTH (parsed in settings) —
-    # but only for the configured store, never for a caller-chosen endpoint.
-    user = (payload.get("auth_user") or "").strip()
-    pw = payload.get("auth_password") or ""
-    if is_default:
-        user = user or settings.sparql_user
-        pw = pw or settings.sparql_password
-    auth = (user, pw) if user and pw else None
-
-    headers = {"Accept": "application/sparql-results+json"}
-    async with httpx.AsyncClient(timeout=30.0) as c:
-        resp = await c.get(
-            endpoint,
-            params={"query": query, **scope_params},
-            headers=headers,
-            auth=auth,
-        )
-    if resp.status_code != 200:
-        _log_history(
-            "sparql",
-            query,
-            row_count=None,
-            error=f"HTTP {resp.status_code}: {resp.text[:200]}",
-        )
+    req = sparql.build_request(
+        base + "/query",
+        query,
+        graphs=graphs,
+        auth=console_sparql_auth(payload, settings, is_default=is_default),
+        timeout=30.0,
+    )
+    try:
+        body = await sparql.arun(req)
+    except sparql.SparqlError as exc:
+        if exc.kind != "http":
+            # Unchanged: a transport error / non-JSON body is not caught here.
+            exc.reraise_cause()
+            raise
+        error = f"HTTP {exc.status}: {exc.body[:200]}"
+        _log_history("sparql", query, row_count=None, error=error)
         raise HTTPException(
-            status_code=502,
-            detail=f"SPARQL endpoint returned HTTP {resp.status_code}: {resp.text[:200]}",
-        )
-    body = resp.json()
-    head = (body.get("head") or {}).get("vars") or []
-    bindings = (body.get("results") or {}).get("bindings") or []
-    rows: list[list[Any]] = []
-    for b in bindings:
-        rows.append([(b.get(v) or {}).get("value") for v in head])
+            status_code=502, detail=f"SPARQL endpoint returned {error}"
+        ) from exc
+    head = sparql.head_vars(body)
+    rows = sparql.rows(body)
     _log_history("sparql", query, row_count=len(rows), error=None)
     return {"columns": head, "rows": rows, "row_count": len(rows)}
 

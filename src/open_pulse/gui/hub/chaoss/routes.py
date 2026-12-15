@@ -850,7 +850,7 @@ _PROJECT_CACHE_LOCK = threading.Lock()
 # Bumped whenever a change alters what the metrics compute, so a snapshot
 # taken by an older hub is recomputed instead of served for the rest of its
 # TTL. Part of the cache key, and therefore of the persisted file name.
-_PROJECT_CACHE_GENERATION = 2
+_PROJECT_CACHE_GENERATION = 3
 
 
 def _project_degraded(computed: list[tuple[str, dict]]) -> bool:
@@ -945,11 +945,16 @@ def _compute_project_cached(
     """
     if _PROJECT_CACHE_TTL <= 0:
         return _compute_project(window, repos, specs), None
+    # The caller's named-graph ceiling is part of the key: a scoped reader
+    # token must neither be served an unrestricted snapshot nor leave its
+    # narrower one for everybody else.
+    scope = tuple(sorted(stores.get_scope_graphs()))
     key = (
         _PROJECT_CACHE_GENERATION,
         project,
         window,
         tuple(s.slug for s in specs),
+        scope,
     )
     started = time.time()
 
@@ -969,7 +974,9 @@ def _compute_project_cached(
         # the UI loads). Single-metric drill-downs are cheap to recompute and
         # would otherwise spawn thousands of tiny pkl files (one per
         # project×window×slug).
-        elif len(specs) >= len(metrics_mod.REGISTRY):
+        # Scoped snapshots stay in memory: one file per token scope is not
+        # worth persisting.
+        elif len(specs) >= len(metrics_mod.REGISTRY) and not scope:
             _persist_cache_entry(key, ts, computed)
         return _ProjectEntry(ts, computed, degraded)
 

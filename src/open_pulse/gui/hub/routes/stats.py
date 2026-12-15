@@ -20,12 +20,15 @@ from fastapi import APIRouter, Depends, Query
 
 from ..auth import get_settings, require_auth
 from ..docker_client import list_services
+from ..knowledge import sparql, stores
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 log = logging.getLogger(__name__)
 
 _CACHE: dict[str, Any] = {"at": 0.0, "data": None}
 _TTL = 6.0  # seconds
+# Payloads for graph-scoped reader tokens, keyed by their named-graph ceiling.
+_SCOPED_CACHE: dict[tuple[str, ...], tuple[float, dict[str, Any]]] = {}
 
 _HISTORY_INTERVAL = 60.0  # seconds between samples
 _HISTORY_RETENTION_DAYS = 30  # prune older rows on each insert
@@ -67,11 +70,33 @@ def _humanize(seconds: int) -> str:
     return f"{d}d{h:02d}h"
 
 
+async def _sparql_bindings(
+    client: httpx.AsyncClient,
+    base: str,
+    query: str,
+    timeout: float,
+    graphs: tuple[str, ...],
+) -> list[dict[str, Any]]:
+    """Solution rows of ``query`` against ``base`` with the store credentials
+    from settings, restricted to the named graphs ``graphs`` (``()`` = the
+    whole store). Raises ``sparql.SparqlError``."""
+    req = sparql.build_request(
+        base,
+        query,
+        graphs=graphs,
+        auth=sparql.store_auth(get_settings()),
+        timeout=timeout,
+    )
+    return sparql.bindings(await sparql.arun(req, client=client))
+
+
 async def _sparql_query_count(
     client: httpx.AsyncClient,
     base: str,
     where: str,
     timeout: float = 8.0,
+    *,
+    graphs: tuple[str, ...],
 ) -> int | None:
     """Cheap COUNT helper for the SPARQL store.
 
@@ -87,39 +112,22 @@ async def _sparql_query_count(
     failure (network, non-200, malformed body); callers treat that as
     "skip this column for this sample" and the chart renders a gap.
     """
-    settings = get_settings()
-    url = base.rstrip("/")
-    if not url.endswith("/query"):
-        url += "/query"
     query = (
         f"SELECT (COUNT(DISTINCT ?s) AS ?c) WHERE {{ "
         f"{{ {where} }} UNION {{ GRAPH ?g {{ {where} }} }} "
         f"}}"
     )
-    auth: tuple[str, str] | None = None
-    if settings.sparql_user and settings.sparql_password:
-        auth = (settings.sparql_user, settings.sparql_password)
     try:
-        r = await client.get(
-            url,
-            params={"query": query},
-            headers={"Accept": "application/sparql-results+json"},
-            auth=auth,
-            timeout=timeout,
-        )
-        if r.status_code != 200:
-            return None
-        b = r.json()
-        binds = (b.get("results") or {}).get("bindings") or []
+        binds = await _sparql_bindings(client, base, query, timeout, graphs)
         if not binds:
             return 0
         return int(binds[0]["c"]["value"])
-    except (httpx.HTTPError, ValueError, KeyError):
+    except (sparql.SparqlError, ValueError, KeyError):
         return None
 
 
 async def _sparql_named_graphs(
-    client: httpx.AsyncClient, timeout: float = 8.0
+    client: httpx.AsyncClient, timeout: float = 8.0, *, graphs: tuple[str, ...]
 ) -> list[dict[str, object]] | None:
     """Enumerate named graphs in the SPARQL store with per-graph triple counts.
 
@@ -131,47 +139,33 @@ async def _sparql_named_graphs(
     it has to enumerate every named graph — fine for the Overview's
     periodic refresh, not for sub-second hot paths.
     """
-    settings = get_settings()
-    base = settings.sparql_url
-    url = base.rstrip("/")
-    if not url.endswith("/query"):
-        url += "/query"
     query = (
         "SELECT ?g (COUNT(*) AS ?n) "
         "WHERE { GRAPH ?g { ?s ?p ?o } } "
         "GROUP BY ?g ORDER BY DESC(?n)"
     )
-    auth: tuple[str, str] | None = None
-    if settings.sparql_user and settings.sparql_password:
-        auth = (settings.sparql_user, settings.sparql_password)
     try:
-        r = await client.get(
-            url,
-            params={"query": query},
-            headers={"Accept": "application/sparql-results+json"},
-            auth=auth,
-            timeout=timeout,
+        binds = await _sparql_bindings(
+            client, get_settings().sparql_url, query, timeout, graphs
         )
-        if r.status_code != 200:
-            return None
-        b = r.json()
-        binds = (b.get("results") or {}).get("bindings") or []
-        out: list[dict[str, object]] = []
-        for row in binds:
-            uri = (row.get("g") or {}).get("value")
-            count_raw = (row.get("n") or {}).get("value")
-            if not uri or count_raw is None:
-                continue
-            try:
-                out.append({"uri": uri, "triples": int(count_raw)})
-            except ValueError:
-                continue
-        return out
-    except (httpx.HTTPError, ValueError, KeyError):
+    except sparql.SparqlError:
         return None
+    out: list[dict[str, object]] = []
+    for row in binds:
+        uri = (row.get("g") or {}).get("value")
+        count_raw = (row.get("n") or {}).get("value")
+        if not uri or count_raw is None:
+            continue
+        try:
+            out.append({"uri": uri, "triples": int(count_raw)})
+        except ValueError:
+            continue
+    return out
 
 
-async def _sparql_counts(client: httpx.AsyncClient) -> dict[str, int | None]:
+async def _sparql_counts(
+    client: httpx.AsyncClient, *, graphs: tuple[str, ...]
+) -> dict[str, int | None]:
     """Per-class counts the Overview's SPARQL chart consumes.
 
     Repos: ``schema:SoftwareSourceCode`` (existing semantics — keep
@@ -191,16 +185,19 @@ async def _sparql_counts(client: httpx.AsyncClient) -> dict[str, int | None]:
             client,
             base,
             "?s a <http://schema.org/SoftwareSourceCode>",
+            graphs=graphs,
         ),
         _sparql_query_count(
             client,
             base,
             "?s a <http://schema.org/Person>",
+            graphs=graphs,
         ),
         _sparql_query_count(
             client,
             base,
             "?s a <http://www.w3.org/ns/org#Organization>",
+            graphs=graphs,
         ),
     )
     return {"repos": repos, "users": users, "orgs": orgs}
@@ -415,7 +412,10 @@ def _duckdb_counts() -> dict[str, int | None]:
     }
 
 
-async def _gather() -> dict[str, Any]:
+async def _gather(graphs: tuple[str, ...] = ()) -> dict[str, Any]:
+    """One stats payload. ``graphs`` restricts the SPARQL figures (class
+    counts, named-graph list) to a reader token's named graphs; the default
+    ``()`` is the whole store — what the history sampler records."""
     services = list_services()
     running = sum(1 for s in services if s["status"] == "running")
     healthy = sum(
@@ -432,8 +432,8 @@ async def _gather() -> dict[str, Any]:
 
     async with httpx.AsyncClient(verify=_os_verify()) as client:
         sparql, named_graphs, neo, opensearch, duck = await asyncio.gather(
-            _sparql_counts(client),
-            _sparql_named_graphs(client),
+            _sparql_counts(client, graphs=graphs),
+            _sparql_named_graphs(client, graphs=graphs),
             _neo4j_counts(),
             _opensearch_counts(client),
             asyncio.to_thread(_duckdb_counts),
@@ -461,6 +461,20 @@ async def _gather() -> dict[str, Any]:
 @router.get("/", dependencies=[Depends(require_auth)])
 async def get_stats() -> dict[str, Any]:
     now = time.time()
+    # A graph-scoped reader token only ever sees its allowed named graphs:
+    # its SPARQL figures are computed under that ceiling and cached apart
+    # from the whole-store payload below.
+    graphs = stores.get_scope_graphs()
+    if graphs:
+        key = tuple(sorted(graphs))
+        hit = _SCOPED_CACHE.get(key)
+        if hit is not None and now - hit[0] < _TTL:
+            return hit[1]
+        data = await _gather(graphs)
+        for stale in [k for k, v in _SCOPED_CACHE.items() if now - v[0] >= _TTL]:
+            _SCOPED_CACHE.pop(stale, None)
+        _SCOPED_CACHE[key] = (now, data)
+        return data
     if _CACHE["data"] is not None and now - _CACHE["at"] < _TTL:
         return _CACHE["data"]
     data = await _gather()

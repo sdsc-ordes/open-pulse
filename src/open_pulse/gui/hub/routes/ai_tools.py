@@ -36,6 +36,7 @@ from typing import Any
 import httpx
 
 from ..auth import get_settings
+from ..knowledge import sparql
 
 log = logging.getLogger(__name__)
 
@@ -383,10 +384,6 @@ ACTION_TOOLS: frozenset[str] = frozenset({"extract_metadata", "run_crawler"})
 # characters so it can't address another API (``_plugins/…``, ``../``).
 _OS_INDEX_RE = re.compile(r"^[A-Za-z0-9_*,.\-]+$")
 
-# SPARQL federation would let a graph-scoped reader re-query the store without
-# the dataset restriction. ``\u`` covers codepoint-escaped spellings of it.
-_SPARQL_SCOPE_ESCAPE_RE = re.compile(r"\bSERVICE\b|\\u", re.IGNORECASE)
-
 
 class ToolError(RuntimeError):
     """Raised by ``run_tool`` for any condition the LLM should retry."""
@@ -416,15 +413,7 @@ def sparql_scope_params(
     ``knowledge.stores.sparql_select`` applies. ``{}`` when the caller is
     unscoped. Raises ``ValueError`` for a scoped query that uses ``SERVICE``
     (federation would escape the restriction)."""
-    graphs = [g for g in (graphs or ()) if g]
-    if not graphs:
-        return {}
-    if _SPARQL_SCOPE_ESCAPE_RE.search(query or ""):
-        raise ValueError(
-            "This token is restricted to specific named graphs: SERVICE clauses "
-            "and \\u escapes are not allowed in its SPARQL queries."
-        )
-    return {"default-graph-uri": graphs, "named-graph-uri": graphs}
+    return sparql.raw_query_scope_params(query, graphs)
 
 
 def _truncate_rows(rows: list[Any]) -> tuple[list[Any], bool]:
@@ -444,40 +433,34 @@ def _run_sparql(
             "interface. Use a SELECT / ASK / DESCRIBE / CONSTRUCT form."
         )
     try:
-        scope_params = sparql_scope_params(query, scope_graphs)
+        graphs = sparql.guard_raw_query(query, scope_graphs)
     except ValueError as exc:
         raise ToolError(f"Rejected: {exc}") from exc
     settings = get_settings()
-    base = settings.sparql_url.rstrip("/")
-    if not base.endswith("/query"):
-        base += "/query"
-    auth = None
-    if settings.sparql_user and settings.sparql_password:
-        auth = httpx.BasicAuth(settings.sparql_user, settings.sparql_password)
-    t0 = time.monotonic()
-    resp = httpx.get(
-        base,
-        params={"query": query, **scope_params},
-        headers={"Accept": "application/sparql-results+json"},
-        auth=auth,
+    req = sparql.build_request(
+        settings.sparql_url,
+        query,
+        graphs=graphs,
+        auth=sparql.store_auth(settings),
         timeout=TOOL_TIMEOUT_SECONDS,
     )
-    elapsed_ms = int((time.monotonic() - t0) * 1000)
-    if resp.status_code != 200:
-        raise ToolError(f"SPARQL HTTP {resp.status_code}: {resp.text[:300]}")
+    t0 = time.monotonic()
     try:
-        body = resp.json()
-    except ValueError as exc:
-        raise ToolError(f"SPARQL endpoint returned non-JSON: {exc}") from exc
+        body = sparql.run(req)
+    except sparql.SparqlError as exc:
+        if exc.kind == "http":
+            raise ToolError(f"SPARQL HTTP {exc.status}: {exc.body[:300]}") from exc
+        if exc.kind == "invalid_response":
+            raise ToolError(f"SPARQL endpoint returned non-JSON: {exc}") from exc
+        # Transport errors keep escaping as the httpx exception they were.
+        exc.reraise_cause()
+        raise
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
     # SELECT path: ``{"head": {"vars": […]}, "results": {"bindings": […]}}``.
     # We flatten bindings to records so the LLM sees row-shaped JSON.
-    head = (body.get("head") or {}).get("vars") or []
-    bindings = (body.get("results") or {}).get("bindings") or []
-    if bindings or head:
-        records = [
-            {v: ((row.get(v) or {}).get("value")) for v in head} for row in bindings
-        ]
-        records, truncated = _truncate_rows(records)
+    head = sparql.head_vars(body)
+    if sparql.bindings(body) or head:
+        records, truncated = _truncate_rows(sparql.records(body))
         return {
             "engine": "sparql",
             "columns": head,
