@@ -53,9 +53,15 @@ metadata_extractor:
   "worker died / no heartbeat" mid-extraction.
 - **Failure threshold:** the step fails when more than `max_failure_ratio` of
   the entities fail (default `0.05`); `--resume` retries only those.
-- **gimie sidecar (develop):** the develop GME calls a `gimie-api` sidecar
-  (`GIMIE_API_URL`). If the running image lacks `/gimie/jsonld`, gimie degrades
-  (author/license then come from GME's own providers) — non-fatal.
+- **gimie sidecar (develop):** the develop GME has no in-process gimie and
+  calls a `gimie-api` sidecar (`GIMIE_API_URL`). With `GIMIE_API_URL` unset
+  every repository fails at once with `Required provider 'github' failed …
+  in-process gimie extraction requires the gimie package`. The published
+  `ghcr.io/sdsc-ordes/gimie-api:latest` lacks `/gimie/jsonld`; build the
+  sidecar with `just build-gimie-api`, set `GIMIE_API_IMAGE` and
+  `GIMIE_API_URL=http://gme-gimie-api:15400` in `infra/.env`, and recreate
+  `gme-gimie-api` and `git-metadata-extractor` (see
+  [deploying-the-stack](../deploying-the-stack/SKILL.md)).
 - Output files are `<sanitised-url>.json` (note: `.json`, not `.jsonld`).
 
 ## Streaming vs the sparql_upload safety net

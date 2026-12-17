@@ -193,6 +193,18 @@ Profiles: `default` (Neo4j only), `crawler`, `extractor`, `sparql`, `hub`,
 `edge` (public TLS proxy), `grimoirelab`, `orchestration` (Portainer). `op deploy up` with no `--profile`
 opens an interactive picker — pass flags explicitly in scripts and agents.
 
+The `extractor` profile also needs the gimie sidecar image, which is not
+published in a usable form. Build it from the extractor submodule and point
+the stack at it before running a quest:
+
+```bash
+git submodule update --init src/git-metadata-extractor
+just build-gimie-api          # docker build -t gme-gimie-api:0.7.2 src/git-metadata-extractor/tools/gimie-api
+# in infra/.env: GIMIE_API_IMAGE=gme-gimie-api:0.7.2
+#                GIMIE_API_URL=http://gme-gimie-api:15400
+docker compose … up -d --no-deps gme-gimie-api git-metadata-extractor
+```
+
 After changing code under `src/`, rebuild the image and recreate `hub` and
 `open-pulse-cli`; both run a wheel install, not the bind-mounted source.
 
@@ -407,3 +419,4 @@ rather than ignoring it; it also hides real intrusion attempts.
 | Hub Projects page cannot reach the applier | `projects-applier` only exists with `--with-grimoire`. |
 | Pull fails with ghcr.io `denied` / `unauthorized` | Stale docker login; pull with an empty `DOCKER_CONFIG`. |
 | Extractor worker dies mid-run | cgroup OOM — raise `EXTRACTOR_MEM_LIMIT`, lower workers. |
+| Every repository extraction fails with `in-process gimie extraction requires the gimie package` | `GIMIE_API_URL` is unset and the extractor image has no gimie — build the sidecar and set `GIMIE_API_IMAGE` / `GIMIE_API_URL` (section 2). |

@@ -240,7 +240,8 @@ matter: `NEO4J_HEAP` (≤ half of `NEO4J_MEM_LIMIT`), `NEO4J_PAGECACHE`,
 | Image | Anonymous pull | How to get it |
 |---|---|---|
 | `neo4j`, `oxigraph`, `caddy`, `qdrant`, `selenium`, `postgres`, `mariadb`, `valkey`, `opensearch*`, `grimoirelab/*`, `portainer` | yes | pulled automatically |
-| `ghcr.io/sdsc-ordes/open-pulse-applier`, `ghcr.io/sdsc-ordes/gimie-api` | yes | pulled automatically |
+| `ghcr.io/sdsc-ordes/open-pulse-applier` | yes | pulled automatically |
+| `ghcr.io/sdsc-ordes/gimie-api` | yes | pulled automatically, but unusable with current extractor images: build the sidecar (below) |
 | `ghcr.io/sdsc-ordes/open-pulse` (hub + orchestrator) | **no** | registry login, **or** load the release archive, **or** build (path A) |
 | `ghcr.io/sdsc-ordes/open-pulse-crawler` | **no** | registry login |
 | `ghcr.io/imaging-plaza/git-metadata-extractor` | **no** | registry login |
@@ -278,6 +279,24 @@ set_env EXTRACTOR_IMAGE ghcr.io/imaging-plaza/git-metadata-extractor:<tag>
 ```
 
 Ask the operator which tags they have access to if you cannot list them.
+
+**gimie sidecar** (needed for the `extractor` profile): current extractor
+images no longer bundle gimie and call the `gme-gimie-api` sidecar instead. The
+published `ghcr.io/sdsc-ordes/gimie-api` image does not serve the route they
+call, so build the sidecar from the extractor's source and point the stack at
+it. Without this every repository extraction fails with `in-process gimie
+extraction requires the gimie package`.
+
+```bash
+git submodule update --init src/git-metadata-extractor
+docker build -t gme-gimie-api:0.7.2 src/git-metadata-extractor/tools/gimie-api
+set_env GIMIE_API_IMAGE gme-gimie-api:0.7.2
+set_env GIMIE_API_URL   http://gme-gimie-api:15400
+```
+
+A release bundle has no submodules; clone
+`https://github.com/Imaging-Plaza/git-metadata-extractor` and build its
+`tools/gimie-api` directory instead.
 
 ## 5. One-time host preparation
 
