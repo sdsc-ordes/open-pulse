@@ -30,6 +30,18 @@ pre-commit-matrix:
         UV_PROJECT_ENVIRONMENT=".venv-matrix/$v" uv run --python "$v" --with pytest-cov pytest -q --cov=src --cov-report=term-missing; \
     done
 
+# Build the gimie-api sidecar the extractor needs for repository extraction.
+# No published ghcr.io/sdsc-ordes/gimie-api tag serves the /gimie/jsonld
+# route the current GME calls, so the image is built from the extractor's own
+# source (submodule: git submodule update --init src/git-metadata-extractor).
+# Afterwards set GIMIE_API_IMAGE to the tag and
+# GIMIE_API_URL=http://gme-gimie-api:15400 in infra/.env, then recreate
+# gme-gimie-api and git-metadata-extractor.
+build-gimie-api tag="gme-gimie-api:0.7.2":
+    test -f src/git-metadata-extractor/tools/gimie-api/Dockerfile || \
+        { echo "run: git submodule update --init src/git-metadata-extractor" >&2; exit 1; }
+    docker build -t "{{tag}}" src/git-metadata-extractor/tools/gimie-api
+
 # Re-render the grimoire setup.cfg (after editing
 # data/grimoirelab/projects-conf/projects.json or any GRIMOIRE_* /
 # OPENSEARCH_* / SORTINGHAT_* var in .env), then restart mordred so it

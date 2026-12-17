@@ -233,9 +233,12 @@ services:
       # When set, repo extraction calls the gme-gimie-api sidecar at this
       # URL instead of in-process gimie. DEFAULT EMPTY on purpose: images
       # that still bundle gimie keep working, and we don't auto-route to a
-      # sidecar until a matching image is pinned (the published
-      # gimie-api:latest is stale — /gimie/project, not /gimie/jsonld). Set
-      # to ``http://gme-gimie-api:15400`` in infra/.env to switch over.
+      # sidecar until a matching image is set (the published
+      # gimie-api:latest is stale — /gimie/project, not /gimie/jsonld).
+      # An image WITHOUT gimie fails every repository extraction while this
+      # is empty. Build the sidecar (``just build-gimie-api``), set
+      # GIMIE_API_IMAGE to it and set this to ``http://gme-gimie-api:15400``
+      # in infra/.env to switch over.
       GIMIE_API_URL: "${GIMIE_API_URL:-}"
       GIMIE_API_TIMEOUT_SECONDS: "${GIMIE_API_TIMEOUT_SECONDS:-180}"
       # ── new develop knobs (repository-enrichment + index bootstrap) ──
@@ -290,10 +293,12 @@ services:
   # ⚠️ NOT wired by default. ``GIMIE_API_URL`` on the extractor is empty until
   # set in infra/.env, AND the published ``ghcr.io/sdsc-ordes/gimie-api:latest``
   # is stale (exposes /gimie/project, which errors, not the /gimie/jsonld the
-  # new GME calls). Pin ``GIMIE_API_IMAGE`` to the matching digest from the GME
-  # devs' prod compose, set GIMIE_API_URL=http://gme-gimie-api:15400, then
-  # recreate the extractor. Until then the extractor stays on an image that
-  # still bundles gimie.
+  # new GME calls). Build the GME-maintained sidecar from the extractor source
+  # (``just build-gimie-api`` → ``gme-gimie-api:0.7.2``, from
+  # src/git-metadata-extractor/tools/gimie-api), set ``GIMIE_API_IMAGE`` to that
+  # tag and GIMIE_API_URL=http://gme-gimie-api:15400, then recreate this service
+  # and the extractor. Until then the extractor needs an image that still
+  # bundles gimie.
   gme-gimie-api:
     logging: *default-logging
     image: ${GIMIE_API_IMAGE:-ghcr.io/sdsc-ordes/gimie-api:latest}
