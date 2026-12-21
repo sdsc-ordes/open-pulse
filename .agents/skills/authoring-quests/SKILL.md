@@ -1,6 +1,6 @@
 ---
 name: authoring-quests
-description: Use when creating, editing, or running an Open Pulse quest — the YAML pipeline config that orchestrates crawler → neo4j_upload → metadata_extractor → sparql_upload → apply_grimoire_projects. Covers config location/naming, the CLI, running detached, and the per-step skills.
+description: Use when creating, editing, or running an Open Pulse quest — the YAML pipeline config that orchestrates crawler → crawl_graph_upload → metadata_extractor → sparql_upload → apply_grimoire_projects. Covers config location/naming, the CLI, running detached, and the per-step skills.
 ---
 
 # Authoring & running quests
@@ -8,7 +8,7 @@ description: Use when creating, editing, or running an Open Pulse quest — the 
 A **quest** is a YAML config that runs pipeline steps in order. Each step can be
 turned off with `enabled: false`.
 
-Steps (registry order): `crawler` → `frontier_extend` → `neo4j_upload` →
+Steps (registry order): `crawler` → `frontier_extend` → `crawl_graph_upload` →
 `metadata_extractor` → `sparql_upload` → `apply_grimoire_projects` →
 `archive_outputs`.
 
@@ -35,7 +35,7 @@ cp config/quest.example.yml data/quests/quest.<name>.yml
 ```
 
 Per-step details: see [crawling-repos](../crawling-repos/SKILL.md),
-[uploading-to-neo4j](../uploading-to-neo4j/SKILL.md),
+[uploading-crawl-graph](../uploading-crawl-graph/SKILL.md),
 [extracting-metadata-gme](../extracting-metadata-gme/SKILL.md),
 [grimoirelab-projects](../grimoirelab-projects/SKILL.md).
 
@@ -75,7 +75,7 @@ step is not checkpointed as done, and `--resume` retries the items that failed.
 
 Steps read/write artifacts under `output_dir` (default
 `.quest-artifacts/<name>/`). To reuse an existing crawl/upload, set
-`crawler.enabled: false` / `neo4j_upload.enabled: false` and point
+`crawler.enabled: false` / `crawl_graph_upload.enabled: false` and point
 `input_dir`/`input_filename` at the existing `crawler-graph.json`.
 
 ## Named graph (consolidation policy)

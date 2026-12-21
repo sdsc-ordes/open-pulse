@@ -6,7 +6,7 @@ this level share the same env-file layering and data-dir conventions.
 
 | File | Role |
 | --- | --- |
-| `docker-compose.yml` | Main stack. Always include. Holds neo4j, oxigraph, sparql-proxy, crawler, extractor + selenium, hub, grimoirelab-db, portainer, … (most behind `--profile`). |
+| `docker-compose.yml` | Main stack. Always include. Holds oxigraph, sparql-proxy, crawler, extractor + selenium, hub, grimoirelab-db, portainer, … (most behind `--profile`). |
 | `docker-compose.cli.yml` | Overlay that adds `open-pulse-cli` (idle orchestrator container; mounts `/var/run/docker.sock` and the host repo). |
 | `docker-compose.grimoirelab.yml` | Full GrimoireLab stack: mariadb, valkey, opensearch, mordred, sortinghat, nginx, projects-applier. Opt in via `--with-grimoire`. |
 | `grimoirelab/` | Supporting assets for the GrimoireLab compose: applier source, config templates, sigils, one-shot scripts. |
@@ -72,7 +72,7 @@ docker compose -f docker-compose.yml \
 
 | Profile | Adds |
 | --- | --- |
-| `default` | Neo4j (always present; the implicit "no profile" set) |
+| `default` | No profile: only services without one (in practice the overlays' services, such as `open-pulse-cli`). The main stack has none since Neo4j left; the crawl graph lives in Oxigraph (`sparql`). |
 | `crawler` | `open-pulse-crawler` |
 | `extractor` | `git-metadata-extractor` + `open-pulse-selenium` |
 | `sparql` | `oxigraph-open-pulse` + `sparql-proxy-open-pulse` |
@@ -104,7 +104,7 @@ open-pulse-cli:
 All persistent state lives under `${OPEN_PULSE_DATA_DIR}` (set in
 `infra/.env` to an absolute path; defaults to `<repo>/data` when the CLI
 seeds the file). Each service writes to its own subdirectory:
-`<data>/neo4j/`, `<data>/hub/`, `<data>/oxigraph/`, `<data>/grimoirelab/`,
+`<data>/hub/`, `<data>/oxigraph/`, `<data>/grimoirelab/`,
 etc. Override the env var to point at a dedicated partition / SSD.
 
 The cli orchestrator container additionally bind-mounts the **host repo at
@@ -155,12 +155,9 @@ running and writes `<store>-YYYY-MM-DD.<ext>.gpg` into `BACKUP_DIR`
 | `hub`              | SQLite online backup of `hub/app.db`                      | `hub-DATE.tar.zst`              |
 | `quest-configs`    | tar of the quest directory                                | `quest-configs-DATE.tar.zst`    |
 | `grimoirelab-conf` | tar of `grimoirelab/projects-conf` (contains secrets)     | `grimoirelab-conf-DATE.tar.zst` |
-| `neo4j`            | `neo4j-admin database dump`, **only with `--stop-neo4j`** | `neo4j-DATE.tar.zst`            |
 
-Neo4j community edition has no online backup, and a tar of the live data
-directory is not a usable one. Without `--stop-neo4j` the script skips
-Neo4j with a warning; with it, the container is stopped, dumped and
-started again (a few minutes of downtime — schedule it).
+The crawl graph is a named graph in Oxigraph (`urn:pulse:graph:crawl`), so
+the `oxigraph` dump covers it. Nothing is stopped.
 
 Encryption is mandatory unless `--no-encrypt` is passed: set
 `BACKUP_PASSPHRASE_FILE` (gpg symmetric, file mode 600) or
@@ -169,11 +166,10 @@ Encryption is mandatory unless `--no-encrypt` is passed: set
 that store was backed up successfully in the same run. `--dry-run` prints
 what would happen; `--help` lists every option.
 
-Sample crontab — daily online backup, weekly Neo4j dump on Sunday night:
+Sample crontab — daily online backup:
 
 ```cron
 30 1 * * *  BACKUP_PASSPHRASE_FILE=$HOME/.config/open-pulse/backup.pass /path/to/open-pulse/scripts/backup.sh --stores oxigraph,hub,quest-configs,grimoirelab-conf >> /var/log/open-pulse-backup.log 2>&1
-30 3 * * 0  BACKUP_PASSPHRASE_FILE=$HOME/.config/open-pulse/backup.pass /path/to/open-pulse/scripts/backup.sh --stores neo4j --stop-neo4j >> /var/log/open-pulse-backup.log 2>&1
 ```
 
 Restore an archive with

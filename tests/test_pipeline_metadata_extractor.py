@@ -16,13 +16,11 @@ from open_pulse.pipeline.metadata_extractor import (
 from open_pulse.services.container import ServiceContainer
 from open_pulse.services.crawler import CrawlerService
 from open_pulse.services.metadata_extractor import MetadataExtractorService
-from open_pulse.services.neo4j import Neo4jService
 from open_pulse.services.sparql_store import SparqlStoreService
 
 
 def _make_container(extractor: MetadataExtractorService) -> ServiceContainer:
     return ServiceContainer(
-        neo4j=Neo4jService(endpoint="bolt://localhost:7687"),
         sparql_store=SparqlStoreService(endpoint="http://localhost:7878"),
         crawler=CrawlerService(
             endpoint="http://localhost:8000",
@@ -506,7 +504,6 @@ def _stream_ctx(
     crawler_dir = tmp_path / "crawler-json"
     _seed_crawler_graph(crawler_dir, repos)
     services = ServiceContainer(
-        neo4j=Neo4jService(endpoint="bolt://localhost:7687"),
         sparql_store=sparql_store,
         crawler=CrawlerService(
             endpoint="http://localhost:8000",

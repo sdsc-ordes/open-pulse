@@ -155,8 +155,8 @@ that loads the resulting JSON-LD over the
 
 ```mermaid
 flowchart LR
-  C[Open Pulse Crawler<br/>GitHub seeding] --> N[Neo4j<br/>property graph]
-  N --> M[git-metadata-extractor<br/>JSON-LD producer]
+  C[Open Pulse Crawler<br/>GitHub seeding] --> M[git-metadata-extractor<br/>JSON-LD producer]
+  C -->|crawl_graph_upload| S
   M -->|JSON-LD payloads| Q[Quest step:<br/>sparql_upload]
   Q -->|N-Triples PUT| S[(SPARQL store<br/>sparql_store)]
   S -->|SPARQL 1.1| U[Users / dashboards /<br/>research notebooks]
@@ -175,6 +175,9 @@ automatically from the run date and the extractor's agent runtime
 into the default graph (SPARQL `ADD`, additive: nothing already in the
 default graph is removed, and a run with any failed file is not
 published), so unscoped queries see the accumulated canonical data.
+The crawler's own graph is a separate named graph,
+`urn:pulse:graph:crawl`, in its own vocabulary, and is never merged into the
+default graph (see [Crawl graph](crawl-graph.md)).
 Query a specific snapshot with `GRAPH <iri> { … }`, or
 enumerate them:
 

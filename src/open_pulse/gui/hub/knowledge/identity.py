@@ -1,9 +1,9 @@
 """Cross-store person identity harmonization.
 
-The two graphs identify people differently: **Neo4j** keys contributors by
+The two graphs identify people differently: the **crawl graph** keys contributors by
 their GitHub login (``caviri`` → "Carlos Vivar Rios"), while the **RDF** store's
 ``schema:author`` edges key them by **ORCID** (``orcid.org/0000-…``). So the
-same person can show up twice — a Neo4j "contributed by" row and a disconnected
+same person can show up twice — a crawl-graph "contributed by" row and a disconnected
 RDF "authored by" row — and the contributor never gets an RDF chip.
 
 This module bridges them **using only local data, no external API**. The ORCID
@@ -11,9 +11,9 @@ author node in the RDF usually carries its own ``schema:name`` and, crucially,
 ``pulse:githubUsername`` — so we resolve the person's **name** (used as the
 display label) and bridge ORCID ↔ GitHub **authoritatively** via that handle.
 On a match the RDF author is rewritten onto the GitHub identity so the
-downstream merge collapses the rows into one (Neo4j + RDF) carrying the ORCID
+downstream merge collapses the rows into one (crawl + RDF) carrying the ORCID
 for a logo-link. Fallbacks, in order: githubUsername → exact normalised-name
-match against a Neo4j contributor → the local ``authors`` index for the name.
+match against a crawl-graph contributor → the local ``authors`` index for the name.
 Name matching is exact-after-normalisation only, so a common name can't wrongly
 fuse two people; unmatched ORCID authors keep their own row but are labelled by
 name (the ORCID itself shows only as the logo-link).
@@ -182,7 +182,7 @@ def _orcid_name_local(orcid_url: str) -> str:
 
 def _hub_url_for_github(github_url: str) -> str:
     """``https://github.com/marftn`` → ``/hub/github.com/marftn`` (the in-hub
-    identity a Neo4j contributor neighbour carries)."""
+    identity a crawl-graph contributor neighbour carries)."""
     stripped = re.sub(r"^https?://(www\.)?", "", (github_url or "").strip()).rstrip("/")
     return "/hub/" + stripped if stripped else ""
 
@@ -192,7 +192,7 @@ def _is_orcid(url: str) -> bool:
 
 
 def harmonize_people(neighbours: list[Neighbour]) -> list[Neighbour]:
-    """Bridge RDF ORCID authors onto matching Neo4j github contributors.
+    """Bridge RDF ORCID authors onto matching crawl-graph github contributors.
 
     A matched ORCID author is rewritten onto the github contributor's identity
     (so the downstream merge corroborates it) carrying its ORCID; unmatched

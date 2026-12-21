@@ -19,7 +19,7 @@ _CLI_CONTAINER = "open-pulse-cli"
 # package on its python path. If the list drifts, the worst case is the UI
 # misses a new profile until the next hub release.
 PROFILES: list[dict[str, str]] = [
-    {"name": "default", "label": "Core (Neo4j only)"},
+    {"name": "default", "label": "No profile (overlay services only)"},
     {"name": "crawler", "label": "Open Pulse Crawler API"},
     {"name": "extractor", "label": "GME extractor + Selenium"},
     {"name": "sparql", "label": "Oxigraph + sparql-proxy"},

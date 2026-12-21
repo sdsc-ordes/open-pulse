@@ -146,9 +146,9 @@ Authoritative names worth knowing when writing queries or notebooks:
 ### The Hub's CHAOSS dashboard and API
 
 The [Hub](../hub/index.md) computes **35 CHAOSS metrics** per
-repository and per GrimoireLab project, drawing on all three stores
-(Neo4j, SPARQL, OpenSearch) and grouped into three buckets —
-Community, Popularity and Quality. Every metric ships the exact
+repository and per GrimoireLab project, drawing on the SPARQL store
+(the extractor's metadata and the crawl graph) and OpenSearch, grouped
+into three buckets — Community, Popularity and Quality. Every metric ships the exact
 upstream queries it ran, so results are fully auditable. The same
 computations are exposed as a JSON REST API — see the
 [CHAOSS Metrics API reference](../reference/chaoss-api.md).
@@ -156,7 +156,7 @@ computations are exposed as a JSON REST API — see the
 ### Project-metric caching & weekly warm
 
 Per-**project** metrics are expensive: the hub computes every metric for every
-repo in the project live over Neo4j + SPARQL + OpenSearch (up to 150 repos ×
+repo in the project live over SPARQL + OpenSearch (up to 150 repos ×
 ~35 metrics). To keep clicking a project in the hub instant, results are cached:
 
 - **In-process TTL cache**, default **8 days** (`CHAOSS_PROJECT_CACHE_TTL_S`,
@@ -267,7 +267,7 @@ Some CHAOSS-style questions naturally cross layers:
 | Question                                                   | Layers                       |
 | ---------------------------------------------------------- | ---------------------------- |
 | "Which permissive-licensed repos have the highest contributor diversity?" | SPARQL (license) + OpenSearch (authors) |
-| "Show contributor flow between two collaborating orgs over time"          | Neo4j (org links) + OpenSearch (dates)  |
+| "Show contributor flow between two collaborating orgs over time"          | SPARQL crawl graph (org links) + OpenSearch (dates) |
 | "Rank repos by activity normalised by repo age"            | OpenSearch + SPARQL (`schema:dateCreated`) |
 
 Pipeline steps use the

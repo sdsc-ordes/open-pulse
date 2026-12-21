@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 
 from open_pulse.cli import app
 from open_pulse.pipeline.config import QuestFileConfig
-from open_pulse.pipeline.neo4j_upload import run_neo4j_upload
+from open_pulse.pipeline.crawl_graph_upload import run_crawl_graph_upload
 from open_pulse.pipeline.runner import (
     STEP_NAMES,
     build_tasks,
@@ -23,7 +23,6 @@ from open_pulse.pipeline.runner import (
 from open_pulse.pipeline.sparql_upload import run_sparql_upload
 from open_pulse.services.container import ServiceContainer
 from open_pulse.services.crawler import CrawlerService
-from open_pulse.services.neo4j import Neo4jService
 from open_pulse.services.sparql_store import SparqlStoreService
 
 runner = CliRunner()
@@ -39,14 +38,15 @@ def test_quest_config_defaults() -> None:
     assert cfg.quest.retry.backoff_seconds == 5.0
     assert cfg.quest.logging.level == "INFO"
     assert cfg.quest.logging.file is None
-    assert cfg.quest.services.neo4j.endpoint == "bolt://localhost:7687"
+    assert not hasattr(cfg.quest.services, "neo4j")
     assert cfg.quest.services.sparql_store.endpoint == "http://localhost:7878"
     assert cfg.quest.services.sparql_store.auth_env == "SPARQL_AUTH"
     assert cfg.quest.services.crawler.endpoint == "http://localhost:8000"
     assert cfg.quest.services.crawler.api_token_env == "CRAWLER_API_TOKEN"
     assert cfg.quest.steps.crawler.enabled is True
     assert cfg.quest.steps.crawler.output_dir == ".quest-artifacts/crawler-json"
-    assert cfg.quest.steps.neo4j_upload.input_dir == ".quest-artifacts/crawler-json"
+    assert cfg.quest.steps.crawl_graph_upload.input_dir == ".quest-artifacts/crawler-json"
+    assert cfg.quest.steps.crawl_graph_upload.graph == "urn:pulse:graph:crawl"
     assert cfg.quest.steps.metadata_extractor.input_dir == ".quest-artifacts/crawler-json"
     assert cfg.quest.steps.metadata_extractor.output_dir == ".quest-artifacts/metadata-json"
     assert cfg.quest.steps.sparql_upload.input_dir == ".quest-artifacts/metadata-json"
@@ -80,7 +80,9 @@ def test_quest_config_from_yaml(tmp_path: Path) -> None:
     assert cfg.quest.steps.crawler.output_dir == "data/raw-crawler"
     assert cfg.quest.steps.metadata_extractor.input_dir == "data/raw-crawler"
     assert cfg.quest.steps.metadata_extractor.output_dir == "data/extracted-metadata"
-    assert cfg.quest.services.neo4j.endpoint == "bolt://db:7687"
+    # A leftover services.neo4j block from before Neo4j left the stack is
+    # ignored, so old quest files still load.
+    assert not hasattr(cfg.quest.services, "neo4j")
     assert cfg.quest.services.sparql_store.endpoint == "http://sparql:9000/sparql"
     assert cfg.quest.steps.metadata_extractor.enabled is True
 
@@ -89,6 +91,39 @@ def test_quest_config_missing_file_raises(tmp_path: Path) -> None:
     missing = tmp_path / "nonexistent.yml"
     with pytest.raises(FileNotFoundError, match="quest config not found"):
         load_config(missing)
+
+
+def test_quest_config_reads_neo4j_upload_as_crawl_graph_upload(tmp_path: Path) -> None:
+    data = {
+        "quest": {
+            "steps": {
+                "neo4j_upload": {"input_dir": "data/crawl", "enabled": False},
+            },
+        }
+    }
+    config_file = tmp_path / "quest.yml"
+    config_file.write_text(yaml.dump(data), encoding="utf-8")
+
+    with pytest.warns(DeprecationWarning, match="crawl_graph_upload"):
+        cfg = load_config(config_file)
+    assert cfg.quest.steps.crawl_graph_upload.input_dir == "data/crawl"
+    assert cfg.quest.steps.crawl_graph_upload.enabled is False
+
+
+def test_quest_config_refuses_both_upload_blocks(tmp_path: Path) -> None:
+    data = {
+        "quest": {
+            "steps": {
+                "neo4j_upload": {"enabled": False},
+                "crawl_graph_upload": {"enabled": True},
+            },
+        }
+    }
+    config_file = tmp_path / "quest.yml"
+    config_file.write_text(yaml.dump(data), encoding="utf-8")
+
+    with pytest.raises(Exception, match="renamed"):
+        load_config(config_file)
 
 
 def test_quest_config_rejects_removed_step_endpoints(tmp_path: Path) -> None:
@@ -102,7 +137,7 @@ def test_quest_config_rejects_removed_step_endpoints(tmp_path: Path) -> None:
     config_file = tmp_path / "quest.yml"
     config_file.write_text(yaml.dump(data), encoding="utf-8")
 
-    with pytest.raises(Exception):
+    with pytest.warns(DeprecationWarning), pytest.raises(Exception):
         load_config(config_file)
 
 
@@ -139,7 +174,7 @@ def test_build_tasks_skips_disabled() -> None:
     names = [t.name for t in tasks]
     assert "crawler" not in names
     assert "sparql_upload" not in names
-    assert "neo4j_upload" in names
+    assert "crawl_graph_upload" in names
     assert "metadata_extractor" in names
 
 
@@ -163,7 +198,7 @@ def test_pipeline_runs_all_steps(tmp_path: Path) -> None:
         "open_pulse.pipeline.runner.STEP_REGISTRY",
         {
             "crawler": _noop_step,
-            "neo4j_upload": _noop_step,
+            "crawl_graph_upload": _noop_step,
             "metadata_extractor": _noop_step,
             "sparql_upload": _noop_step,
         },
@@ -172,13 +207,13 @@ def test_pipeline_runs_all_steps(tmp_path: Path) -> None:
             _default_config(tmp_path),
             checkpoint_dir=tmp_path,
         )
-    assert completed == ("crawler", "neo4j_upload", "metadata_extractor", "sparql_upload")
+    assert completed == ("crawler", "crawl_graph_upload", "metadata_extractor", "sparql_upload")
 
 
 def test_pipeline_resumes_from_checkpoint(tmp_path: Path) -> None:
     checkpoint = tmp_path / "default-quest.json"
     checkpoint.write_text(
-        json.dumps({"completed_tasks": ["crawler", "neo4j_upload"]}),
+        json.dumps({"completed_tasks": ["crawler", "crawl_graph_upload"]}),
         encoding="utf-8",
     )
 
@@ -186,7 +221,7 @@ def test_pipeline_resumes_from_checkpoint(tmp_path: Path) -> None:
         "open_pulse.pipeline.runner.STEP_REGISTRY",
         {
             "crawler": _noop_step,
-            "neo4j_upload": _noop_step,
+            "crawl_graph_upload": _noop_step,
             "metadata_extractor": _noop_step,
             "sparql_upload": _noop_step,
         },
@@ -198,7 +233,7 @@ def test_pipeline_resumes_from_checkpoint(tmp_path: Path) -> None:
         )
     assert completed == (
         "crawler",
-        "neo4j_upload",
+        "crawl_graph_upload",
         "metadata_extractor",
         "sparql_upload",
     )
@@ -219,7 +254,7 @@ def test_pipeline_retry_on_transient_failure(tmp_path: Path) -> None:
             "retry": {"max_attempts": 3, "backoff_seconds": 0},
             "steps": {
                 "crawler": {"enabled": False},
-                "neo4j_upload": {"enabled": False},
+                "crawl_graph_upload": {"enabled": False},
                 "metadata_extractor": {"enabled": False},
             },
         }
@@ -229,7 +264,7 @@ def test_pipeline_retry_on_transient_failure(tmp_path: Path) -> None:
 
     with patch(
         "open_pulse.pipeline.runner.STEP_REGISTRY",
-        {"crawler": flaky, "neo4j_upload": flaky, "metadata_extractor": flaky, "sparql_upload": flaky},
+        {"crawler": flaky, "crawl_graph_upload": flaky, "metadata_extractor": flaky, "sparql_upload": flaky},
     ):
         completed = run_pipeline(config_file, checkpoint_dir=tmp_path)
 
@@ -245,6 +280,16 @@ def test_single_step_runs_successfully(tmp_path: Path) -> None:
         run_single_step(_default_config(tmp_path), "crawler")
 
 
+def test_single_step_accepts_the_old_neo4j_upload_name(tmp_path: Path) -> None:
+    ran: list[str] = []
+    with patch.dict(
+        "open_pulse.pipeline.runner.STEP_REGISTRY",
+        {"crawl_graph_upload": lambda ctx: ran.append(str(ctx["step_name"]))},
+    ):
+        run_single_step(_default_config(tmp_path), "neo4j_upload")
+    assert ran == ["crawl_graph_upload"]
+
+
 def test_single_step_unknown_raises() -> None:
     with pytest.raises(ValueError, match="Unknown step"):
         run_single_step(Path("quest.yml"), "nonexistent")
@@ -255,7 +300,7 @@ def test_pipeline_closes_services_on_success(tmp_path: Path) -> None:
         "quest": {
             "steps": {
                 "crawler": {"enabled": False},
-                "neo4j_upload": {"enabled": False},
+                "crawl_graph_upload": {"enabled": False},
                 "metadata_extractor": {"enabled": False},
                 "sparql_upload": {"enabled": False},
             }
@@ -279,7 +324,7 @@ def test_pipeline_closes_services_on_failure(tmp_path: Path) -> None:
         "quest": {
             "steps": {
                 "crawler": {"enabled": True},
-                "neo4j_upload": {"enabled": False},
+                "crawl_graph_upload": {"enabled": False},
                 "metadata_extractor": {"enabled": False},
                 "sparql_upload": {"enabled": False},
             }
@@ -302,7 +347,7 @@ def test_pipeline_closes_services_on_failure(tmp_path: Path) -> None:
             "open_pulse.pipeline.runner.STEP_REGISTRY",
             {
                 "crawler": fail,
-                "neo4j_upload": fail,
+                "crawl_graph_upload": fail,
                 "metadata_extractor": fail,
                 "sparql_upload": fail,
             },
@@ -344,7 +389,7 @@ def test_runner_injects_step_config_into_context(tmp_path: Path) -> None:
                     "enabled": True,
                     "output_dir": "data/crawler-json",
                 },
-                "neo4j_upload": {"enabled": False},
+                "crawl_graph_upload": {"enabled": False},
                 "metadata_extractor": {"enabled": False},
                 "sparql_upload": {"enabled": False},
             }
@@ -362,9 +407,9 @@ def test_runner_injects_step_config_into_context(tmp_path: Path) -> None:
     assert step_cfg["output_dir"] == "data/crawler-json"
 
 
-def test_neo4j_upload_step_requires_services_context() -> None:
+def test_crawl_graph_upload_step_requires_services_context() -> None:
     with pytest.raises(RuntimeError, match="ServiceContainer"):
-        run_neo4j_upload({})
+        run_crawl_graph_upload({})
 
 
 def test_sparql_upload_step_requires_services_context() -> None:
@@ -377,7 +422,6 @@ def test_service_container_close_all_is_safe() -> None:
     from open_pulse.services.metadata_extractor import MetadataExtractorService
 
     services = ServiceContainer(
-        neo4j=Neo4jService(endpoint="bolt://localhost:7687"),
         sparql_store=SparqlStoreService(endpoint="http://localhost:7878"),
         crawler=CrawlerService(
             endpoint="http://localhost:8000",
@@ -394,7 +438,7 @@ def test_service_container_close_all_is_safe() -> None:
 def test_quest_start_runs_pipeline() -> None:
     with patch(
         "open_pulse.commands.quest.run_pipeline",
-        return_value=("crawler", "neo4j_upload", "metadata_extractor", "sparql_upload"),
+        return_value=("crawler", "crawl_graph_upload", "metadata_extractor", "sparql_upload"),
     ):
         result = runner.invoke(app, ["quest", "start"])
     assert result.exit_code == 0
@@ -405,7 +449,7 @@ def test_quest_start_runs_pipeline() -> None:
 def test_quest_start_with_resume_flag() -> None:
     with patch(
         "open_pulse.commands.quest.run_pipeline",
-        return_value=("crawler", "neo4j_upload", "metadata_extractor", "sparql_upload"),
+        return_value=("crawler", "crawl_graph_upload", "metadata_extractor", "sparql_upload"),
     ) as mock_run:
         result = runner.invoke(app, ["quest", "start", "--resume"])
 

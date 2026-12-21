@@ -45,15 +45,15 @@
        legends agree at a glance. Delta is over the visible window. -->
   <section class="grid-stats">
     <div class="card tone-info">
-      <div class="card-title">Neo4j · repos</div>
+      <div class="card-title">Crawl graph · repos</div>
       <div class="flex items-baseline gap-2 mt-1">
-        <div class="stat-value" x-text="formatVal(latest.neo4j_repos)"></div>
-        <span class="stat-trend" x-show="delta('neo4j_repos') !== null"
-              x-text="formatDelta(delta('neo4j_repos')) + ' over window'"></span>
+        <div class="stat-value" x-text="formatVal(latest.crawl_repos)"></div>
+        <span class="stat-trend" x-show="delta('crawl_repos') !== null"
+              x-text="formatDelta(delta('crawl_repos')) + ' over window'"></span>
       </div>
       <div class="stat-sub" x-text="
-        formatVal(latest.neo4j_users) + ' users · ' +
-        formatVal(latest.neo4j_orgs)  + ' orgs'
+        formatVal(latest.crawl_users) + ' users · ' +
+        formatVal(latest.crawl_orgs)  + ' orgs'
       "></div>
     </div>
     <div class="card tone-info">
@@ -97,11 +97,11 @@
   <!-- ── Charts: one panel per backend, three series each ─────────── -->
   <div class="grid-charts">
     <div class="card chart-card">
-      <div class="card-title">Neo4j · repos / users / orgs</div>
+      <div class="card-title">Crawl graph · repos / users / orgs</div>
       <p class="card-meta" style="margin-top: 2px;">
         Node-label counts from the crawler graph (``Repo`` / ``User`` / ``Org``).
       </p>
-      <div class="chart-wrap"><canvas x-ref="cNeo4j"></canvas></div>
+      <div class="chart-wrap"><canvas x-ref="cCrawl"></canvas></div>
     </div>
     <div class="card chart-card">
       <div class="card-title">SPARQL · repos / users / orgs</div>
@@ -332,8 +332,8 @@ function overview() {
       services_healthy: 0, services_running: 0, services_total: 0,
       uptime_max_seconds: 0,
       // Per-backend chart series.
-      neo4j_repos: null, neo4j_users: null, neo4j_orgs: null,
-      neo4j_nodes: null, neo4j_rels: null,
+      crawl_repos: null, crawl_users: null, crawl_orgs: null,
+      crawl_nodes: null, crawl_rels: null,
       sparql_repos: null, sparql_users: null, sparql_orgs: null,
       opensearch_repos: null, opensearch_users: null, opensearch_orgs: null,
       duckdb_github_repos: null, duckdb_zenodo_records: null,
@@ -498,10 +498,10 @@ function overview() {
       // the dominant series (repos) to keep the chart legible — three
       // overlapping fills make a muddy blob.
       const datasets = {
-        neo4j: [
-          { label: 'repos', data: this.samples.map(s => s.neo4j_repos ?? null), ...baseline(accent, true) },
-          { label: 'users', data: this.samples.map(s => s.neo4j_users ?? null), ...baseline(ok) },
-          { label: 'orgs',  data: this.samples.map(s => s.neo4j_orgs  ?? null), ...baseline(warn) },
+        crawl: [
+          { label: 'repos', data: this.samples.map(s => s.crawl_repos ?? null), ...baseline(accent, true) },
+          { label: 'users', data: this.samples.map(s => s.crawl_users ?? null), ...baseline(ok) },
+          { label: 'orgs',  data: this.samples.map(s => s.crawl_orgs  ?? null), ...baseline(warn) },
         ],
         sparql: [
           { label: 'repos', data: this.samples.map(s => s.sparql_repos ?? null), ...baseline(accent, true) },
@@ -521,7 +521,7 @@ function overview() {
       };
 
       const refs = {
-        neo4j:      this.$refs.cNeo4j,
+        crawl:      this.$refs.cCrawl,
         sparql:     this.$refs.cSparql,
         opensearch: this.$refs.cOpensearch,
         duckdb:     this.$refs.cDuckdb,

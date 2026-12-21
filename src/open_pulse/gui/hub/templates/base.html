@@ -322,10 +322,10 @@
               { label: 'longest uptime', value: j.services.uptime_max_human || '—', tone: 'neutral' },
               { label: 'sparql repos',   value: j.sparql.repos === null ? '—' : String(j.sparql.repos), tone: j.sparql.repos === null ? 'warn' : 'ok',
                 spark: this.sparks.sparql_repos },
-              { label: 'neo4j nodes',    value: j.neo4j.nodes === null ? '—' : String(j.neo4j.nodes), tone: j.neo4j.nodes === null ? 'warn' : 'ok',
-                spark: this.sparks.neo4j_nodes },
-              { label: 'neo4j rels',     value: j.neo4j.rels  === null ? '—' : String(j.neo4j.rels),  tone: j.neo4j.rels  === null ? 'warn' : 'ok',
-                spark: this.sparks.neo4j_rels },
+              { label: 'crawl nodes',    value: j.crawl.nodes === null ? '—' : String(j.crawl.nodes), tone: j.crawl.nodes === null ? 'warn' : 'ok',
+                spark: this.sparks.crawl_nodes },
+              { label: 'crawl edges',    value: j.crawl.rels  === null ? '—' : String(j.crawl.rels),  tone: j.crawl.rels  === null ? 'warn' : 'ok',
+                spark: this.sparks.crawl_rels },
               { label: 'updated',        value: new Date(j.generated_at).toLocaleTimeString(), tone: 'neutral' },
             ];
             this.items = items;
@@ -344,7 +344,7 @@
             const samples = j.samples || [];
             const keys = [
               'services_healthy', 'services_running',
-              'sparql_repos', 'neo4j_nodes', 'neo4j_rels',
+              'sparql_repos', 'crawl_nodes', 'crawl_rels',
             ];
             const out = {};
             for (const key of keys) {

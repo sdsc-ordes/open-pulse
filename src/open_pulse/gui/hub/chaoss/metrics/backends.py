@@ -1,4 +1,4 @@
-"""Query-side helpers shared by the metric bodies: safe Cypher execution,
+"""Query-side helpers shared by the metric bodies: the crawl-graph repo IRI,
 window / date helpers, the git ``origin`` filter, exact per-author
 pagination, the response-time aggregations and the ``github_repos`` index
 / README-card readers."""
@@ -11,36 +11,36 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
-from ...knowledge import opensearch as os_mod, stores
-from ...knowledge.stores import _to_gh_url
+from open_pulse.services import crawl_rdf
+from open_pulse.services.crawl_rdf import gh_url as _to_gh_url
+
+from ...knowledge import opensearch as os_mod
 from .model import is_valid_repo_full
 
 log = logging.getLogger(__package__)
 
 
-# ── Safe Cypher execution ────────────────────────────────────────────────
+# ── Crawl graph (SPARQL) ─────────────────────────────────────────────────
+# The crawler's graph of accounts and repositories lives in one named graph
+# of the SPARQL store (see :mod:`open_pulse.services.crawl_rdf`). Metrics
+# query it through ``stores.sparql_select`` like any other SPARQL read, so a
+# reader token's graph scope applies and a failure is recorded as "sparql".
+
+_CRAWL_PREFIX = f"PREFIX crawl: <{crawl_rdf.CRAWL}>\n"
+_CRAWL_GRAPH = f"<{crawl_rdf.CRAWL_GRAPH}>"
 
 
-def _cypher_str(value: str) -> str:
-    """``value`` as a single-quoted Cypher string literal — only used for
-    the human-readable trace text; execution goes through ``$repo``."""
-    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+def _crawl_repo_iri(full: str) -> str:
+    """The repository's node in the crawl graph, as a SPARQL IRI
+    (``<https://github.com/owner/repo>``).
 
-
-def _neo4j_repo_run(cypher: str, full: str) -> list[dict[str, Any]]:
-    """Run a per-repo Cypher trace query with the repo bound as ``$repo``.
-
-    ``cypher`` is the display text (repo URL inlined as a literal so the
-    trace stays copy-pasteable); the literal is swapped for a parameter
-    before execution so the value never reaches Neo4j as query text.
+    The IRI is spliced into the query text (so the trace stays
+    copy-pasteable), hence ``full`` is checked to be a plain ``owner/repo``
+    here as well as at the metric's entry point.
     """
     if not is_valid_repo_full(full):
         raise ValueError(f"invalid repository: {str(full)[:120]!r}")
-    repo_url = _to_gh_url(full)
-    literal = _cypher_str(repo_url)
-    if literal not in cypher:
-        raise ValueError("repo literal missing from Cypher text")
-    return stores.neo4j_run(cypher.replace(literal, "$repo"), {"repo": repo_url})
+    return crawl_rdf.iri(_to_gh_url(full))
 
 
 # ── Window / date helpers ────────────────────────────────────────────────

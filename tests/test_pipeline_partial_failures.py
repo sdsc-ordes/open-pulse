@@ -32,7 +32,6 @@ from open_pulse.pipeline.sparql_upload import run_sparql_upload
 from open_pulse.services.container import ServiceContainer
 from open_pulse.services.crawler import CrawlerService
 from open_pulse.services.metadata_extractor import MetadataExtractorService
-from open_pulse.services.neo4j import Neo4jService
 from open_pulse.services.sparql_store import SparqlStoreService
 from open_pulse.tasks import FunctionTask
 
@@ -46,7 +45,6 @@ def _container(
     *, extractor: Any = None, sparql_store: Any = None, crawler: Any = None
 ) -> ServiceContainer:
     return ServiceContainer(
-        neo4j=Neo4jService(endpoint="bolt://localhost:7687"),
         sparql_store=sparql_store or MagicMock(spec=SparqlStoreService),
         crawler=crawler
         or CrawlerService(
@@ -590,7 +588,7 @@ def test_step_config_hash_tracks_effective_config() -> None:
 def _quest_file(tmp_path: Path, steps: dict[str, Any]) -> Path:
     disabled = {
         name: {"enabled": False}
-        for name in ("crawler", "neo4j_upload", "metadata_extractor", "sparql_upload")
+        for name in ("crawler", "crawl_graph_upload", "metadata_extractor", "sparql_upload")
     }
     path = tmp_path / "quest.yml"
     path.write_text(

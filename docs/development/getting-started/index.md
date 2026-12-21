@@ -86,9 +86,6 @@ quest:
     crawler:
       endpoint: "http://crawler:8000"
       api_token_env: CRAWLER_API_TOKEN
-    neo4j:
-      endpoint: "bolt://neo4j:7687"
-      auth_env: NEO4J_AUTH
     metadata_extractor:
       endpoint: "http://git-metadata-extractor:1234"
       api_token_env: EXTRACTOR_API_TOKEN
@@ -99,13 +96,13 @@ quest:
     crawler:
       seeds: ["sdsc-ordes"]
       max_rounds: 2
-    neo4j_upload: { enabled: true }
+    crawl_graph_upload: { enabled: true }
     metadata_extractor:
       enabled: true
       max_repos: 8
     sparql_upload: { enabled: true }
     # apply_grimoire_projects is off by default; enable to push a
-    # projects.json built from Neo4j to the GrimoireLab applier sidecar.
+    # projects.json built from the crawl graph to the GrimoireLab applier sidecar.
     apply_grimoire_projects: { enabled: false }
 ```
 

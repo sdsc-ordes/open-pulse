@@ -1,16 +1,18 @@
-"""Snapshot metrics computed from the graph stores alone (SPARQL /
-Neo4j)."""
+"""Snapshot metrics computed from the graph stores alone (the SPARQL
+store's metadata graphs and its crawl graph)."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
 
+from open_pulse.services.crawl_rdf import from_gh_url as _from_gh_url
+
 from ...knowledge import stores
-from ...knowledge.stores import _from_gh_url, _to_gh_url
 from .backends import (
-    _cypher_str,
-    _neo4j_repo_run,
+    _CRAWL_GRAPH,
+    _CRAWL_PREFIX,
+    _crawl_repo_iri,
 )
 from .model import (
     MetricResult,
@@ -22,14 +24,12 @@ from .recipes import (
     _HEADLINE_IS_LEN_V1,
     _HEADLINE_IS_V1,
     _build_recipes,
-    _cypher_scalar,
     _first_column,
     _row_count,
+    _sparql_int,
     _sparql_optional_int,
 )
 from .traces import (
-    _cypher_error,
-    _cypher_trace,
     _sparql_error,
     _sparql_trace,
 )
@@ -42,30 +42,35 @@ def _metric_technical_fork(
     full: str, canonical_url: str, window_days: int
 ) -> MetricResult:
     """Snapshot: how many forks exist? Two views — the *observed* fork
-    count from inbound FORK_OF edges in Neo4j, and the GitHub-reported
-    count materialised as ``pulse:githubRepoForks`` in the RDF graph.
+    count from inbound ``crawl:forkOf`` edges in the crawl graph, and the
+    GitHub-reported count materialised as ``pulse:githubRepoForks`` in the
+    RDF graph.
     """
-    unification = "**SPARQL** GitHub-reported takes precedence; **Neo4j** in-graph observed-fork count is shown as a secondary signal."
+    unification = "**SPARQL** GitHub-reported takes precedence; the **crawl graph** in-graph observed-fork count is shown as a secondary signal."
     traces: list[QueryTrace] = []
-    values: dict[str, int | None] = {"neo4j": None, "sparql": None}
+    values: dict[str, int | None] = {"crawl": None, "sparql": None}
 
-    # ── Neo4j — inbound FORK_OF edges actually observed ──────────────
-    cypher = (
-        "// Inbound FORK_OF edges into the repo. Counts the forks the\n"
-        "// crawler has actually visited — typically smaller than the\n"
-        "// GitHub-reported total because not every fork is interesting\n"
-        "// enough to enqueue.\n"
-        f"MATCH (fork:Repo)-[:FORK_OF]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
-        "RETURN count(DISTINCT fork) AS observed_forks"
+    # ── Crawl graph — inbound crawl:forkOf edges actually observed ───
+    crawl_q = (
+        "# Inbound crawl:forkOf edges into the repo. Counts the forks the\n"
+        "# crawler has actually visited — typically smaller than the\n"
+        "# GitHub-reported total because not every fork is interesting\n"
+        "# enough to enqueue.\n"
+        f"{_CRAWL_PREFIX}"
+        "SELECT (COUNT(DISTINCT ?fork) AS ?observed_forks) WHERE {\n"
+        f"  GRAPH {_CRAWL_GRAPH} {{\n"
+        f"    ?fork crawl:forkOf {_crawl_repo_iri(full)} .\n"
+        "  }\n"
+        "}"
     )
     title = f"Forks observed in graph for {full}"
     try:
-        rows = _neo4j_repo_run(cypher, full)
-        n = int(rows[0].get("observed_forks") or 0) if rows else 0
-        values["neo4j"] = n
-        traces.append(_cypher_trace(title, cypher, f"{_plural(n, 'fork')} in graph"))
+        rows = stores.sparql_select(crawl_q)
+        n = int(rows[0]["observed_forks"]["value"]) if rows else 0
+        values["crawl"] = n
+        traces.append(_sparql_trace(title, crawl_q, f"{_plural(n, 'fork')} in graph"))
     except Exception as exc:  # noqa: BLE001
-        traces.append(_cypher_error(title, cypher, exc))
+        traces.append(_sparql_error(title, crawl_q, exc))
 
     # ── SPARQL — what GitHub said the fork count was at crawl time ──
     sparql = (
@@ -94,7 +99,7 @@ def _metric_technical_fork(
         traces.append(_sparql_error(title, sparql, exc))
 
     headline = next(
-        (values[k] for k in ("sparql", "neo4j") if values[k] is not None), None
+        (values[k] for k in ("sparql", "crawl") if values[k] is not None), None
     )
     if headline is None:
         return _no_data(
@@ -107,14 +112,14 @@ def _metric_technical_fork(
     bits = []
     if values["sparql"] is not None:
         bits.append(f"GitHub-reported: {values['sparql']}")
-    if values["neo4j"] is not None:
-        bits.append(f"in graph: {values['neo4j']}")
+    if values["crawl"] is not None:
+        bits.append(f"in graph: {values['crawl']}")
 
     tf_recipes = _build_recipes(
         label="technical_fork",
         traces=traces,
         extracts=[
-            _cypher_scalar(),
+            _sparql_int(1),
             # ``None`` when GitHub reported nothing: a reported 0 is still the
             # headline (the metric tests ``is not None``, not truthiness).
             _sparql_optional_int(2),
@@ -129,8 +134,8 @@ def _metric_technical_fork(
         recipes=tf_recipes,
         slug="technical_fork",
         value=str(headline),
-        # Name the store the headline actually came from: the Neo4j count
-        # is the fallback when the graph holds no GitHub-reported figure.
+        # Name the store the headline actually came from: the crawl-graph
+        # count is the fallback when no GitHub-reported figure is known.
         label=(
             "forks (GitHub-reported)"
             if values["sparql"] is not None
@@ -140,8 +145,8 @@ def _metric_technical_fork(
         queries=traces,
         notes=(
             "A snapshot, not a time-series. The GitHub-reported count "
-            "(SPARQL) is authoritative; the Neo4j count is the subset "
-            "the crawler has actually enqueued and walked."
+            "(SPARQL) is authoritative; the crawl-graph count is the "
+            "subset the crawler has actually enqueued and walked."
         ),
         unification=unification,
     )
@@ -241,7 +246,7 @@ def _metric_project_popularity(
 ) -> MetricResult:
     """Composite popularity snapshot: stars, forks, and — importantly
     for the academic context — the *dependents* count from the
-    DEPENDS_ON edges Neo4j keeps. CHAOSS doesn't single out dependents
+    ``crawl:dependsOn`` edges of the crawl graph. CHAOSS doesn't single out dependents
     as a metric of its own, but they're the closest signal we have to
     "how much software is built on top of this".
     """
@@ -281,41 +286,48 @@ def _metric_project_popularity(
     except Exception as exc:  # noqa: BLE001
         traces.append(_sparql_error(title, sparql, exc))
 
-    # ── Neo4j — DEPENDS_ON dependents ────────────────────────────────
-    cypher = (
-        "// Inbound DEPENDS_ON edges into the target repo. Each edge is\n"
-        "// a separate repository that lists this one in its manifest.\n"
-        "// The crawler resolves manifests opportunistically, so this\n"
-        "// is a lower bound — the *observed* dependent count.\n"
-        f"MATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
-        "RETURN dep.full_name AS dependent\n"
-        "ORDER BY dependent\n"
+    # ── Crawl graph — crawl:dependsOn dependents ─────────────────────
+    repo = _crawl_repo_iri(full)
+    crawl_q = (
+        "# Inbound crawl:dependsOn edges into the target repo. Each edge\n"
+        "# is a separate repository that lists this one in its manifest.\n"
+        "# The crawler resolves manifests opportunistically, so this\n"
+        "# is a lower bound — the *observed* dependent count.\n"
+        f"{_CRAWL_PREFIX}"
+        "SELECT DISTINCT ?dependent WHERE {\n"
+        f"  GRAPH {_CRAWL_GRAPH} {{ ?dependent crawl:dependsOn {repo} . }}\n"
+        "}\n"
+        "ORDER BY ?dependent\n"
         "LIMIT 20"
     )
     title = f"Top-20 dependents of {full}"
     try:
-        rows = _neo4j_repo_run(cypher, full)
-        # ``dep.full_name`` arrives URL-prefixed; strip back to the bare
+        rows = stores.sparql_select(crawl_q)
+        # Dependents arrive as URLs; strip GitHub ones back to the bare
         # ``owner/repo`` form for human-readable display in the examples
         # list below.
         dependent_names = [
-            _from_gh_url(r["dependent"]) for r in rows if r.get("dependent")
+            _from_gh_url(r["dependent"]["value"])
+            for r in rows
+            if (r.get("dependent") or {}).get("value")
         ]
         # Count again without the LIMIT for an accurate total.
-        count_cypher = (
-            "// Total inbound DEPENDS_ON count (no limit).\n"
-            f"MATCH (dep:Repo)-[:DEPENDS_ON]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
-            "RETURN count(DISTINCT dep) AS n"
+        count_q = (
+            "# Total inbound crawl:dependsOn count (no limit).\n"
+            f"{_CRAWL_PREFIX}"
+            "SELECT (COUNT(DISTINCT ?dependent) AS ?n) WHERE {\n"
+            f"  GRAPH {_CRAWL_GRAPH} {{ ?dependent crawl:dependsOn {repo} . }}\n"
+            "}"
         )
-        count_rows = _neo4j_repo_run(count_cypher, full)
-        dependents = int(count_rows[0].get("n") or 0) if count_rows else 0
+        count_rows = stores.sparql_select(count_q)
+        dependents = int(count_rows[0]["n"]["value"]) if count_rows else 0
         traces.append(
-            _cypher_trace(
-                title, cypher, f"{_plural(dependents, 'total dependent')} in graph"
+            _sparql_trace(
+                title, crawl_q, f"{_plural(dependents, 'total dependent')} in graph"
             )
         )
     except Exception as exc:  # noqa: BLE001
-        traces.append(_cypher_error(title, cypher, exc))
+        traces.append(_sparql_error(title, crawl_q, exc))
 
     # Headline: stars when known (universally recognised), else the
     # dependent count, else forks.
@@ -364,7 +376,7 @@ def _metric_project_popularity(
                 "bash": f"[{_stars['bash']}, {_forks['bash']}]",
                 "js": f"[{_stars['js']}, {_forks['js']}]",
             },
-            # trace 2 — Neo4j list of dependents (top 20)
+            # trace 2 — crawl-graph list of dependents (top 20)
             _first_column(2),
         ],
         combine={
@@ -406,7 +418,7 @@ def _metric_project_popularity(
         secondary=" · ".join(bits) if bits else None,
         queries=traces,
         examples=[
-            {"label": name, "detail": "depends on this repo", "source": "Neo4j"}
+            {"label": name, "detail": "depends on this repo", "source": "Crawl graph"}
             for name in dependent_names[:8]
         ],
         visual={"kind": "stat_tiles", "tiles": tiles},
@@ -755,51 +767,61 @@ def _metric_upstream_dependencies(
 ) -> MetricResult:
     """Snapshot: how many other repositories does this one depend on?
 
-    Counts outbound ``DEPENDS_ON`` edges in Neo4j — the dependency graph
-    the crawler resolved from manifests (``requirements.txt``,
+    Counts outbound ``crawl:dependsOn`` edges in the crawl graph — the
+    dependency graph the crawler resolved from manifests (``requirements.txt``,
     ``pyproject.toml``, ``package.json``, …) onto concrete upstream
     repositories. CHAOSS "Upstream Code Dependencies".
     """
     unification = (
-        "Single Cypher ``count(DISTINCT dep)`` over outbound "
-        "``DEPENDS_ON`` edges from the repo node."
+        "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound "
+        "``crawl:dependsOn`` edges from the repo node in the crawl graph."
     )
     traces: list[QueryTrace] = []
-    repo_url = _to_gh_url(full)
-    cypher = (
-        "// Outbound DEPENDS_ON edges — the upstream repositories this\n"
-        "// project resolves to from its dependency manifests. DISTINCT\n"
-        "// so a package pinned twice isn't double-counted.\n"
-        f"MATCH (r:Repo {{full_name: {_cypher_str(repo_url)}}})-[:DEPENDS_ON]->(dep:Repo)\n"
-        "RETURN count(DISTINCT dep) AS direct_dependencies"
+    repo = _crawl_repo_iri(full)
+    crawl_q = (
+        "# Outbound crawl:dependsOn edges — the upstream repositories this\n"
+        "# project resolves to from its dependency manifests. DISTINCT\n"
+        "# so a package pinned twice isn't double-counted.\n"
+        f"{_CRAWL_PREFIX}"
+        "SELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n"
+        f"  GRAPH {_CRAWL_GRAPH} {{ {repo} crawl:dependsOn ?dep . }}\n"
+        "}"
     )
-    top_cypher = (
-        f"MATCH (r:Repo {{full_name: {_cypher_str(repo_url)}}})-[:DEPENDS_ON]->(dep:Repo)\n"
-        "RETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12"
+    top_q = (
+        f"{_CRAWL_PREFIX}"
+        "SELECT DISTINCT ?dep WHERE {\n"
+        f"  GRAPH {_CRAWL_GRAPH} {{ {repo} crawl:dependsOn ?dep . }}\n"
+        "}\n"
+        "ORDER BY ?dep\n"
+        "LIMIT 12"
     )
     n = 0
     tops: list[str] = []
     title = f"Direct upstream dependencies of {full}"
     try:
-        rows = _neo4j_repo_run(cypher, full)
-        n = int(rows[0].get("direct_dependencies") or 0) if rows else 0
+        rows = stores.sparql_select(crawl_q)
+        n = int(rows[0]["direct_dependencies"]["value"]) if rows else 0
         traces.append(
-            _cypher_trace(
-                title, cypher, _plural(n, "direct dependency", "direct dependencies")
+            _sparql_trace(
+                title, crawl_q, _plural(n, "direct dependency", "direct dependencies")
             )
         )
         if n:
-            rows2 = _neo4j_repo_run(top_cypher, full)
-            tops = [_from_gh_url(r.get("dep")) for r in rows2 if r.get("dep")]
+            rows2 = stores.sparql_select(top_q)
+            tops = [
+                _from_gh_url(r["dep"]["value"])
+                for r in rows2
+                if (r.get("dep") or {}).get("value")
+            ]
             traces.append(
-                _cypher_trace(
+                _sparql_trace(
                     f"Sample upstream dependencies of {full}",
-                    top_cypher,
+                    top_q,
                     f"{len(tops)} shown",
                 )
             )
     except Exception as exc:  # noqa: BLE001
-        traces.append(_cypher_error(title, cypher, exc))
+        traces.append(_sparql_error(title, crawl_q, exc))
         return _no_data(
             "upstream_dependencies",
             "no dependency data",
@@ -818,7 +840,8 @@ def _metric_upstream_dependencies(
         # ``dependency`` is the key this metric used to emit on its own and
         # stays for API consumers.
         examples=[
-            {"label": d, "detail": "", "source": "Neo4j", "dependency": d} for d in tops
+            {"label": d, "detail": "", "source": "Crawl graph", "dependency": d}
+            for d in tops
         ],
         notes=(
             "Counts distinct outbound ``DEPENDS_ON`` edges resolved to "

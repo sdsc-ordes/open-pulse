@@ -4,8 +4,8 @@
 {% block subheading %}
   Per-repository community-health metrics for
   <a href="/hub/github.com/{{ full }}">{{ full }}</a>, computed live
-  against Neo4j, the SPARQL store, OpenSearch, and Qdrant. Every value
-  links back to the exact query that produced it.
+  against the SPARQL store (metadata and the crawl graph), OpenSearch,
+  and Qdrant. Every value links back to the exact query that produced it.
 {% endblock %}
 
 {% block content %}
@@ -15,38 +15,12 @@
    via the unified ``--code-*`` variable palette (also used by the
    /databases snippet and the unified recipe block). Light + dark
    variants flipped by the same ``[data-theme]`` attribute. The
-   line-numbers plugin + the inline cypher / sparql language
-   definitions still come from cdnjs. #}
+   line-numbers plugin + the inline sparql language definition still
+   come from cdnjs. #}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlightjs-line-numbers.js/2.8.0/highlightjs-line-numbers.min.js"></script>
 <script>
-  // Cypher mode — keywords from the openCypher reference; clause-
-  // separators and string / number / comment shapes mirror highlight.js's
-  // built-in SQL mode so the rendering feels familiar to readers used
-  // to the standard hljs themes.
   if (window.hljs) {
-    hljs.registerLanguage('cypher', () => ({
-      case_insensitive: true,
-      keywords: {
-        keyword: 'MATCH OPTIONAL WHERE WITH RETURN ORDER BY ASC DESC LIMIT SKIP '
-               + 'CREATE MERGE DELETE DETACH SET REMOVE UNWIND UNION ALL CALL '
-               + 'YIELD CASE WHEN THEN ELSE END AS DISTINCT IN AND OR NOT '
-               + 'STARTS ENDS CONTAINS USING INDEX CONSTRAINT ON FOREACH IS',
-        literal: 'true false null',
-        built_in: 'count avg sum min max collect labels type id keys nodes '
-                + 'relationships startNode endNode length size head last tail '
-                + 'coalesce toInteger toFloat toString',
-      },
-      contains: [
-        hljs.QUOTE_STRING_MODE,
-        hljs.APOS_STRING_MODE,
-        hljs.C_NUMBER_MODE,
-        { className: 'comment', begin: '//', end: '$' },
-        { className: 'symbol',  begin: ':[a-zA-Z_][a-zA-Z0-9_]*' },   // :Label / :REL
-        { className: 'variable', begin: '\\$[a-zA-Z_][a-zA-Z0-9_]*' },
-      ],
-    }));
-
     // SPARQL — keywords from the SPARQL 1.1 reference; ``?var`` and
     // ``$var`` show up as symbols, prefixed names (foo:bar) as
     // attributes, and IRIs (<http://…>) as strings.
@@ -67,7 +41,7 @@
         { className: 'variable', begin: '\\?[a-zA-Z_][a-zA-Z0-9_]*' },
         { className: 'variable', begin: '\\$[a-zA-Z_][a-zA-Z0-9_]*' },
         { className: 'attribute', begin: '\\b[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z][a-zA-Z0-9_-]*' },
-        { className: 'string',  begin: '<https?://', end: '>' },
+        { className: 'string',  begin: '<(?:https?:|urn:)', end: '>' },
         hljs.C_NUMBER_MODE,
       ],
     }));

@@ -5,7 +5,11 @@
   tests reach in, private helpers included);
 * rebinding a name on the package reaches the metric bodies, which now live
   in submodules with their own globals — that is how tests stub
-  ``_neo4j_repo_run`` or shrink ``_AUTHOR_PAGE_SIZE``.
+  ``_crawl_repo_iri`` or shrink ``_AUTHOR_PAGE_SIZE``.
+
+``_cypher_str`` and ``_neo4j_repo_run`` are gone on purpose: the crawler's
+graph moved from Neo4j into the SPARQL store, and the metrics that read it
+build SPARQL through ``_crawl_repo_iri`` instead.
 """
 
 from __future__ import annotations
@@ -18,7 +22,8 @@ os.environ.setdefault("HUB_AUTH", "test-only-password")
 
 from open_pulse.gui.hub.chaoss import metrics  # noqa: E402
 
-# Top-level names of the former ``chaoss/metrics.py``.
+# Top-level names of the former ``chaoss/metrics.py`` (less the two Neo4j
+# helpers, see the module docstring).
 FORMER_NAMES = """
     METRIC_SOURCE_BLURB METRIC_SOURCE_COLUMNS MetricResult MetricSpec QueryTrace
     REGISTRY UNAVAILABLE_LABEL UNAVAILABLE_VALUE _API_PATH_BY_ENGINE
@@ -26,7 +31,7 @@ FORMER_NAMES = """
     _COVERAGE_TEXT_RE _ENGINE_SOURCE _GIT_SEARCH_PATH _OCCASIONAL_THRESHOLD
     _ORIGIN_FORMS_TTL_S _README_CARD_ROOT_REL _README_SCAN_BYTES _REPO_PART_RE
     _TTFA_FIELDS _author_page_body _author_recipe_prelude _author_truncation_note
-    _build_recipes _collect_authors _cypher_str _from_gh_url _gh_repos_index_row
+    _build_recipes _collect_authors _from_gh_url _gh_repos_index_row
     _git_origin_forms _iso _issues_count _js_pretty_object _metric_absence_factor
     _metric_academic_impact _metric_activity_dates _metric_bot_activity
     _metric_burstiness _metric_closure_ratio _metric_code_lines _metric_committers
@@ -38,7 +43,7 @@ FORMER_NAMES = """
     _metric_new_contributors _metric_occasional_contributors _metric_org_diversity
     _metric_pr_time_to_close _metric_project_popularity _metric_release_frequency
     _metric_self_merge _metric_sources_cache _metric_technical_fork
-    _metric_test_coverage _metric_upstream_dependencies _neo4j_repo_run
+    _metric_test_coverage _metric_upstream_dependencies
     _now_minus_days _origin_filter _origin_forms_cache _parse_test_coverage
     _pr_count_metric _pr_percentile_metric _py_pretty_dict _read_readme_card
     _short_license _to_gh_url _ttfa_aggs _ttfa_read _xsd_datetime is_valid_repo_full
@@ -69,7 +74,9 @@ def test_rebinding_on_the_package_reaches_the_submodules(
 
     calls: list[str] = []
     monkeypatch.setattr(
-        metrics, "_neo4j_repo_run", lambda cypher, full: calls.append(full) or []
+        metrics,
+        "_crawl_repo_iri",
+        lambda full: calls.append(full) or "<https://github.com/acme/widget>",
     )
     monkeypatch.setattr(metrics.stores, "sparql_select", lambda q: [])
     metrics._metric_technical_fork("acme/widget", "https://github.com/acme/widget", 90)
@@ -78,4 +85,4 @@ def test_rebinding_on_the_package_reaches_the_submodules(
     monkeypatch.undo()
     assert metrics._AUTHOR_PAGE_SIZE == original
     assert metrics.backends._AUTHOR_PAGE_SIZE == original
-    assert metrics.git_metrics._neo4j_repo_run is metrics.backends._neo4j_repo_run
+    assert metrics.graph_metrics._crawl_repo_iri is metrics.backends._crawl_repo_iri

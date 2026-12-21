@@ -1,4 +1,21 @@
-# Neo 4j
+# Neo4j (legacy, not part of the stack)
+
+Open Pulse no longer runs Neo4j: the crawler graph now lives in the SPARQL
+store, as the named graph `urn:pulse:graph:crawl` in the crawl vocabulary
+(see `docs/development/concepts/crawl-graph.md`). This standalone recipe is
+kept only to run the old Neo4j store on its own, as a baseline to benchmark
+the crawl graph against, and to read an existing Neo4j database during the
+migration (`scripts/migrate_neo4j_to_crawl_graph.py`).
+
+Run it as its own compose project so the main stack never adopts or
+removes it:
+
+```bash
+docker compose -p open-pulse-legacy --env-file .env up -d
+```
+
+To keep using an existing data directory from the old stack, point
+`NEO4J_DIR` at it (for example `<repo>/data/neo4j`).
 
 ## How to configure your .env file?
 

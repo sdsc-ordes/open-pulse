@@ -27,16 +27,13 @@ services:
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     group_add:
       - "${DOCKER_GID:-999}"
-    depends_on:
-      neo4j:
-        condition: service_healthy
     # Bind-mount the repo at the *same absolute path* as on the host so paths
     # in nested `docker compose` calls resolve identically inside and outside
     # the container. OPEN_PULSE_HOST_PATH must be set to the host repo root.
     working_dir: "${OPEN_PULSE_HOST_PATH:?OPEN_PULSE_HOST_PATH must be set to the absolute host path of the repo}"
     # Pull the deployment env (`infra/.env`) into the container's environment
     # so quests run inside the orchestrator can see CRAWLER_API_TOKEN,
-    # NEO4J_AUTH, SPARQL_AUTH, etc. without per-step plumbing. The
+    # SPARQL_AUTH, APPLIER_AUTH, etc. without per-step plumbing. The
     # tool/client `<repo>/.env` is intentionally not loaded here — it's for
     # running open-pulse against EXTERNAL infra, not for the in-stack CLI.
     env_file:

@@ -14,6 +14,7 @@ const sidebars = {
       label: "Concepts",
       items: [
         "concepts/graph-and-semantic-data",
+        "concepts/crawl-graph",
         "concepts/metadata-and-ontology",
         "concepts/metrics-and-chaoss"
       ]

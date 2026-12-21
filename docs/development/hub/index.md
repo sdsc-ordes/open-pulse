@@ -8,7 +8,8 @@ slug: /hub
 The Open Pulse Hub is the FastAPI dashboard and control plane shipped in
 the unified image (`open-pulse-hub` container, `--profile hub`). It is
 the main way humans interact with a deployment: every data plane the
-stack runs — Neo4j, the SPARQL store, OpenSearch, the GME indices — is
+stack runs — the SPARQL store (with the crawl graph), OpenSearch, the
+GME indices — is
 queryable from the browser, and all stack management goes through the
 same `open-pulse` CLI code path whether triggered from the Hub or from
 the host.
@@ -22,13 +23,13 @@ On the EPFL node the Hub is public at
 | Page | What it does |
 | ---- | ------------ |
 | **Overview** | Live status tiles per service, marquee with store counts, time-series charts sampled every minute (30-day retention). |
-| **Query console** | Four engines side by side — **SPARQL**, **Cypher**, **OpenSearch**, **DuckDB** — with a curated, research-focused example library, saved queries, and query history. DuckDB mounts `/data/` read-only, so CSV/Parquet/JSON files on disk are directly queryable. |
+| **Query console** | Three engines side by side — **SPARQL** (crawl graph included), **OpenSearch**, **DuckDB** — with a curated, research-focused example library, saved queries, and query history. DuckDB mounts `/data/` read-only, so CSV/Parquet/JSON files on disk are directly queryable. |
 | **CHAOSS metrics** | 35 community-health metrics per repository or per GrimoireLab project, each with the exact upstream queries it ran (full transparency), time series, and a public [REST API](../reference/chaoss-api.md). |
 | **Knowledge hub** | Entity pages for repos, people and organizations, resolved live from a dozen providers (GitHub, Zenodo, HuggingFace, ROR, Infoscience, OpenAlex, ORCID, …) with semantic search over the GME indices, collections, and a "wanted" backlog. |
 | **Projects** | Faceted SPARQL filtering (organization, license, language, discipline, …) → build a `projects.json` → apply it to GrimoireLab via the applier sidecar. |
 | **Quests** | Create, run and follow quest YAMLs — executed inside the `open-pulse-cli` container, with live log tailing. |
 | **Stack / Services** | Compose profile up/down, per-container start/stop/restart, log tailing. |
-| **Agent** | An LLM chat assistant with read-only tools over every store (SPARQL, Cypher, OpenSearch, DuckDB, GME search, CHAOSS, crawler, extractor). Auto-configures against EPFL RCP inference when `RCP_TOKEN` is set; bring-your-own key supported. |
+| **Agent** | An LLM chat assistant with read-only tools over every store (SPARQL, OpenSearch, DuckDB, GME search, CHAOSS, crawler, extractor). Auto-configures against EPFL RCP inference when `RCP_TOKEN` is set; bring-your-own key supported. |
 | **Resources** | Disk, RAM, CPU and Docker usage monitoring. |
 
 ## Authentication and roles

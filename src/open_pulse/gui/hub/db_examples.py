@@ -116,77 +116,91 @@ SPARQL: list[dict[str, str]] = [
 ]
 
 
-# ── Cypher (Neo4j) ───────────────────────────────────────────────────────
-# The crawler schema:
-#   Nodes: ``Repo`` (full_name, owner, name), ``User`` (login, name),
-#          ``Org`` (login, name).
-#   Edges (core, from the initial crawler): ``CONTRIBUTES_TO``, ``OWNS``,
-#          ``FORK_OF``, ``MEMBER_OF``, ``DEPENDS_ON``.
-#   Edges (PR-8 opt-ins, populated when ``crawl_issues`` / ``crawl_prs``
-#          are on at crawl time): ``FOLLOWS`` (User→User),
-#          ``STARRED`` / ``WATCHES`` (User→Repo), ``OPENED_ISSUE`` /
-#          ``OPENED_PR`` (User→Repo), ``COMMENTED_ON`` (User→Repo on
-#          issues + PRs), ``REVIEWED_PR`` (User→Repo).
-CYPHER: list[dict[str, str]] = [
+# ── SPARQL · crawl graph ─────────────────────────────────────────────────
+# The crawler's graph of accounts and repositories lives in the named graph
+# ``urn:pulse:graph:crawl``, in the crawl vocabulary (see
+# ``open_pulse.services.crawl_rdf``):
+#   Classes: ``crawl:UserAccount``, ``crawl:OrganizationAccount``,
+#            ``crawl:Resource``; values ``schema:name``, ``crawl:ownerHandle``,
+#            ``crawl:exploredAt``.
+#   Relations: ``crawl:contributesTo``, ``owns``, ``memberOf``, ``forkOf``,
+#            ``dependsOn``, plus the opt-ins ``follows``, ``starred``,
+#            ``watches``, ``openedIssueIn``, ``openedPullRequestIn``,
+#            ``commentedIn``, ``reviewedPullRequestIn``.
+# These chips used to be the Cypher (Neo4j) console's; they ask the same
+# questions of the crawl graph.
+SPARQL_CRAWL: list[dict[str, str]] = [
     {
-        "id": "cypher-epfl-top-starred",
+        "id": "sparql-crawl-overview",
+        "name": "Crawl graph at a glance",
+        "summary": "Accounts and resources in the crawl graph, by class.",
+        "body": "# The crawler's graph lives in one named graph. Classes:\n# crawl:UserAccount, crawl:OrganizationAccount, crawl:Resource.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?class (COUNT(DISTINCT ?node) AS ?n) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { ?node a ?class }\n}\nGROUP BY ?class ORDER BY DESC(?n)",
+    },
+    {
+        "id": "sparql-crawl-epfl-top-starred",
         "name": "Most successful EPFL repos",
         "summary": "EPFL-affiliated repositories ranked by in-graph stars.",
-        "body": "// \"Most successful\" EPFL software, by STARRED in-degree from crawled\n// users (raw GitHub stars aren't on the node — this is a corpus proxy).\n// EPFL is matched by the owning org's handle containing 'epfl'.\nMATCH (o:Org)-[:OWNS]->(r:Repo)\nWHERE toLower(o.login) CONTAINS 'epfl'\nOPTIONAL MATCH (r)<-[:STARRED]-(u:User)\nRETURN o.name AS org, r.full_name AS repo, count(DISTINCT u) AS stars\nORDER BY stars DESC, repo\nLIMIT 25",
+        "body": "# \"Most successful\" EPFL software, by how many crawled users starred it\n# (raw GitHub stars aren't in the crawl graph — this is a corpus proxy).\n# EPFL is matched by the owning organisation's URL containing 'epfl'.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?org (SAMPLE(?org_name) AS ?name) ?repo (COUNT(DISTINCT ?user) AS ?stars) WHERE {\n  GRAPH <urn:pulse:graph:crawl> {\n    ?org a crawl:OrganizationAccount ; crawl:owns ?repo .\n    FILTER(CONTAINS(LCASE(STR(?org)), \"epfl\"))\n    OPTIONAL { ?org schema:name ?org_name }\n    OPTIONAL { ?user crawl:starred ?repo }\n  }\n}\nGROUP BY ?org ?repo\nORDER BY DESC(?stars) ?repo\nLIMIT 25",
     },
     {
-        "id": "cypher-org-starred",
+        "id": "sparql-crawl-org-starred",
         "name": "Top repos in one organization",
-        "summary": "Most-starred repositories owned by a given GitHub org — swap the handle.",
-        "body": "// Change the handle to any organization. Its repos, ranked by\n// in-graph stars (STARRED edges from crawled users).\nMATCH (o:Org)-[:OWNS]->(r:Repo)\nWHERE o.login = 'https://github.com/epfLLM'\nOPTIONAL MATCH (r)<-[:STARRED]-(u:User)\nRETURN r.full_name AS repo, count(DISTINCT u) AS stars\nORDER BY stars DESC, repo\nLIMIT 25",
+        "summary": "Most-starred repositories owned by a given GitHub org — swap the IRI.",
+        "body": "# Change the IRI to any organisation. Its repos, ranked by in-graph\n# stars (crawl:starred edges from crawled users).\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?repo (COUNT(DISTINCT ?user) AS ?stars) WHERE {\n  VALUES ?org { <https://github.com/epfLLM> }\n  GRAPH <urn:pulse:graph:crawl> {\n    ?org crawl:owns ?repo .\n    OPTIONAL { ?user crawl:starred ?repo }\n  }\n}\nGROUP BY ?repo\nORDER BY DESC(?stars) ?repo\nLIMIT 25",
     },
     {
-        "id": "cypher-org-top-starred",
+        "id": "sparql-crawl-org-top-starred",
         "name": "Each org's flagship repo",
         "summary": "For every organization, its single most-starred repository.",
-        "body": "// One row per Org: its top repo by in-graph stars — a leaderboard of\n// flagship projects across all organizations in the corpus.\nMATCH (o:Org)-[:OWNS]->(r:Repo)\nOPTIONAL MATCH (r)<-[:STARRED]-(u:User)\nWITH o, r, count(DISTINCT u) AS stars\nORDER BY stars DESC\nWITH o, head(collect({repo: r.full_name, stars: stars})) AS top\nRETURN o.login AS org, o.name AS name, top.repo AS top_repo, top.stars AS stars\nORDER BY stars DESC, org\nLIMIT 25",
+        "body": "# One row per organisation: its top repo by in-graph stars — a\n# leaderboard of flagship projects. The inner query counts stars per\n# (org, repo); the middle one keeps each org's maximum; joining the two\n# on ?org and ?stars picks the repo that reaches it.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?org (SAMPLE(?org_name) AS ?name) (SAMPLE(?repo) AS ?top_repo) ?stars WHERE {\n  {\n    SELECT ?org (MAX(?n) AS ?stars) WHERE {\n      SELECT ?org ?repo (COUNT(DISTINCT ?user) AS ?n) WHERE {\n        GRAPH <urn:pulse:graph:crawl> {\n          ?org a crawl:OrganizationAccount ; crawl:owns ?repo .\n          OPTIONAL { ?user crawl:starred ?repo }\n        }\n      } GROUP BY ?org ?repo\n    } GROUP BY ?org\n  }\n  {\n    SELECT ?org ?repo (COUNT(DISTINCT ?user) AS ?stars) WHERE {\n      GRAPH <urn:pulse:graph:crawl> {\n        ?org a crawl:OrganizationAccount ; crawl:owns ?repo .\n        OPTIONAL { ?user crawl:starred ?repo }\n      }\n    } GROUP BY ?org ?repo\n  }\n  OPTIONAL { GRAPH <urn:pulse:graph:crawl> { ?org schema:name ?org_name } }\n}\nGROUP BY ?org ?stars\nORDER BY DESC(?stars) ?org\nLIMIT 25",
     },
     {
-        "id": "cypher-most-starred",
+        "id": "sparql-crawl-most-starred",
         "name": "Most-starred repos (overall)",
-        "summary": "Repositories ranked by STARRED in-degree across the whole corpus.",
-        "body": "// Community attention within the crawl, irrespective of owner.\nMATCH (r:Repo)<-[:STARRED]-(u:User)\nRETURN r.full_name AS repo, count(DISTINCT u) AS stars\nORDER BY stars DESC, repo\nLIMIT 25",
+        "summary": "Repositories ranked by how many crawled users starred them.",
+        "body": "# Community attention within the crawl, irrespective of owner.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?repo (COUNT(DISTINCT ?user) AS ?stars) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { ?user crawl:starred ?repo }\n}\nGROUP BY ?repo\nORDER BY DESC(?stars) ?repo\nLIMIT 25",
     },
     {
-        "id": "cypher-top-orgs",
+        "id": "sparql-crawl-top-orgs",
         "name": "Top orgs by repos owned",
-        "summary": "Most prolific GitHub organizations in the graph.",
-        "body": "MATCH (o:Org)-[:OWNS]->(r:Repo)\nRETURN o.login AS org, o.name AS name, count(r) AS repos\nORDER BY repos DESC, org\nLIMIT 25",
+        "summary": "Most prolific GitHub organizations in the crawl graph.",
+        "body": "# Organisation accounts ranked by the resources they own.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?org (SAMPLE(?org_name) AS ?name) (COUNT(DISTINCT ?repo) AS ?repos) WHERE {\n  GRAPH <urn:pulse:graph:crawl> {\n    ?org a crawl:OrganizationAccount ; crawl:owns ?repo .\n    OPTIONAL { ?org schema:name ?org_name }\n  }\n}\nGROUP BY ?org\nORDER BY DESC(?repos) ?org\nLIMIT 25",
     },
     {
-        "id": "cypher-repos-by-community",
+        "id": "sparql-crawl-repos-by-community",
         "name": "Repos with most contributors",
         "summary": "Where the largest contributor communities have gathered.",
-        "body": "MATCH (u:User)-[:CONTRIBUTES_TO]->(r:Repo)\nRETURN r.full_name AS repo, count(DISTINCT u) AS contributors\nORDER BY contributors DESC, repo\nLIMIT 25",
+        "body": "# Distinct contributing accounts per repository.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?repo (COUNT(DISTINCT ?user) AS ?contributors) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { ?user crawl:contributesTo ?repo }\n}\nGROUP BY ?repo\nORDER BY DESC(?contributors) ?repo\nLIMIT 25",
     },
     {
-        "id": "cypher-top-contributors",
+        "id": "sparql-crawl-top-contributors",
         "name": "Top contributors",
         "summary": "People who touch the most distinct repositories.",
-        "body": "// Distinct repos per user; bots ([bot]) excluded.\nMATCH (u:User)-[:CONTRIBUTES_TO]->(r:Repo)\nWHERE NOT u.login CONTAINS '[bot]'\nRETURN u.login AS login, u.name AS name, count(DISTINCT r) AS repos\nORDER BY repos DESC, login\nLIMIT 25",
+        "body": '# Distinct repos per user account; bots excluded: [bot] in the login,\n# percent-encoded as %5Bbot%5D in the account IRI.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?user (SAMPLE(?user_name) AS ?name) (COUNT(DISTINCT ?repo) AS ?repos) WHERE {\n  GRAPH <urn:pulse:graph:crawl> {\n    ?user a crawl:UserAccount ; crawl:contributesTo ?repo .\n    FILTER(!REGEX(STR(?user), "(\\\\[|%5B)bot(\\\\]|%5D)", "i"))\n    OPTIONAL { ?user schema:name ?user_name }\n  }\n}\nGROUP BY ?user\nORDER BY DESC(?repos) ?user\nLIMIT 25',
     },
     {
-        "id": "cypher-org-deps",
+        "id": "sparql-crawl-org-deps",
         "name": "Most-used dependencies in an org",
-        "summary": "What an organization's code relies on most (DEPENDS_ON). EPFL by default.",
-        "body": "// Across every repo the org owns, which dependencies recur most.\n// Swap the handle filter for any organization.\nMATCH (o:Org)-[:OWNS]->(r:Repo)-[:DEPENDS_ON]->(dep:Repo)\nWHERE toLower(o.login) CONTAINS 'epfl'\nRETURN dep.full_name AS dependency, count(DISTINCT r) AS used_by_repos\nORDER BY used_by_repos DESC, dependency\nLIMIT 25",
+        "summary": "What an organization's code relies on most (crawl:dependsOn). EPFL by default.",
+        "body": "# Across every repo the organisation owns, which dependencies recur most.\n# Swap the 'epfl' filter for any organisation.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?dependency (COUNT(DISTINCT ?repo) AS ?used_by_repos) WHERE {\n  GRAPH <urn:pulse:graph:crawl> {\n    ?org a crawl:OrganizationAccount ; crawl:owns ?repo .\n    ?repo crawl:dependsOn ?dependency .\n    FILTER(CONTAINS(LCASE(STR(?org)), \"epfl\"))\n  }\n}\nGROUP BY ?dependency\nORDER BY DESC(?used_by_repos) ?dependency\nLIMIT 25",
     },
     {
-        "id": "cypher-user-deps",
+        "id": "sparql-crawl-user-deps",
         "name": "A contributor's dependencies",
         "summary": "The dependency footprint of one person across the repos they contribute to.",
-        "body": "// Swap the login. Across every repo this user contributes to, which\n// dependencies show up most often — their effective tech stack.\nMATCH (u:User {login: 'https://github.com/hawkinsp'})-[:CONTRIBUTES_TO]->(r:Repo)-[:DEPENDS_ON]->(dep:Repo)\nRETURN dep.full_name AS dependency, count(DISTINCT r) AS in_repos\nORDER BY in_repos DESC, dependency\nLIMIT 25",
+        "body": "# Swap the account IRI. Across every repo this user contributes to, which\n# dependencies show up most often — their effective tech stack.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?dependency (COUNT(DISTINCT ?repo) AS ?in_repos) WHERE {\n  VALUES ?user { <https://github.com/hawkinsp> }\n  GRAPH <urn:pulse:graph:crawl> {\n    ?user crawl:contributesTo ?repo .\n    ?repo crawl:dependsOn ?dependency .\n  }\n}\nGROUP BY ?dependency\nORDER BY DESC(?in_repos) ?dependency\nLIMIT 25",
     },
     {
-        "id": "cypher-dependency-hot",
+        "id": "sparql-crawl-dependency-hot",
         "name": "Most-depended-on repos",
-        "summary": "Ecosystem hubs — repositories the most other repos DEPENDS_ON.",
-        "body": "MATCH (r:Repo)<-[:DEPENDS_ON]-(dependent:Repo)\nRETURN r.full_name AS dependency, count(DISTINCT dependent) AS dependents\nORDER BY dependents DESC, dependency\nLIMIT 25",
+        "summary": "Ecosystem hubs — repositories the most other repos depend on.",
+        "body": "# Inbound crawl:dependsOn edges per repository.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX schema: <http://schema.org/>\nSELECT ?dependency (COUNT(DISTINCT ?dependent) AS ?dependents) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { ?dependent crawl:dependsOn ?dependency }\n}\nGROUP BY ?dependency\nORDER BY DESC(?dependents) ?dependency\nLIMIT 25",
+    },
+    {
+        "id": "sparql-crawl-people",
+        "name": "Contributors as people",
+        "summary": "Crawled contributors joined to the extractor's schema:Person records (name, ORCID).",
+        "body": '# Joins the crawl graph to the extractor\'s people. A crawled GitHub\n# account matches a pulse:PlatformProfile by its username (case as\n# GitHub returns it); the profile points at the schema:Person.\nPREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?account ?person (SAMPLE(?person_name) AS ?name) (SAMPLE(?orcid_id) AS ?orcid)\n       (COUNT(DISTINCT ?repo) AS ?repos) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { ?account a crawl:UserAccount ; crawl:contributesTo ?repo . }\n  BIND(STRAFTER(STR(?account), "https://github.com/") AS ?login)\n  ?profile pulse:platform pulse:GitHub ;\n           pulse:platformUsername ?login ;\n           pulse:profileOf ?person .\n  OPTIONAL { ?person schema:name ?person_name }\n  OPTIONAL { ?person pulse:orcidIdentifier ?orcid_id }\n}\nGROUP BY ?account ?person\nORDER BY DESC(?repos) ?account\nLIMIT 25',
     },
 ]
 
@@ -472,11 +486,11 @@ def by_engine() -> dict[str, list[dict[str, Any]]]:
 
     DuckDB is intentionally excluded from the browser-facing list — the
     DuckDB backend route still exists (for advanced users hitting the API
-    directly), but the Databases console focuses on the three stores users
-    actually run queries against day-to-day: SPARQL, Cypher, OpenSearch.
+    directly), but the Databases console focuses on the stores users
+    actually run queries against day-to-day: SPARQL (the extractor's graphs
+    and the crawl graph) and OpenSearch.
     """
     return {
-        "sparql": SPARQL,
-        "cypher": CYPHER,
+        "sparql": SPARQL + SPARQL_CRAWL,
         "opensearch": OPENSEARCH,
     }

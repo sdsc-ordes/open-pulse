@@ -3,7 +3,7 @@
 When the hub shows a "not yet enriched" placeholder (or a Connected-
 on-GitHub item marked ``not yet indexed``), the visitor can click an
 Enrich button which calls this module. The crawler does a one-hop
-BFS into Neo4j; GME does a v2 extract that lands JSON-LD in the
+BFS into the crawl graph; GME does a v2 extract that lands JSON-LD in the
 SPARQL store + chunks in gme-qdrant. The two run independently — the
 hub fires them off and immediately returns the job IDs.
 """

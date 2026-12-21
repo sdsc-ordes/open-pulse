@@ -94,16 +94,11 @@ templates = Jinja2Templates(directory=str(_HERE / "templates"))
 _settings = get_settings()
 templates.env.globals["dashboards"] = [
     {
-        "name": "Neo4j",
-        "tech": "Graph",
-        "url": _settings.neo4j_browser_url,
-        "summary": "Community network — graph browser for the crawled repos.",
-    },
-    {
         "name": "Oxigraph",
         "tech": "RDF / SPARQL",
         "url": _settings.sparql_browser_url,
-        "summary": "Repository properties (licenses, languages, topics, …).",
+        "summary": "Repository properties and the crawl graph (accounts, "
+        "resources and how they connect).",
     },
     {
         "name": "OpenSearch",
@@ -138,7 +133,6 @@ templates.env.globals["api_docs"] = [
 # host:port without hardcoding ``localhost``. Each value already
 # accounts for ``HUB_PUBLIC_HOST`` via the compose interpolation, so a
 # future hostname change only needs the env var, never a template edit.
-templates.env.globals["neo4j_browser_url"] = _settings.neo4j_browser_url
 templates.env.globals["sparql_browser_url"] = _settings.sparql_browser_url
 templates.env.globals["opensearch_dashboards_url"] = _settings.opensearch_dashboards_url
 templates.env.globals["crawler_docs_url"] = _settings.crawler_docs_url
@@ -334,7 +328,6 @@ def databases_page(request: Request, _: None = Depends(require_auth)) -> HTMLRes
             # body carries no credentials.
             "default_sparql_user": settings.sparql_user,
             "default_opensearch_user": settings.opensearch_username,
-            "default_neo4j_user": settings.neo4j_user or "neo4j",
         },
     )
 
@@ -342,7 +335,7 @@ def databases_page(request: Request, _: None = Depends(require_auth)) -> HTMLRes
 @app.get("/agent", response_class=HTMLResponse)
 def agent_page(request: Request, _: None = Depends(require_auth)) -> HTMLResponse:
     """Agent chat — a full-page assistant with the read-only tool belt
-    (SPARQL / Cypher / OpenSearch / DuckDB), rendering markdown, code,
+    (SPARQL / OpenSearch / DuckDB), rendering markdown, code,
     images, Vega-Lite plots, and sandboxed HTML."""
     settings = get_settings()
     return templates.TemplateResponse(

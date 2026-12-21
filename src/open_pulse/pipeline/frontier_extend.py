@@ -4,7 +4,7 @@ Reads an existing crawler-graph.json (typically the output of a prior
 ``crawler`` step), computes the *frontier* — repos mentioned as dependents
 but never explored — and submits a fresh crawl seeded with those nodes.
 The resulting subgraph is merged back into the canonical graph file so
-downstream steps (neo4j_upload, metadata_extractor, sparql_upload) see a
+downstream steps (crawl_graph_upload, metadata_extractor, sparql_upload) see a
 graph that's exactly one ring wider.
 
 This is cheaper than re-running the full crawler with ``max_rounds++``:

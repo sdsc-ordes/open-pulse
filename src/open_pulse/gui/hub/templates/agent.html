@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Agent chat · Open Pulse{% endblock %}
 {% block heading %}Agent chat{% endblock %}
-{% block subheading %}Read-only tools across every store — SPARQL · Cypher · OpenSearch · DuckDB. Renders Markdown, code &amp; Vega-Lite. Type <span class="kbd">/</span> for commands.{% endblock %}
+{% block subheading %}Read-only tools across every store — SPARQL · OpenSearch · DuckDB. Renders Markdown, code &amp; Vega-Lite. Type <span class="kbd">/</span> for commands.{% endblock %}
 
 {% block content %}
 {# Rich-render stack: marked + DOMPurify (Markdown → safe HTML),
@@ -29,7 +29,7 @@
   })();
   window.OP_AGENT_DEFAULT_MODEL = {{ default_model | tojson }};
 </script>
-{# Register SPARQL + Cypher with highlight.js (neither ships in the common
+{# Register SPARQL with highlight.js (it doesn't ship in the common
    bundle) so the agent's tool-query blocks are colour-coded like the
    Databases console. SQL + JSON are already bundled. #}
 <script>
@@ -53,27 +53,6 @@
       { className: 'variable', begin: /[?$][A-Za-z_][\w]*/ },
       { className: 'symbol', begin: /<[^>\s]+>/ },
       { className: 'symbol', begin: /\b[A-Za-z_][\w-]*:[A-Za-z_][\w-]*/ },
-      hljs.QUOTE_STRING_MODE, hljs.APOS_STRING_MODE, hljs.C_NUMBER_MODE,
-    ],
-  }));
-  hljs.registerLanguage('cypher', () => ({
-    name: 'Cypher', case_insensitive: true,
-    keywords: {
-      keyword:
-        'MATCH OPTIONAL RETURN WHERE WITH UNWIND CREATE MERGE DELETE ' +
-        'DETACH SET REMOVE FOREACH CALL YIELD UNION ORDER BY ASC DESC ' +
-        'LIMIT SKIP DISTINCT AS IS NULL NOT AND OR XOR IN STARTS ENDS ' +
-        'CONTAINS CASE WHEN THEN ELSE END EXISTS ANY ALL NONE SINGLE',
-      built_in:
-        'count sum avg min max collect size length head tail last ' +
-        'toString toInteger toFloat toLower toUpper trim split replace ' +
-        'coalesce labels type id keys properties nodes relationships',
-      literal: 'true false null TRUE FALSE NULL',
-    },
-    contains: [
-      hljs.C_LINE_COMMENT_MODE, hljs.C_BLOCK_COMMENT_MODE,
-      { className: 'symbol', begin: /:[A-Za-z_][\w]*/ },
-      { className: 'variable', begin: /\$[A-Za-z_][\w]*/ },
       hljs.QUOTE_STRING_MODE, hljs.APOS_STRING_MODE, hljs.C_NUMBER_MODE,
     ],
   }));
@@ -203,7 +182,7 @@
           <template x-for="ex in [
             'Top 10 GitHub repo owners by repo count — query DuckDB and show a Vega-Lite bar chart.',
             'Plot monthly commit activity across all repos from OpenSearch as a Vega-Lite line chart.',
-            'Use Cypher to find the 5 repos with the most contributors, then summarise.',
+            'Use SPARQL over the crawl graph to find the 5 repos with the most contributors, then summarise.',
             'How many SPARQL triples describe software licenses? Break it down.'
           ]" :key="ex">
             <button class="agent-example" @click="loadExample(ex)" x-text="ex"></button>

@@ -57,12 +57,12 @@ standard `/var/run/docker.sock`.
 
 | Path | Purpose |
 | --- | --- |
-| `/` | Live stat cards · service tiles · quick links to Neo4j / SPARQL / crawler / GME / Kibiter |
+| `/` | Live stat cards · service tiles · quick links to SPARQL / crawler / GME / Kibiter |
 | `/stack` | Bring profiles up / down via `open-pulse deploy …` over the socket |
 | `/services` | Inspect, start / stop / restart, tail container logs |
 | `/pipeline` | Discover quest YAMLs and run `open-pulse quest run` |
 | `/projects` | Query SPARQL → preview → POST projects.json to the applier |
-| `/databases` | DuckDB · SPARQL · Cypher consoles, saved queries in SQLite |
+| `/databases` | DuckDB · SPARQL · OpenSearch consoles, saved queries in SQLite |
 | `/logs` | Per-container log tail with auto-refresh |
 
 A right-to-left marquee polls `/api/stats/` every 10s.
@@ -93,6 +93,5 @@ The hub reaches the rest of the stack by service name on the compose network:
 | Env var | Default | What it points at |
 | --- | --- | --- |
 | `HUB_APPLIER_URL` | `http://projects-applier:8000` | grimoire applier sidecar |
-| `HUB_SPARQL_URL` | `http://sparql-proxy:7878` | SPARQL store |
-| `HUB_NEO4J_URL` | `bolt://neo4j:7687` | Neo4j Bolt |
+| `HUB_SPARQL_URL` | `http://sparql-proxy:7878` | SPARQL store (also holds the crawl graph) |
 | `HUB_KIBITER_URL` | `http://localhost:7508` | GrimoireLab Kibiter (rendered on the home tile) |

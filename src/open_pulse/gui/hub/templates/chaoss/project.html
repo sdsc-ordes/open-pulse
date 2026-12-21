@@ -5,7 +5,7 @@
   Community-health metrics aggregated across the GrimoireLab project
   <span class="mono">{{ project }}</span> — <strong>{{ repo_count }}</strong>
   repositories, computed over the last
-  <span x-text="window"></span> days against Neo4j / SPARQL / OpenSearch.
+  <span x-text="window"></span> days against SPARQL (metadata + crawl graph) / OpenSearch.
   <a href="/api/v1/metrics/chaoss/projects/{{ project }}/metrics"
      target="_blank" rel="noopener">JSON ↗</a>
 {% endblock %}

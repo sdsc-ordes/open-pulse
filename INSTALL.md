@@ -104,8 +104,7 @@ Ask the operator; default to the smallest set that covers the goal.
 
 | Profile | Services | Needs from the operator |
 |---|---|---|
-| *(always)* | Neo4j | — |
-| `sparql` | Oxigraph + authenticating proxy (run it with `hub`) | — |
+| `sparql` | Oxigraph + authenticating proxy; holds the crawl graph and the extractor output, so every pipeline needs it (run it with `hub`) | — |
 | `hub` | Dashboard / control plane | — |
 | `crawler` | Crawler API | GitHub token; registry login |
 | `extractor` | Metadata extractor, Qdrant, Selenium | GitHub token; one LLM key; registry login |
@@ -156,8 +155,6 @@ space; all persistent state lives there.
 Run only the lines for the profiles chosen in step 2.
 
 ```bash
-# always
-set_env NEO4J_AUTH "neo4j/$(gen)"
 # hub
 set_env HUB_AUTH        "$(gen)"
 set_env HUB_AUTH_READER "$(gen)"          # read-only password for dashboards / cron
@@ -213,25 +210,24 @@ read with `set_env NAME "$(cat /path/to/file)"` — not through chat.
 
 ### 3.4 Ports
 
-Defaults: Neo4j 7474/7687, hub 9090, SPARQL proxy 7878, crawler 8000, extractor
+Defaults: hub 9090, SPARQL proxy 7878, crawler 8000, extractor
 1234, Portainer 7508, applier 1235. GrimoireLab fixes 7508 (nginx), 5601
 (Dashboards), 9200/9600 (OpenSearch). Change the configurable ones if they
 collide with something on the host:
 
 ```bash
-set_env NEO4J_HTTP_PORT 7503;  set_env NEO4J_BOLT_PORT 7504
 set_env SPARQL_PROXY_PORT 7502; set_env HUB_PORT 7507
 set_env PORTAINER_PORT 7509      # required if GrimoireLab is enabled (7508 clash)
 ```
 
 If users reach the host by name or IP rather than `localhost`, set
-`HUB_PUBLIC_HOST` to it; set `HUB_NEO4J_BROWSER_URL` / `HUB_SPARQL_BROWSER_URL`
-by hand when the ports were remapped.
+`HUB_PUBLIC_HOST` to it; set `HUB_SPARQL_BROWSER_URL` (and the other
+`HUB_*_URL` overrides) by hand when the ports were remapped.
 
 ### 3.5 Sizing (optional)
 
 Every service has `<SERVICE>_MEM_LIMIT` and `<SERVICE>_CPUS`. The ones that
-matter: `NEO4J_HEAP` (≤ half of `NEO4J_MEM_LIMIT`), `NEO4J_PAGECACHE`,
+matter: `OXIGRAPH_MEM_LIMIT` (1g default; raise it as the graphs grow),
 `EXTRACTOR_MEM_LIMIT` (4g default, 6g for large repositories),
 `HUB_MEM_LIMIT` (512m default, 2g for production).
 
@@ -239,7 +235,7 @@ matter: `NEO4J_HEAP` (≤ half of `NEO4J_MEM_LIMIT`), `NEO4J_PAGECACHE`,
 
 | Image | Anonymous pull | How to get it |
 |---|---|---|
-| `neo4j`, `oxigraph`, `caddy`, `qdrant`, `selenium`, `postgres`, `mariadb`, `valkey`, `opensearch*`, `grimoirelab/*`, `portainer` | yes | pulled automatically |
+| `oxigraph`, `caddy`, `qdrant`, `selenium`, `postgres`, `mariadb`, `valkey`, `opensearch*`, `grimoirelab/*`, `portainer` | yes | pulled automatically |
 | `ghcr.io/sdsc-ordes/open-pulse-applier`, `ghcr.io/sdsc-ordes/gimie-api` | yes | pulled automatically |
 | `ghcr.io/sdsc-ordes/open-pulse` (hub + orchestrator) | **no** | registry login, **or** load the release archive, **or** build (path A) |
 | `ghcr.io/sdsc-ordes/open-pulse-crawler` | **no** | registry login |
@@ -372,10 +368,10 @@ protected only by the credentials from step 3.
 
 ```bash
 opc ps                                              # every service Up / healthy
-docker inspect -f '{{.State.Health.Status}}' neo4j-open-pulse
+docker inspect -f '{{.State.Health.Status}}' sparql-proxy-open-pulse
 curl -fsS -o /dev/null -w '%{http_code}\n' "http://localhost:${HUB_PORT:-9090}/healthz"
 curl -fsS -o /dev/null -w '%{http_code}\n' "http://localhost:${SPARQL_PROXY_PORT:-7878}/healthz"
-docker logs --since 10m neo4j-open-pulse 2>&1 | grep -iE 'error|warn' | tail
+docker logs --since 10m oxigraph-open-pulse 2>&1 | grep -iE 'error|warn' | tail
 ```
 
 Expected: `healthy`, `200`, `200`. Then open the hub at
@@ -406,19 +402,19 @@ cp config/quest.example.yml data/quests/quest.first.yml     # then edit seeds
 
 ```bash
 # Backup that works without sudo (data dirs are owned by container uids)
-docker stop neo4j-open-pulse
-docker run --rm -v "$OP_ROOT/data/neo4j:/s:ro" -v "/backups/neo4j-$(date +%F):/d" \
+docker stop oxigraph-open-pulse
+docker run --rm -v "$OP_ROOT/data/oxigraph:/s:ro" -v "/backups/oxigraph-$(date +%F):/d" \
   alpine sh -c 'cp -a /s/. /d/ && sync'
-docker start neo4j-open-pulse
+docker start oxigraph-open-pulse
 ```
 
-**Before a database image upgrade** (Neo4j, Oxigraph, MariaDB, OpenSearch) take
+**Before a database image upgrade** (Oxigraph, MariaDB, OpenSearch) take
 that backup first and keep it untouched. Store upgrades are one-way: once the
 new version has opened the data, the old version cannot.
 
 **Rotating a password:** change it in the service first where the service
-stores it (Neo4j: `ALTER CURRENT USER SET PASSWORD`; SPARQL: rerun
-`scripts/fix-data-perms.sh --sparql-users` after editing `SPARQL_AUTH`), then
+stores it (SPARQL: rerun `scripts/fix-data-perms.sh --sparql-users` after
+editing `SPARQL_AUTH`), then
 update `infra/.env`, then `opc up -d`.
 
 ## Portainer instead of the command line
@@ -440,7 +436,7 @@ project only. Before running `up` on a host that already has Open Pulse
 containers:
 
 ```bash
-docker inspect neo4j-open-pulse -f \
+docker inspect oxigraph-open-pulse -f \
   '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.project.working_dir"}}'
 ```
 
@@ -448,6 +444,22 @@ docker inspect neo4j-open-pulse -f \
   Keep using it from the same directory.
 - `open-pulse` → created by `scripts/op deploy up`. Keep using the wrapper, or
   add `-p open-pulse` to the `opc` function.
+
+### Hosts that ran Neo4j
+
+Releases before the crawl graph kept the crawler's graph in a `neo4j`
+service. It is gone from the stack; the crawler graph now lives in Oxigraph
+as the named graph `urn:pulse:graph:crawl`. To keep what the old Neo4j held,
+migrate it once, while the old container still runs:
+
+```bash
+uv run --with neo4j scripts/migrate_neo4j_to_crawl_graph.py --help
+```
+
+After the upgrade, `up` no longer manages `neo4j-open-pulse`: stop it and keep
+its data directory, or run it on its own from `infra/services/neo4j/` (as a
+separate compose project) if you still need it. Do not use `--remove-orphans`
+until you have decided.
 - `scripts/op deploy` picks up whichever of the two exists. Force a name with
   `OPEN_PULSE_COMPOSE_PROJECT`.
 

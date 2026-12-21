@@ -1,6 +1,6 @@
 /* Tree-aware table renderer.
  *
- * Shared by any page that needs to render a SPARQL/Cypher result set —
+ * Shared by any page that needs to render a SPARQL/DuckDB result set —
  * the Databases console uses it, Projects uses it. Provides:
  *
  *   - nested-table rendering for array-of-object cells

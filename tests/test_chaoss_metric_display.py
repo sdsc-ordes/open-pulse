@@ -142,11 +142,11 @@ def test_technical_fork_label_names_github_when_sparql_answers(
     assert result.secondary.startswith(f"GitHub-reported: {result.value}")
 
 
-def test_technical_fork_label_names_the_graph_on_neo4j_fallback(
+def test_technical_fork_label_names_the_graph_on_crawl_graph_fallback(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """No ``pulse:githubRepoForks`` triple → the headline is the Neo4j
-    observed-fork count and must not be labelled GitHub-reported."""
+    """No ``pulse:githubRepoForks`` triple → the headline is the crawl
+    graph's observed-fork count and must not be labelled GitHub-reported."""
 
     def no_fork_triple(fake: FakeBackends) -> None:
         answer = fake.sparql_select
@@ -284,22 +284,24 @@ def _lit(value: Any) -> dict[str, str]:
     return {"type": "literal", "value": str(value)}
 
 
+_CRAWL_GRAPH = "urn:pulse:graph:crawl"
+
+
 def _graph_answers(
-    fake: FakeBackends, *, sparql: Any = None, neo4j: Any = None
+    fake: FakeBackends, *, sparql: Any = None, crawl: Any = None
 ) -> None:
-    """Replace what the fake SPARQL / Neo4j stores answer. Each callable
-    takes the query text and returns rows, or ``None`` to keep the canned
+    """Replace what the fake SPARQL store answers: ``crawl`` for queries
+    over the crawl graph, ``sparql`` for the others. Each callable takes
+    the query text and returns rows, or ``None`` to keep the canned
     answer."""
-    for name, override in (("sparql_select", sparql), ("neo4j_run", neo4j)):
-        if override is None:
-            continue
-        canned = getattr(fake, name)
+    canned = fake.sparql_select
 
-        def answer(query: str, *args: Any, _o: Any = override, _c: Any = canned) -> Any:
-            rows = _o(query)
-            return _c(query, *args) if rows is None else rows
+    def answer(query: str) -> Any:
+        override = crawl if _CRAWL_GRAPH in query else sparql
+        rows = None if override is None else override(query)
+        return canned(query) if rows is None else rows
 
-        setattr(fake, name, answer)
+    fake.sparql_select = answer  # type: ignore[method-assign]
 
 
 @pytest.mark.parametrize(
@@ -331,22 +333,22 @@ def test_project_popularity_recipe_selects_like_the_metric(
     }
     names = [f"https://github.com/dep/repo-{i}" for i in range(dependents)]
 
-    def neo4j(cypher: str) -> list[dict[str, Any]]:
-        if "count(DISTINCT dep) AS n" in cypher:
-            return [{"n": dependents}]
-        return [{"dependent": n} for n in names]
+    def crawl(query: str) -> list[dict[str, Any]]:
+        if "COUNT(DISTINCT ?dependent)" in query:
+            return [{"n": _lit(dependents)}]
+        return [{"dependent": {"type": "uri", "value": n}} for n in names]
 
     result = _run(
         "project_popularity",
         "data",
         monkeypatch,
         tmp_path,
-        lambda fake: _graph_answers(fake, sparql=lambda q: [binding], neo4j=neo4j),
+        lambda fake: _graph_answers(fake, sparql=lambda q: [binding], crawl=crawl),
     )
     assert (result.value, result.label) == (headline, label)
 
-    # The console answers SPARQL / Cypher with positional rows; an unbound
-    # OPTIONAL variable is null.
+    # The console answers SPARQL with positional rows; an unbound OPTIONAL
+    # variable is null.
     replies = [
         {"rows": [[binding.get(v, {}).get("value") for v in ("stars", "forks")]]},
         {"rows": [[n] for n in names]},
@@ -408,7 +410,7 @@ def test_technical_fork_recipe_selects_like_the_metric(
         lambda fake: _graph_answers(
             fake,
             sparql=lambda q: rows,
-            neo4j=lambda c: [{"observed_forks": in_graph}],
+            crawl=lambda q: [{"observed_forks": _lit(in_graph)}],
         ),
     )
     assert result.value == headline

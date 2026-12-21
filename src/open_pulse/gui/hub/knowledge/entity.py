@@ -40,7 +40,7 @@ class Fact:
     source: str = ""
     """Provenance tag driving a small source chip in the UI:
     ``"rdf"`` (SPARQL / Oxigraph), ``"index"`` (GME payload via Qdrant),
-    ``"graph"`` (Neo4j). Empty for synthetic / audit facts."""
+    ``"graph"`` (the crawl graph). Empty for synthetic / audit facts."""
 
     sources: tuple[str, ...] = ()
     """All stores that corroborate this exact fact (same label + value),
@@ -56,8 +56,8 @@ class Neighbour:
 
     ``hub_url`` is the in-hub link if the neighbour's identifier maps
     to a known host; otherwise the renderer just shows the label.
-    ``kind`` is the neighbour's node label in Neo4j (``Repo``, ``User``,
-    ``Org``, …) so the template can pick an icon / source tag.
+    ``kind`` is the neighbour's node kind in the crawl graph (``Repo``,
+    ``User``, ``Org``, …) so the template can pick an icon / source tag.
     """
 
     label: str
@@ -69,7 +69,7 @@ class Neighbour:
 
     sources: tuple[str, ...] = ()
     """All graph stores that assert this same edge (same relation +
-    label), in first-seen order — e.g. ``("Neo4j", "RDF")`` when both the
+    label), in first-seen order — e.g. ``("Crawl", "RDF")`` when both the
     crawl graph and the RDF store agree. Set by the harmonising merge in
     :func:`resolvers.base.build_entity`; when empty the renderer falls
     back to the single ``source_type`` tag above."""
@@ -80,16 +80,16 @@ class Neighbour:
     ``works`` (cited publications) or ``other``. Set by the merge so the
     template can group related edges instead of showing one flat list."""
 
-    neo4j_rel: str = ""
-    """Raw Neo4j relationship type (``CONTRIBUTES_TO``, ``OWNS``, …) behind
-    this edge, shown as the tooltip on the Neo4j provenance chip."""
+    crawl_rel: str = ""
+    """Crawl-graph relation behind this edge (``CONTRIBUTES_TO``, ``OWNS``,
+    …), shown as the tooltip on the crawl provenance chip."""
 
     rdf_predicate: str = ""
     """RDF property qname (``schema:author``, ``ownedBy``, …) behind this
     edge, shown as the tooltip on the RDF provenance chip."""
 
     orcid_url: str = ""
-    """ORCID iD of this person when the identity bridge matched a Neo4j
+    """ORCID iD of this person when the identity bridge matched a crawl-graph
     contributor (github) to an RDF author (ORCID) — rendered as an extra
     ORCID logo-link beside the name. Set by ``knowledge.identity``."""
 
@@ -228,7 +228,7 @@ class Entity:
     """Headline metadata: license, language, last update, ..."""
 
     neighbours: list[Neighbour] = field(default_factory=list)
-    """1-hop edges from Neo4j / SPARQL."""
+    """1-hop edges from the crawl graph / SPARQL."""
 
     mentions: list[Mention] = field(default_factory=list)
     """Retrieved chunks from gme-qdrant."""
@@ -242,7 +242,7 @@ class Entity:
     """LLM-generated summary. Empty when no agent is configured."""
 
     sources: list[Fact] = field(default_factory=list)
-    """Which stores answered (sparql / neo4j / qdrant / agent)."""
+    """Which stores answered (sparql / crawl graph / qdrant / agent)."""
 
     enriched: bool = True
     """False for resolver stubs — flips on the "not enriched yet" notice."""

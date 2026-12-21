@@ -106,10 +106,10 @@ A high-level orientation; the authoritative map is
 | `src/open_pulse/`                   | Python package: CLI, orchestrator, command groups, service clients, hub.                         |
 | `src/open_pulse/cli.py`             | Typer entry point that mounts the `deploy`, `quest`, `services`, `gui`, `health` command groups. |
 | `src/open_pulse/orchestrator.py`    | Sequential quest orchestrator with checkpoint/resume.                                            |
-| `src/open_pulse/services/`          | Tech-agnostic service clients (Neo4j, sparql_store, crawler, metadata_extractor, …).             |
+| `src/open_pulse/services/`          | Tech-agnostic service clients (sparql_store, crawl graph, crawler, metadata_extractor, …).       |
 | `src/open_pulse/gui/hub/`           | FastAPI control-plane dashboard.                                                                 |
 | `infra/open-pulse-stack/`           | `docker-compose.yml` + overlays (`cli`, `grimoirelab`) and GrimoireLab assets.                   |
-| `infra/services/`                   | Single-service deployment references (Neo4j, Oxigraph, sparql-proxy, …).                         |
+| `infra/services/`                   | Single-service deployment references (Oxigraph, sparql-proxy, legacy Neo4j baseline, …).         |
 | `tools/images/Dockerfile-open-pulse`| The unified image used as cli / orchestrator / hub.                                              |
 | `docs/development/`                 | This development documentation (Markdown).                                                       |
 | `docs/general/`                     | General documentation (Markdown).                                                                |

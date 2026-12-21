@@ -24,15 +24,10 @@ by direct URL, not just a missing link:
 | Surface | Reader | Admin |
 | --- | --- | --- |
 | Knowledge pages (Hub, Sources, entity pages), CHAOSS metrics | ✅ | ✅ |
-| Query consoles — SPARQL / Cypher / OpenSearch / DuckDB | read-only | read + write |
-| Cypher write (`CREATE` / `MERGE` / `DELETE` / `SET`) | ✗ 403 (read transaction) | ✅ |
+| Query consoles — SPARQL / OpenSearch / DuckDB | read-only | read + write |
 | Operator pages — Status, Services, Logs, Resources, Stack, Quests, Projects | ✗ 403 | ✅ |
 | Settings | viewer panel (RDF graph + backup) | full |
 | Landing page | Hub (catalog) | Overview (metrics) |
-
-The Cypher console runs a reader's statement inside a Neo4j **read
-transaction**, so write clauses are rejected server-side while admins keep
-the full console.
 
 ## Reader credentials for direct store access
 
@@ -44,7 +39,6 @@ each has its own read-only credential where the engine supports one.
 | **Hub** (CHAOSS metrics, knowledge/search API, `/chaoss`) | `HUB_PORT` (7507) | `HUB_AUTH_READER` — password only, any username |
 | **SPARQL / Oxigraph** (Caddy proxy) | `SPARQL_PROXY_PORT` (7502) `/query`, or `/sparql/` on 443 | `SPARQL_READER_AUTH` = `reader/<password>` **or any Hub reader token** (the proxy delegates read-auth to the Hub); reads allowed, `/update` denied |
 | **OpenSearch** | `:9200` | user `openpulse_reader`, role `openpulse_reader` — read + monitor + mappings, no writes ([provisioning](#opensearch-reader-role)) |
-| **Neo4j** | Bolt `:7687` | — none. Community Edition has a single user and no role-based access. |
 
 A Hub reader credential is either the shared env value `HUB_AUTH_READER`, or a
 **managed reader token** — one of many labelled, individually revocable tokens
@@ -52,6 +46,13 @@ minted in **Admin → Users**, each with its own activity log. Either works
 anywhere a reader is accepted (password only, any username). Because the
 SPARQL proxy delegates read-auth to the Hub, a reader token also works
 **directly** at the SPARQL `/query` endpoint — not only through the Hub API.
+A token limited to a list of named graphs sees the crawl graph
+(`urn:pulse:graph:crawl`) only when that graph is in its list. Without it,
+the entity pages' neighbour and community panels stay empty for that token,
+the home top lists are empty, and the CHAOSS metrics that count crawl
+relations report *unavailable* rather than zero. Graph IRIs in a scope must
+be `http(s)://` or `urn:` IRIs; a scope whose entries are all invalid grants
+no graph, never full access.
 See [CHAOSS Metrics API](./chaoss-api.md). Client `.env` form:
 
 ```dotenv

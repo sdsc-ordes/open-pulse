@@ -1,13 +1,13 @@
 """github.com resolver — repos / users / orgs.
 
 GitHub is the densest data source: every crawled repository is a node
-in Neo4j, a ``schema:SoftwareSourceCode`` in Oxigraph once the
+in the crawl graph, a ``schema:SoftwareSourceCode`` in Oxigraph once the
 metadata extractor has run, and a chunked document in the
 ``github_repos`` Qdrant collection (which carries ``entity_id`` /
 ``repo_id`` as the ``owner/repo`` slug — the match key, not the URL).
 
 Single-segment paths (``github.com/<login>``) are *also* known to
-Neo4j as ``User`` or ``Org`` nodes — we pull the org/user profile
+the crawl graph as user or organisation accounts — we pull the org/user profile
 into the page so visitors landing there from a contributor click
 see a meaningful summary instead of a bare "we know nothing" page.
 """
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from ..entity import Entity, Fact
 from ..normalize import HubRef
-from ..stores import neo4j_user_org_profile
+from ..crawl_graph import user_org_profile
 from . import base
 
 _COLLECTIONS = ["github_repos"]
@@ -55,9 +55,9 @@ def resolve(ref: HubRef, *, on_status=None) -> Entity | None:
         entity.title = slug
 
     if len(parts) == 1:
-        # Single-segment github URL → user or org. Pull the Neo4j
+        # Single-segment github URL → user or org. Pull the crawl-graph
         # profile to promote name + repo / member counts. If neither
-        # Neo4j nor build_entity returned anything, return None so
+        # the crawl graph nor build_entity returned anything, return None so
         # the route queues into the wanted list.
         entity = _enrich_user_or_org(slug, entity)
 
@@ -65,21 +65,21 @@ def resolve(ref: HubRef, *, on_status=None) -> Entity | None:
 
 
 def _enrich_user_or_org(login: str, entity: Entity | None) -> Entity | None:
-    """Promote the Neo4j ``User`` / ``Org`` profile onto the entity.
+    """Promote the crawl graph's user / org account profile onto the entity.
 
     Called for single-segment github URLs. When the login isn't in
-    Neo4j either (and ``entity`` came back None), the caller queues
+    the crawl graph either (and ``entity`` came back None), the caller queues
     the URL in the wanted list as usual.
     """
-    profile = neo4j_user_org_profile(login)
+    profile = user_org_profile(login)
     if profile is None:
         return entity
 
     if entity is None:
-        # Build a minimal entity from Neo4j alone. ``build_entity``
+        # Build a minimal entity from the crawl graph alone. ``build_entity``
         # already attached graph neighbours when it ran — if it
-        # returned None, neighbours_from_neo4j must have been empty,
-        # meaning Neo4j has the node but no edges. Render anyway.
+        # returned None, neighbours_from_crawl_graph must have been empty,
+        # meaning the crawl graph has the node but no edges. Render anyway.
 
         canonical = f"https://github.com/{login}"
         entity = Entity(
@@ -93,7 +93,7 @@ def _enrich_user_or_org(login: str, entity: Entity | None) -> Entity | None:
             enriched=True,
         )
 
-    # Title: prefer the Neo4j ``name`` when it's meaningful, else the
+    # Title: prefer the crawl graph's ``name`` when it's meaningful, else the
     # login. Users frequently have empty names so we accept either.
     if profile["name"]:
         entity.title = profile["name"]
@@ -104,7 +104,7 @@ def _enrich_user_or_org(login: str, entity: Entity | None) -> Entity | None:
 
     extra: list[Fact] = []
     # Order matches the headline list in _entity_body.html so the
-    # tiles show up at the top of the page. All sourced from Neo4j.
+    # tiles show up at the top of the page. All sourced from the crawl graph.
     if profile["kind"] == "Org":
         if profile["owned_repos"]:
             extra.append(
@@ -155,15 +155,15 @@ def _enrich_user_or_org(login: str, entity: Entity | None) -> Entity | None:
             )
         )
 
-    # Front-load the Neo4j tiles so they take the headline slot.
+    # Front-load the crawl-graph tiles so they take the headline slot.
     entity.facts = extra + list(entity.facts)
     return entity
 
 
-def _kind_label(neo4j_kind: str) -> str:
-    if neo4j_kind == "Org":
+def _kind_label(kind: str) -> str:
+    if kind == "Org":
         return "GitHub organization"
-    if neo4j_kind == "User":
+    if kind == "User":
         return "GitHub user"
     return "GitHub user or organization"
 

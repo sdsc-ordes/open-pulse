@@ -25,7 +25,6 @@
    "GrimoireLab"
   ],
   "contributors": [
-   "Neo4j",
    "SPARQL",
    "GrimoireLab"
   ],
@@ -91,7 +90,6 @@
    "GrimoireLab"
   ],
   "project_popularity": [
-   "Neo4j",
    "SPARQL"
   ],
   "release_frequency": [
@@ -101,7 +99,6 @@
    "GrimoireLab"
   ],
   "technical_fork": [
-   "Neo4j",
    "SPARQL"
   ],
   "test_coverage": [
@@ -109,7 +106,7 @@
    "GitHub index"
   ],
   "upstream_dependencies": [
-   "Neo4j"
+   "SPARQL"
   ]
  },
  "order": [
@@ -152,11 +149,9 @@
  "source_blurb": {
   "GitHub index": "Repository metadata from the crawler's GitHub index (DuckDB).",
   "GrimoireLab": "Aggregations over the GrimoireLab git / GitHub enriched indices in OpenSearch.",
-  "Neo4j": "Property-graph queries (Cypher) over the crawler's repo / user / org graph.",
-  "SPARQL": "RDF queries against the Oxigraph triple store (schema.org + the OpenPulse ontology)."
+  "SPARQL": "RDF queries against the Oxigraph triple store: the extractor's metadata (schema.org + the OpenPulse ontology) and the crawler's graph of repositories, users and organisations (the crawl graph)."
  },
  "source_columns": [
-  "Neo4j",
   "SPARQL",
   "GrimoireLab",
   "GitHub index"
@@ -299,7 +294,7 @@
    "chaoss_level": "Level 0 · Must-have",
    "chaoss_url": "https://chaoss.community/kb/metric-contributors/",
    "compute": "_metric_contributors",
-   "description": "Distinct people who contributed to the repository. Computed against all three stores so the page exposes both the windowed view (OpenSearch / SPARQL) and the all-time graph view (Neo4j).",
+   "description": "Distinct people who contributed to the repository. Computed against all three stores so the page exposes both the windowed view (OpenSearch / SPARQL) and the all-time view of the crawl graph.",
    "is_time_based": true,
    "name": "Contributors",
    "question": "Is there a community at all?",
@@ -635,7 +630,7 @@
    "chaoss_level": "Level 0 · Implemented",
    "chaoss_url": "https://chaoss.community/kb/metric-project-popularity/",
    "compute": "_metric_project_popularity",
-   "description": "Composite snapshot: stars + forks from the SPARQL store, and *dependents* from inbound DEPENDS_ON edges in Neo4j — i.e. other repositories that list this one in their package manifest.",
+   "description": "Composite snapshot: stars + forks from the SPARQL store, and *dependents* from inbound dependsOn edges in the crawl graph — i.e. other repositories that list this one in their package manifest.",
    "is_time_based": false,
    "name": "Project Popularity",
    "question": "How visible is the project?",
@@ -683,7 +678,7 @@
    "chaoss_level": "Level 0 · Must-have",
    "chaoss_url": "https://chaoss.community/kb/metric-technical-fork/",
    "compute": "_metric_technical_fork",
-   "description": "Total fork count. The GitHub-reported number comes from SPARQL (latest crawl). Neo4j gives the in-graph count — the subset of those forks the crawler has actually walked.",
+   "description": "Total fork count. The GitHub-reported number comes from SPARQL (latest crawl). The crawl graph gives the in-graph count — the subset of those forks the crawler has actually walked.",
    "is_time_based": false,
    "name": "Technical Fork",
    "question": "How often is the project being reused / developed from?",
@@ -715,7 +710,7 @@
    "chaoss_level": "Level 0 · Implemented",
    "chaoss_url": "https://chaoss.community/kb/metric-upstream-code-dependencies/",
    "compute": "_metric_upstream_dependencies",
-   "description": "Count of distinct upstream repositories this project depends on, resolved from its dependency manifests into the Neo4j `DEPENDS_ON` graph.",
+   "description": "Count of distinct upstream repositories this project depends on, resolved from its dependency manifests into the crawl graph's `crawl:dependsOn` edges.",
    "is_time_based": false,
    "name": "Upstream Code Dependencies",
    "question": "What does this project build on?",

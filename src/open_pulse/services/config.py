@@ -4,7 +4,7 @@ The default endpoints adapt to where the CLI is running:
 
 * When the marker env var ``OPEN_PULSE_RUNNING_IN_CLI_CONTAINER=1`` is set
   (the case inside the ``open-pulse-cli`` container), defaults point at the
-  compose-network service names (``crawler``, ``neo4j``, ``sparql-proxy``,
+  compose-network service names (``crawler``, ``sparql-proxy``,
   ``extractor``). Quests written for in-container execution can therefore
   omit the ``services:`` block entirely.
 
@@ -29,8 +29,6 @@ def _default(in_cli: str, host: str) -> str:
     return in_cli if _IN_CLI_CONTAINER else host
 
 
-DEFAULT_NEO4J_HTTP_ENDPOINT = _default("http://neo4j:7474", "http://localhost:7474")
-DEFAULT_NEO4J_BOLT_ENDPOINT = _default("bolt://neo4j:7687", "bolt://localhost:7687")
 DEFAULT_SPARQL_ENDPOINT = _default("http://sparql-proxy:7878", "http://localhost:7878")
 DEFAULT_SPARQL_AUTH_ENV = "SPARQL_AUTH"
 # Optional read-only credential the sparql-proxy accepts on gated read paths
@@ -40,22 +38,10 @@ DEFAULT_SPARQL_READER_AUTH_ENV = "SPARQL_READER_AUTH"
 DEFAULT_GRIMOIRELAB_DB = _default("mariadb:3306", "localhost:5432")
 DEFAULT_CRAWLER_ENDPOINT = _default("http://crawler:8000", "http://localhost:8000")
 DEFAULT_CRAWLER_API_TOKEN_ENV = "CRAWLER_API_TOKEN"
-DEFAULT_NEO4J_AUTH_ENV = "NEO4J_AUTH"
 DEFAULT_METADATA_EXTRACTOR_ENDPOINT = _default(
     "http://git-metadata-extractor:1234", "http://localhost:1234"
 )
 DEFAULT_METADATA_EXTRACTOR_API_TOKEN_ENV = "EXTRACTOR_API_TOKEN"
-
-
-class Neo4jServiceConfig(BaseModel):
-    """Connection settings for the Neo4j service.
-
-    Auth is resolved at call time from an env var (matching the value set on
-    the Neo4j container, formatted as ``username/password``).
-    """
-
-    endpoint: str = DEFAULT_NEO4J_BOLT_ENDPOINT
-    auth_env: str = DEFAULT_NEO4J_AUTH_ENV
 
 
 class SparqlStoreServiceConfig(BaseModel):
@@ -102,7 +88,6 @@ class MetadataExtractorServiceConfig(BaseModel):
 class ServicesConfig(BaseModel):
     """Top-level service config block for quest runs."""
 
-    neo4j: Neo4jServiceConfig = Field(default_factory=Neo4jServiceConfig)
     sparql_store: SparqlStoreServiceConfig = Field(
         default_factory=SparqlStoreServiceConfig
     )

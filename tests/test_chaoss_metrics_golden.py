@@ -30,8 +30,8 @@ Scenarios
                       error, return empty, record a failure → "unavailable"
 ``even``              like ``data``, but twelve equally active authors and a
                       perfectly regular commit cadence (other regimes)
-``stores_raise``      SPARQL / Neo4j raise (pins the ``except`` branches)
-``nothing_answers``   SPARQL / Neo4j raise *and* OpenSearch has no answer
+``stores_raise``      SPARQL raises (pins the ``except`` branches)
+``nothing_answers``   SPARQL raises *and* OpenSearch has no answer
 
 Regenerating
 ------------
@@ -307,31 +307,37 @@ _SPARQL_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
 }
 
 _GH = "https://github.com/"
-_NEO4J_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
+# The crawl graph's answers (the metrics query it through SPARQL too).
+_CRAWL_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
     "data": {
-        "count(DISTINCT u) AS contributors": [{"contributors": 58}],
-        "count(DISTINCT fork) AS observed_forks": [{"observed_forks": 9}],
-        "dep.full_name AS dependent": [
-            {"dependent": _GH + "acme-labs/app"},
-            {"dependent": _GH + "other-org/consumer"},
-            {"dependent": None},
-            {"dependent": _GH + "zeta/plugin"},
+        "(COUNT(DISTINCT ?user) AS ?contributors)": [{"contributors": _lit("58")}],
+        "(COUNT(DISTINCT ?fork) AS ?observed_forks)": [{"observed_forks": _lit("9")}],
+        "DISTINCT ?dependent": [
+            {"dependent": _uri(_GH + "acme-labs/app")},
+            {"dependent": _uri(_GH + "other-org/consumer")},
+            {},
+            {"dependent": _uri(_GH + "zeta/plugin")},
         ],
-        "count(DISTINCT dep) AS n": [{"n": 3}],
-        "count(DISTINCT dep) AS direct_dependencies": [{"direct_dependencies": 7}],
-        "DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12": [
-            {"dep": _GH + f"upstream/lib-{c}"} for c in "abcdefg"
+        "(COUNT(DISTINCT ?dependent) AS ?n)": [{"n": _lit("3")}],
+        "(COUNT(DISTINCT ?dep) AS ?direct_dependencies)": [
+            {"direct_dependencies": _lit("7")}
         ],
+        "DISTINCT ?dep": [{"dep": _uri(_GH + f"upstream/lib-{c}")} for c in "abcdefg"],
     },
     "sparse": {
-        "count(DISTINCT u) AS contributors": [{"contributors": 0}],
-        "count(DISTINCT fork) AS observed_forks": [{"observed_forks": 2}],
-        "dep.full_name AS dependent": [],
-        "count(DISTINCT dep) AS n": [{"n": 0}],
-        "count(DISTINCT dep) AS direct_dependencies": [{"direct_dependencies": 0}],
-        "DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12": [],
+        "(COUNT(DISTINCT ?user) AS ?contributors)": [{"contributors": _lit("0")}],
+        "(COUNT(DISTINCT ?fork) AS ?observed_forks)": [{"observed_forks": _lit("2")}],
+        "DISTINCT ?dependent": [],
+        "(COUNT(DISTINCT ?dependent) AS ?n)": [{"n": _lit("0")}],
+        "(COUNT(DISTINCT ?dep) AS ?direct_dependencies)": [
+            {"direct_dependencies": _lit("0")}
+        ],
+        "DISTINCT ?dep": [],
     },
 }
+for _mode, _rows in _CRAWL_ROWS.items():
+    assert not set(_rows) & set(_SPARQL_ROWS[_mode]), "SELECT keys must not collide"
+    _SPARQL_ROWS[_mode].update(_rows)
 
 # (homepage, license_spdx, readme_path, primary_language, raw)
 _INDEX_ROW = {
@@ -351,12 +357,13 @@ _README_CARD = (
 
 
 class FakeBackends:
-    """Stands in for OpenSearch, SPARQL, Neo4j and the DuckDB repo index.
+    """Stands in for OpenSearch, SPARQL (metadata and crawl graph) and the
+    DuckDB repo index.
 
     Every request is recorded in :attr:`requests`. ``mode`` selects the
     canned behaviour — see the module docstring. A query shape the fake does
     not know is a test bug, never a silent empty: OpenSearch aggregations
-    raise, SPARQL / Cypher land in :attr:`unmatched` (asserted empty).
+    raise, SPARQL lands in :attr:`unmatched` (asserted empty).
     """
 
     def __init__(self, mode: str, data_root: Path) -> None:
@@ -376,7 +383,6 @@ class FakeBackends:
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(os_mod, "_post", self.os_post)
         monkeypatch.setattr(stores, "sparql_select", self.sparql_select)
-        monkeypatch.setattr(stores, "neo4j_run", self.neo4j_run)
         monkeypatch.setattr(duckdb_browser, "_connect", self.duckdb_connect)
         monkeypatch.setattr(duckdb_browser, "_DATA_ROOT", self.data_root)
         if self.mode in ("sparse", "raise"):
@@ -559,27 +565,6 @@ class FakeBackends:
             return []
         return copy.deepcopy(rows)
 
-    # ── Neo4j ─────────────────────────────────────────────────────────
-
-    def neo4j_run(
-        self, cypher: str, params: dict[str, Any] | None = None
-    ) -> list[dict[str, Any]]:
-        self.requests.append({"backend": "neo4j", "cypher": cypher, "params": params})
-        if self.mode == "down":
-            stores.record_failure("neo4j", "unreachable")
-            return []
-        if self.raises:
-            raise RuntimeError("neo4j exploded")
-        if self.graph == "empty":
-            return []
-        m = re.search(r"^RETURN\s+(.*)$", cypher, re.M)
-        key = m.group(1) if m else ""
-        rows = _NEO4J_ROWS[self.graph].get(key)
-        if rows is None:
-            self.unmatched.append(f"neo4j: {key!r}")
-            return []
-        return copy.deepcopy(rows)
-
     # ── DuckDB ``github_repos`` index ─────────────────────────────────
 
     def duckdb_connect(self, db_path: Path) -> Any:
@@ -743,7 +728,7 @@ def test_scenarios_exercise_the_intended_paths(
     assert data["result"]["value"] == "14"
     assert data["result"]["recipes"]
     backends = {r["backend"] for r in data["requests"]}
-    assert backends == {"opensearch", "sparql", "neo4j"}
+    assert backends == {"opensearch", "sparql"}
 
     down = _compute("contributors", "backend_down", monkeypatch, tmp_path / "down")
     assert down["result"]["unavailable"] is True
@@ -755,6 +740,6 @@ def test_scenarios_exercise_the_intended_paths(
 
     raised = _compute("technical_fork", "stores_raise", monkeypatch, tmp_path / "r")
     assert [q["error"] for q in raised["result"]["queries"]] == [
-        "neo4j exploded",
+        "sparql exploded",
         "sparql exploded",
     ]

@@ -4,8 +4,8 @@ A thin wrapper over the shared projects client
 (:mod:`open_pulse.utils.grimoire.applier_client`): this module only reads
 the step config + environment and decides which of the two modes to run.
 
-* **owner-grouped** (default) — every ``Repo`` node in Neo4j, one group per
-  owner, **replaces** the live ``projects.json``.
+* **owner-grouped** (default) — every resource in the crawl graph, one group
+  per owner, **replaces** the live ``projects.json``.
 * **single group** (``params: {mode: single_group, ...}``) — one named group
   built from a SPARQL repo filter and/or a literal URL list, **merged** into
   the live ``projects.json`` (every other group is preserved).
@@ -143,25 +143,17 @@ def run_apply_grimoire_projects(context: dict[str, object]) -> None:
         _apply_single_group(services, step_cfg, params)
         return
 
-    auth_env = services.neo4j.auth_env or "NEO4J_AUTH"
-    raw = os.environ.get(auth_env, "")
-    if "/" not in raw:
-        raise RuntimeError(
-            f"apply_grimoire_projects: {auth_env!r} is unset or malformed "
-            "(expected 'username/password')."
-        )
-    user, password = raw.split("/", 1)
-
     include_unexplored = bool(step_cfg.get("include_unexplored", False))
     min_repos_per_owner = int(step_cfg.get("min_repos_per_owner", 1) or 1)
     title_prefix = str(step_cfg.get("title_prefix", "") or "")
 
     projects, total = build_owner_grouped_projects(
-        neo4j_endpoint=services.neo4j.endpoint,
-        neo4j_auth=(user, password),
+        sparql_endpoint=services.sparql_store.endpoint,
+        auth=resolve_sparql_auth(services.sparql_store.auth_env),
         include_unexplored=include_unexplored,
         min_repos_per_owner=min_repos_per_owner,
         title_prefix=title_prefix,
+        timeout=_SPARQL_TIMEOUT,
     )
 
     if not projects:

@@ -15,7 +15,6 @@ from open_pulse.services.crawler import (
     CrawlerJobFailedError,
     CrawlerService,
 )
-from open_pulse.services.neo4j import Neo4jService
 from open_pulse.services.sparql_store import SparqlStoreService
 
 
@@ -23,7 +22,6 @@ def _make_container(crawler: CrawlerService) -> ServiceContainer:
     from open_pulse.services.metadata_extractor import MetadataExtractorService
 
     return ServiceContainer(
-        neo4j=Neo4jService(endpoint="bolt://localhost:7687"),
         sparql_store=SparqlStoreService(endpoint="http://localhost:7878"),
         crawler=crawler,
         metadata_extractor=MetadataExtractorService(endpoint="http://localhost:1234"),

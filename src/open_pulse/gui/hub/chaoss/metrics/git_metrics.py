@@ -1,5 +1,5 @@
 """Metrics computed from GrimoireLab's git commit index
-(``git_*_enriched``), some cross-checked against SPARQL / Neo4j."""
+(``git_*_enriched``), some cross-checked against SPARQL and the crawl graph."""
 
 from __future__ import annotations
 
@@ -8,14 +8,15 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ...knowledge import opensearch as os_mod, stores
-from ...knowledge.stores import _to_gh_url
 from .backends import (
+    _CRAWL_GRAPH,
+    _CRAWL_PREFIX,
     _agg_value,
     _author_page_body,
     _author_truncation_note,
     _bucket_docs,
     _collect_authors,
-    _cypher_str,
+    _crawl_repo_iri,
     _doc_count,
     _GIT_INDEX,
     _git_window_query,
@@ -23,7 +24,6 @@ from .backends import (
     _iso,
     _monthly_histogram,
     _monthly_series,
-    _neo4j_repo_run,
     _now_minus_days,
     _origin_filter,
     _xsd_datetime,
@@ -39,15 +39,12 @@ from .recipes import (
     _HEADLINE_IS_V1,
     _author_recipe_prelude,
     _build_recipes,
-    _cypher_scalar,
     _os_field,
     _row_count,
     _sparql_int,
     _whole_response,
 )
 from .traces import (
-    _cypher_error,
-    _cypher_trace,
     _os_no_response,
     _os_trace,
     _sparql_error,
@@ -63,30 +60,34 @@ def _metric_contributors(
 ) -> MetricResult:
     """How many distinct people contributed to this repo? Counted both
     over the configured time window (OpenSearch / SPARQL) and as an
-    all-time community total (Neo4j).
+    all-time community total (the crawl graph).
     """
-    unification = "Largest non-zero of three stores: **OpenSearch** (windowed git-cardinality) · **SPARQL** (windowed contribution graph) · **Neo4j** (all-time edges). Fallback ladder skips zeros so an empty index can't hide a real signal."
+    unification = "Largest non-zero of three stores: **OpenSearch** (windowed git-cardinality) · **SPARQL** (windowed contribution graph) · **crawl graph** (all-time edges). Fallback ladder skips zeros so an empty index can't hide a real signal."
     cutoff = _now_minus_days(window_days)
     cutoff_iso = _iso(cutoff)
     traces: list[QueryTrace] = []
-    values: dict[str, int | None] = {"neo4j": None, "sparql": None, "opensearch": None}
+    values: dict[str, int | None] = {"crawl": None, "sparql": None, "opensearch": None}
 
-    # ── Neo4j — distinct contributors all-time ────────────────────────
-    cypher = (
-        f"// Distinct users with an inbound CONTRIBUTES_TO edge into the\n"
-        f"// repository. The crawler aggregates per-user contribution so\n"
-        f"// this is an all-time count, not windowed.\n"
-        f"MATCH (u:User)-[:CONTRIBUTES_TO]->(r:Repo {{full_name: {_cypher_str(_to_gh_url(full))}}})\n"
-        f"RETURN count(DISTINCT u) AS contributors"
+    # ── Crawl graph — distinct contributors all-time ──────────────────
+    crawl_q = (
+        "# Distinct accounts with a crawl:contributesTo edge into the\n"
+        "# repository. The crawler aggregates contribution per account,\n"
+        "# so this is an all-time count, not windowed.\n"
+        f"{_CRAWL_PREFIX}"
+        "SELECT (COUNT(DISTINCT ?user) AS ?contributors) WHERE {\n"
+        f"  GRAPH {_CRAWL_GRAPH} {{\n"
+        f"    ?user a crawl:UserAccount ; crawl:contributesTo {_crawl_repo_iri(full)} .\n"
+        "  }\n"
+        "}"
     )
-    title = "All-time distinct contributors in the community graph"
+    title = "All-time distinct contributors in the crawl graph"
     try:
-        rows = _neo4j_repo_run(cypher, full)
-        n = int(rows[0].get("contributors") or 0) if rows else 0
-        values["neo4j"] = n
-        traces.append(_cypher_trace(title, cypher, _plural(n, "distinct user")))
+        rows = stores.sparql_select(crawl_q)
+        n = int(rows[0]["contributors"]["value"]) if rows else 0
+        values["crawl"] = n
+        traces.append(_sparql_trace(title, crawl_q, _plural(n, "distinct user")))
     except Exception as exc:  # noqa: BLE001
-        traces.append(_cypher_error(title, cypher, exc))
+        traces.append(_sparql_error(title, crawl_q, exc))
 
     # ── SPARQL — distinct contributors active in the window ──────────
     sparql = (
@@ -156,14 +157,14 @@ def _metric_contributors(
         traces.append(_os_no_response(title, body_text, "empty", index=_GIT_INDEX))
 
     # Headline: prefer the largest observed non-zero value among the
-    # windowed stores (OpenSearch / SPARQL), falling back to Neo4j's
-    # all-time count. We avoid picking a 0 when another store has a
+    # windowed stores (OpenSearch / SPARQL), falling back to the crawl
+    # graph's all-time count. We avoid picking a 0 when another store has a
     # signal — a zero from GrimoireLab usually means "this repo isn't
     # indexed yet", not "this repo has no contributors".
     candidates = [
         ("opensearch", values["opensearch"], f"last {window_days} days · OpenSearch"),
         ("sparql", values["sparql"], f"last {window_days} days · SPARQL"),
-        ("neo4j", values["neo4j"], "all-time · Neo4j community graph"),
+        ("crawl", values["crawl"], "all-time · crawl graph"),
     ]
     winner = next(((v, lbl) for _, v, lbl in candidates if v), None)
     if winner is None:
@@ -182,21 +183,22 @@ def _metric_contributors(
     headline, label = winner
 
     bits = []
-    if values["neo4j"] is not None:
-        bits.append(f"Neo4j (all-time): {values['neo4j']}")
+    if values["crawl"] is not None:
+        bits.append(f"crawl graph (all-time): {values['crawl']}")
     if values["sparql"] is not None:
         bits.append(f"SPARQL (windowed): {values['sparql']}")
     if values["opensearch"] is not None:
         bits.append(f"OpenSearch (windowed): {values['opensearch']}")
 
-    # Recipe: three extracts (Neo4j count, SPARQL count, OS cardinality)
-    # combined by "largest non-zero" with a fallback to Neo4j's all-time.
+    # Recipe: three extracts (crawl-graph count, SPARQL count, OS
+    # cardinality) combined by "largest non-zero" with a fallback to the
+    # crawl graph's all-time count.
     contributors_recipes = _build_recipes(
         label="contributors",
         traces=traces,
         extracts=[
-            # trace 1 — Neo4j ``count(DISTINCT u)``
-            _cypher_scalar(),
+            # trace 1 — crawl graph ``COUNT(DISTINCT ?user)``
+            _sparql_int(1),
             # trace 2 — SPARQL ``COUNT(DISTINCT ?person)``
             _sparql_int(2),
             # trace 3 — OpenSearch ``cardinality(author_uuid)`` (deduplicated)
@@ -225,7 +227,7 @@ def _metric_contributors(
             "OpenSearch counts distinct ``author_uuid`` values (SortingHat-merged identities, so a person's aliases count once) on commits "
             "indexed by GrimoireLab in the window. SPARQL uses the typed "
             "``pulse:lastContributionDate`` on the Contribution node. "
-            "Neo4j is an all-time edge count — it ignores the window."
+            "The crawl graph count is all-time — it ignores the window."
         ),
         unification=(unification),
     )

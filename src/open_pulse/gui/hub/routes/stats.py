@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Query
 from .. import appdb
 from ..auth import get_settings, require_auth
 from ..docker_client import list_services
-from ..knowledge import sparql, stores
+from ..knowledge import crawl_graph, sparql, stores
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 log = logging.getLogger(__name__)
@@ -211,54 +211,48 @@ async def _sparql_counts(
     return {"repos": repos, "users": users, "orgs": orgs}
 
 
-async def _neo4j_counts() -> dict[str, int | None]:
-    """Node-label counts for the Overview's Neo4j chart.
+async def _crawl_counts(
+    client: httpx.AsyncClient, timeout: float = 8.0, *, graphs: tuple[str, ...]
+) -> dict[str, int | None]:
+    """Crawl-graph counts for the Overview's crawl chart.
 
-    Returns total ``nodes`` / ``rels`` (kept for backward compatibility
-    with the marquee + dashboard tiles) plus per-label ``repos``,
-    ``users``, ``orgs`` for the time-series chart. One round-trip:
-    ``MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n`` is fast
-    enough on graphs we run (~200k nodes) and avoids three separate
-    auth handshakes.
+    ``nodes`` / ``rels`` (marquee + dashboard tiles) plus ``repos`` /
+    ``users`` / ``orgs`` for the time-series chart. Under a reader token
+    whose graph list leaves out the crawl graph, every count is ``0``.
+    Each count is ``None`` when the store could not be asked.
     """
-    settings = get_settings()
-    blank = {"nodes": None, "rels": None, "repos": None, "users": None, "orgs": None}
+    base = get_settings().sparql_url
+    blank: dict[str, int | None] = {
+        "nodes": None,
+        "rels": None,
+        "repos": None,
+        "users": None,
+        "orgs": None,
+    }
     try:
-        from neo4j import GraphDatabase
-    except ImportError:
-        return blank
-
-    # The local stack uses neo4j/replace-me unless overridden in
-    # HUB_NEO4J_PASSWORD; the hub doesn't get NEO4J_AUTH by design (auth
-    # is a hub-side concern). Fall back gracefully on auth failure.
-    import os
-
-    auth_default = os.environ.get("HUB_NEO4J_PASSWORD", "replace-me")
-    try:
-        driver = GraphDatabase.driver(settings.neo4j_url, auth=("neo4j", auth_default))
-        try:
-            with driver.session() as s:
-                by_label = {
-                    r["label"]: int(r["n"])
-                    for r in s.run(
-                        "MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n"
-                    )
-                    if r["label"] is not None
-                }
-                nodes = sum(by_label.values()) or None
-                row = s.run("MATCH ()-[r]->() RETURN count(r) AS rels").single()
-                rels = int(row["rels"]) if row else None
-        finally:
-            driver.close()
-        return {
-            "nodes": nodes,
-            "rels": rels,
-            "repos": by_label.get("Repo"),
-            "users": by_label.get("User"),
-            "orgs": by_label.get("Org"),
+        kinds, edges = await asyncio.gather(
+            _sparql_bindings(client, base, crawl_graph.COUNTS_QUERY, timeout, graphs),
+            _sparql_bindings(
+                client, base, crawl_graph.EDGE_COUNT_QUERY, timeout, graphs
+            ),
+        )
+        by_kind = {
+            row["kind"]["value"]: int(row["n"]["value"])
+            for row in kinds
+            if row.get("kind") and row.get("n")
         }
-    except Exception:
+        rels = int(edges[0]["n"]["value"]) if edges and edges[0].get("n") else 0
+    except (sparql.SparqlError, ValueError, KeyError):
         return blank
+    return {
+        "nodes": by_kind.get("repos", 0)
+        + by_kind.get("users", 0)
+        + by_kind.get("orgs", 0),
+        "rels": rels,
+        "repos": by_kind.get("repos", 0),
+        "users": by_kind.get("users", 0),
+        "orgs": by_kind.get("orgs", 0),
+    }
 
 
 # OpenSearch indices the GrimoireLab pipeline writes into. Cardinality
@@ -439,10 +433,10 @@ async def _gather(graphs: tuple[str, ...] = ()) -> dict[str, Any]:
     )
 
     async with httpx.AsyncClient(verify=_os_verify()) as client:
-        sparql, named_graphs, neo, opensearch, duck = await asyncio.gather(
+        sparql, named_graphs, crawl, opensearch, duck = await asyncio.gather(
             _sparql_counts(client, graphs=graphs),
             _sparql_named_graphs(client, graphs=graphs),
-            _neo4j_counts(),
+            _crawl_counts(client, graphs=graphs),
             _opensearch_counts(client),
             asyncio.to_thread(_duckdb_counts),
         )
@@ -459,7 +453,7 @@ async def _gather(graphs: tuple[str, ...] = ()) -> dict[str, Any]:
             "uptime_max_human": _humanize(longest_uptime) if longest_uptime else "—",
         },
         "sparql": sparql_payload,
-        "neo4j": neo,
+        "crawl": crawl,
         "opensearch": opensearch,
         "duckdb": duck,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -510,6 +504,14 @@ _HISTORY_ADDED_COLUMNS: tuple[str, ...] = (
     "duckdb_github_repos INTEGER",
     "duckdb_zenodo_records INTEGER",
     "duckdb_huggingface_items INTEGER",
+    # The crawl graph moved from Neo4j into the SPARQL store; the old
+    # ``neo4j_*`` columns stay so stored history keeps loading, and the
+    # history API reads them where the ``crawl_*`` ones are empty.
+    "crawl_nodes INTEGER",
+    "crawl_rels INTEGER",
+    "crawl_repos INTEGER",
+    "crawl_users INTEGER",
+    "crawl_orgs INTEGER",
 )
 
 
@@ -551,7 +553,7 @@ def _persist_sample(sample: dict[str, Any]) -> None:
     """Write one stats sample to the history table; prune old rows."""
     services = sample.get("services") or {}
     sparql = sample.get("sparql") or {}
-    neo4j = sample.get("neo4j") or {}
+    crawl = sample.get("crawl") or {}
     opensearch = sample.get("opensearch") or {}
     duckdb_ = sample.get("duckdb") or {}
     conn = _history_db()
@@ -561,8 +563,8 @@ def _persist_sample(sample: dict[str, Any]) -> None:
             "  services_total, services_running, services_healthy,"
             "  uptime_max_seconds,"
             "  sparql_repos, sparql_users, sparql_orgs,"
-            "  neo4j_nodes, neo4j_rels,"
-            "  neo4j_repos, neo4j_users, neo4j_orgs,"
+            "  crawl_nodes, crawl_rels,"
+            "  crawl_repos, crawl_users, crawl_orgs,"
             "  opensearch_repos, opensearch_users, opensearch_orgs,"
             "  duckdb_github_repos, duckdb_zenodo_records, duckdb_huggingface_items"
             ") VALUES (?, ?, ?,  ?,  ?, ?, ?,  ?, ?,  ?, ?, ?,  ?, ?, ?,  ?, ?, ?)",
@@ -574,11 +576,11 @@ def _persist_sample(sample: dict[str, Any]) -> None:
                 sparql.get("repos"),
                 sparql.get("users"),
                 sparql.get("orgs"),
-                neo4j.get("nodes"),
-                neo4j.get("rels"),
-                neo4j.get("repos"),
-                neo4j.get("users"),
-                neo4j.get("orgs"),
+                crawl.get("nodes"),
+                crawl.get("rels"),
+                crawl.get("repos"),
+                crawl.get("users"),
+                crawl.get("orgs"),
                 opensearch.get("repos"),
                 opensearch.get("users"),
                 opensearch.get("orgs"),
@@ -601,7 +603,7 @@ async def metrics_history_loop() -> None:
 
     Started from the FastAPI lifespan hook in ``main.py``. Runs forever
     until the app shuts down (``CancelledError``). Errors are logged but
-    never fatal — a transient SPARQL/Neo4j outage shouldn't kill the loop.
+    never fatal — a transient SPARQL outage shouldn't kill the loop.
     """
     log.info("metrics_history_loop: starting (interval=%ss)", _HISTORY_INTERVAL)
     # First sample after a short delay so other services have a chance to
@@ -672,8 +674,9 @@ def history(
         "SELECT ts, services_total, services_running, services_healthy,"
         "       uptime_max_seconds,"
         "       sparql_repos, sparql_users, sparql_orgs,"
-        "       neo4j_nodes, neo4j_rels,"
-        "       neo4j_repos, neo4j_users, neo4j_orgs,"
+        "       COALESCE(crawl_nodes, neo4j_nodes), COALESCE(crawl_rels, neo4j_rels),"
+        "       COALESCE(crawl_repos, neo4j_repos), COALESCE(crawl_users, neo4j_users),"
+        "       COALESCE(crawl_orgs, neo4j_orgs),"
         "       opensearch_repos, opensearch_users, opensearch_orgs,"
         "       duckdb_github_repos, duckdb_zenodo_records, duckdb_huggingface_items"
         "  FROM metrics_history"
@@ -703,11 +706,11 @@ def history(
         "sparql_repos",
         "sparql_users",
         "sparql_orgs",
-        "neo4j_nodes",
-        "neo4j_rels",
-        "neo4j_repos",
-        "neo4j_users",
-        "neo4j_orgs",
+        "crawl_nodes",
+        "crawl_rels",
+        "crawl_repos",
+        "crawl_users",
+        "crawl_orgs",
         "opensearch_repos",
         "opensearch_users",
         "opensearch_orgs",

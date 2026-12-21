@@ -1,8 +1,8 @@
 /* agent-chat.js — full-page agent chat client.
  *
  * window.agentChat() is an Alpine factory mounted by templates/agent.html.
- * It streams /api/ai/chat (tools_enabled — the SPARQL / Cypher /
- * OpenSearch / DuckDB tool belt) and renders the reply richly:
+ * It streams /api/ai/chat (tools_enabled — the SPARQL / OpenSearch /
+ * DuckDB tool belt) and renders the reply richly:
  *   - GitHub-flavoured Markdown   → marked + DOMPurify (XSS-safe)
  *   - code blocks                 → highlight.js
  *   - images                      → markdown ![](…)
@@ -37,7 +37,6 @@
       tools: [
         { id: 'run_duckdb', label: 'DuckDB', on: true },
         { id: 'run_opensearch', label: 'OpenSearch', on: true },
-        { id: 'run_cypher', label: 'Cypher', on: true },
         { id: 'run_sparql', label: 'SPARQL', on: true },
         { id: 'gme_search', label: 'GME search', on: true },
         { id: 'chaoss_metrics', label: 'CHAOSS', on: true },
@@ -440,7 +439,6 @@
       // The query/args this tool ran, mapped to a highlight language.
       _toolLang(m) {
         switch (m.name) {
-          case 'run_cypher': return 'cypher';
           case 'run_sparql': return 'sparql';
           case 'run_duckdb': return 'sql';
           case 'run_opensearch':
@@ -458,7 +456,7 @@
         return String(a || '');
       },
       // Pretty-print a query for display: pretty JSON, or break SQL /
-      // Cypher / SPARQL onto multiple lines at clause keywords (only when
+      // SPARQL onto multiple lines at clause keywords (only when
       // the model emitted it as one line — keep its own formatting if any).
       _formatQuery(text, lang) {
         if (!text) return text;
@@ -489,7 +487,7 @@
         return v == null ? '' : (typeof v === 'object' ? this._esc(JSON.stringify(v)) : this._esc(String(v)));
       },
       // Render rows whether each row is an array (duckdb/opensearch) or a
-      // dict keyed by column (cypher/sparql/gme) — the old code assumed
+      // dict keyed by column (sparql/gme) — the old code assumed
       // arrays, so dict-rows showed up as empty cells.
       _toolTable(cols, rows) {
         const get = (row, col, i) =>
@@ -829,8 +827,7 @@
           { key: '/context', hint: 'Add a context note', run: () => { this.settingsOpen = true; this.$nextTick(() => this.$refs.note && this.$refs.note.focus()); } },
           { key: '/duckdb', hint: 'Query the index stores', insert: 'Using run_duckdb, ' },
           { key: '/opensearch', hint: 'Query GrimoireLab activity', insert: 'Using run_opensearch, ' },
-          { key: '/cypher', hint: 'Query the community graph', insert: 'Using run_cypher, ' },
-          { key: '/sparql', hint: 'Query repository properties', insert: 'Using run_sparql, ' },
+          { key: '/sparql', hint: 'Query repository properties and the crawl graph', insert: 'Using run_sparql, ' },
           { key: '/search', hint: 'Semantic search a GME index', insert: 'Using gme_search, find ' },
           { key: '/chaoss', hint: 'CHAOSS metric for a repo', insert: 'Using chaoss_metrics, report ' },
           { key: '/extract', hint: 'Extract a repo (gimie) — needs the tool on', insert: 'Extract metadata for ' },

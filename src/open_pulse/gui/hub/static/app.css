@@ -47,7 +47,7 @@
   --code-string:    #50a14f;
   --code-number:    #986801;
   --code-comment:   #a0a1a7;
-  --code-symbol:    #4078f2;    /* cypher :Label / :REL */
+  --code-symbol:    #4078f2;    /* hljs symbols */
   --code-variable:  #c18401;    /* sparql ?var / $var */
   --code-attribute: #0184bc;    /* json key, sparql prefixed-name */
   --code-meta:      #4078f2;
@@ -1317,7 +1317,7 @@ button.chaoss-trace-head.is-open {
  *
  * One unified styling for every <code class="hljs"> on the hub:
  *   • /databases  — the curl snippet block (pre.console)
- *   • /chaoss     — the per-store trace expanders (cypher / sparql / json)
+ *   • /chaoss     — the per-store trace expanders (sparql / json)
  *   • /chaoss     — the unified "Reproduce end-to-end" recipe block
  *
  * The palette lives at the top of this file as --code-* design

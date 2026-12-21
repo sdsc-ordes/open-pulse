@@ -10,9 +10,9 @@ Each scenario picks the right backing layer for the question and gives
 runnable queries.
 
 The three layers are
-[Neo4j](../concepts/graph-and-semantic-data.md) for graph traversal,
-[the SPARQL store](../concepts/metadata-and-ontology.md) for semantic /
-metadata queries, and
+[the crawl graph](../concepts/crawl-graph.md) for the collaboration network,
+[the extractor's graphs](../concepts/metadata-and-ontology.md) for semantic /
+metadata queries (both in the SPARQL store), and
 [GrimoireLab on OpenSearch](../concepts/metrics-and-chaoss.md) for
 time-series activity metrics. Many real questions touch two of them.
 
@@ -60,32 +60,42 @@ calls out.
 **Goal.** Find users who contribute across multiple organisations, and
 the org pairs they connect.
 
-**Layer.** Neo4j (graph traversal).
+**Layer.** The crawl graph (SPARQL store).
 
-```cypher
-// Users who contribute to repos owned by more than one organisation
-MATCH (u:User)-[:CONTRIBUTES_TO]->(r:Repo)<-[:OWNS]-(o:Org)
-WITH u, collect(DISTINCT o.login) AS orgs
-WHERE size(orgs) >= 2
-RETURN u.login AS user, orgs
-ORDER BY size(orgs) DESC, user
+```sparql
+# Users who contribute to repos owned by more than one organisation
+PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>
+SELECT ?user (COUNT(DISTINCT ?org) AS ?orgs)
+       (GROUP_CONCAT(DISTINCT STR(?org); separator=" ") AS ?which) WHERE {
+  GRAPH <urn:pulse:graph:crawl> {
+    ?user a crawl:UserAccount ; crawl:contributesTo ?repo .
+    ?org a crawl:OrganizationAccount ; crawl:owns ?repo .
+  }
+}
+GROUP BY ?user
+HAVING (COUNT(DISTINCT ?org) >= 2)
+ORDER BY DESC(?orgs) ?user
 LIMIT 20
 ```
 
-```cypher
-// Org-to-org collaboration weight (number of shared contributors)
-MATCH (o1:Org)-[:OWNS]->(:Repo)<-[:CONTRIBUTES_TO]-(u:User)
-      -[:CONTRIBUTES_TO]->(:Repo)<-[:OWNS]-(o2:Org)
-WHERE o1.login < o2.login
-RETURN o1.login AS a, o2.login AS b, count(DISTINCT u) AS shared
-ORDER BY shared DESC
+```sparql
+# Org-to-org collaboration weight (number of shared contributors)
+PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>
+SELECT ?a ?b (COUNT(DISTINCT ?user) AS ?shared) WHERE {
+  GRAPH <urn:pulse:graph:crawl> {
+    ?a a crawl:OrganizationAccount ; crawl:owns ?r1 .
+    ?b a crawl:OrganizationAccount ; crawl:owns ?r2 .
+    ?user crawl:contributesTo ?r1 , ?r2 .
+  }
+  FILTER(STR(?a) < STR(?b))
+}
+GROUP BY ?a ?b
+ORDER BY DESC(?shared)
 LIMIT 20
 ```
 
-The second query gives an undirected weighted graph that visualises
-nicely in the Neo4j Browser
-([http://localhost:7503](http://localhost:7503)) — drag a node, swap to
-graph mode, the inter-org edges appear.
+The second query gives an undirected weighted graph; load the rows into a
+notebook (networkx, Gephi) to draw the inter-org edges.
 
 ## 3. License and language landscape
 
@@ -130,15 +140,20 @@ A typical evaluation question chains all three layers:
 > *"For a given organisation, list its repositories, enrich them with
 > license and language, then add commit activity over the last year."*
 
-**Step 1 — graph layer.** Find the repositories.
+**Step 1 — crawl graph.** Find the repositories.
 
-```cypher
-MATCH (o:Org {login: "EPFL-Open-Science"})-[:OWNS]->(r:Repo)
-RETURN r.full_name AS handle
-ORDER BY handle
+```sparql
+PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>
+SELECT ?repo WHERE {
+  GRAPH <urn:pulse:graph:crawl> {
+    <https://github.com/EPFL-Open-Science> crawl:owns ?repo .
+  }
+}
+ORDER BY ?repo
 ```
 
-**Step 2 — SPARQL store.** Enrich each handle with semantic metadata.
+**Step 2 — extractor graphs.** Enrich each handle (the repository IRI from
+step 1 without `https://github.com/`) with semantic metadata.
 
 ```sparql
 PREFIX op:     <https://open-pulse.epfl.ch/ontology#>

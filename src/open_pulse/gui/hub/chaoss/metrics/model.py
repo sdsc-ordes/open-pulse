@@ -22,11 +22,11 @@ class QueryTrace:
     """One transparent record of how a metric reached its number.
 
     ``query`` carries the literal text. ``engine`` is the value the
-    ``/databases`` console understands (``cypher`` / ``sparql`` /
-    ``opensearch``) so the page can ship users straight there with a
-    pre-filled editor. ``mode`` only applies to OpenSearch (``sql`` or
-    ``dsl``), and so does ``index``: the index expression the request was
-    sent to (``git_*_enriched``). ``query`` is the request *body*, which does
+    ``/databases`` console understands (``sparql`` / ``opensearch``) so
+    the page can ship users straight there with a pre-filled editor.
+    ``mode`` only applies to OpenSearch (``sql`` or ``dsl``), and so does
+    ``index``: the index expression the request was sent to
+    (``git_*_enriched``). ``query`` is the request *body*, which does
     not say where it went — the reproduce recipes need both.
     """
 
@@ -226,7 +226,7 @@ class MetricSpec:
 # ── Input validation / safe query building ───────────────────────────────
 
 # One GitHub owner or repository name. Everything a metric interpolates
-# into Cypher / SPARQL / SQL trace text derives from two of these.
+# into SPARQL / SQL trace text derives from two of these.
 _REPO_PART_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 

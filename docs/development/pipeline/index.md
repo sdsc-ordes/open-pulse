@@ -6,7 +6,8 @@ slug: /pipeline
 # Quest Pipeline
 
 A **quest** is a YAML-configured run of the analysis pipeline: crawl a
-software ecosystem, land the graph in Neo4j, extract semantic metadata,
+software ecosystem, load the graph into the SPARQL store as the crawl
+graph, extract semantic metadata,
 upload it to the SPARQL store, and optionally sync the result into
 GrimoireLab. Quests are executed by `open-pulse quest` — from the CLI,
 or from the [Hub's](../hub/index.md) Quests page (which runs the same
@@ -36,10 +37,10 @@ Steps run sequentially in this order. Each is enabled/disabled via
 | - | ---- | ------------ |
 | 1 | `crawler` | Submits a crawl to the Open Pulse Crawler API (GraphQL endpoint by default), polls the job, writes `crawler-graph.json`. Key options: `seeds`, `max_rounds` (1–10; ≥ 2 materialises linked entities such as dependents and contributors as nodes), `crawl_dependencies` / `crawl_dependents`, `crawl_issues` / `crawl_prs`, `min_stars`, `timeout_seconds` (`null` = no timeout). |
 | 2 | `frontier_extend` *(optional)* | Computes the unexplored frontier of an existing crawler graph, re-seeds the crawler with it, and merges the result back idempotently. |
-| 3 | `neo4j_upload` | Batched, idempotent Cypher `MERGE` of users / orgs / repos and their relationships (`OWNS`, `CONTRIBUTES_TO`, `DEPENDS_ON`, `STARRED`, `FORK_OF`, …). |
+| 3 | `crawl_graph_upload` | Loads the crawler graph into the named graph `urn:pulse:graph:crawl` in the [crawl vocabulary](../concepts/crawl-graph.md): accounts, resources and their relations (`crawl:owns`, `crawl:contributesTo`, `crawl:dependsOn`, `crawl:starred`, `crawl:forkOf`, …). The graph accumulates across runs; repeating an upload changes nothing. Quest files that still say `neo4j_upload` are read as this step, with a deprecation warning. |
 | 4 | `metadata_extractor` | Sends each repo to the git-metadata-extractor (v2 async API; `v2_agent_runtime`: `rule_based` or `hybrid`), writes per-repo JSON-LD. Supports `extract_users` / `extract_orgs`, `include_internal_fields` (keeps `gme:`-namespaced signals), `max_workers`, and progressive `stream_to_sparql` uploads. |
 | 5 | `sparql_upload` | Loads the JSON-LD files into the SPARQL store via the Graph Store HTTP Protocol. With `auto_named_graph`, data lands in a monthly named graph `{base}/{YYYY-MM}/{runtime}`; `publish_to_default` merges it into the default graph with an additive SPARQL `ADD` (auto-on for `hybrid` runs; skipped when any file failed, so a partial run never reaches the default graph). |
-| 6 | `apply_grimoire_projects` *(optional)* | Builds an owner-grouped `projects.json` from the Neo4j repos and POSTs it to the GrimoireLab projects-applier sidecar. |
+| 6 | `apply_grimoire_projects` *(optional)* | Builds an owner-grouped `projects.json` from the crawl graph's explored resources (grouped by `crawl:ownerHandle`) and POSTs it to the GrimoireLab projects-applier sidecar. |
 | 7 | `archive_outputs` *(optional)* | Zips the extractor output (CRC-verified, atomic write) into `data/hub/archives/`. |
 
 ## Execution model
@@ -92,9 +93,6 @@ quest:
     crawler:
       endpoint: "http://crawler:8000"
       api_token_env: CRAWLER_API_TOKEN     # mandatory when bearer auth is on
-    neo4j:
-      endpoint: "bolt://neo4j:7687"
-      auth_env: NEO4J_AUTH                 # 'username/password' format
     metadata_extractor:
       endpoint: "http://git-metadata-extractor:1234"
       api_token_env: EXTRACTOR_API_TOKEN   # mandatory when bearer auth is on
@@ -105,7 +103,7 @@ quest:
     crawler:
       seeds: ["sdsc-ordes"]
       max_rounds: 2
-    neo4j_upload: { enabled: true }
+    crawl_graph_upload: { enabled: true }
     metadata_extractor:
       enabled: true
       max_repos: 8
@@ -123,10 +121,12 @@ pipeline steps never construct their own connections.
 
 - `services.config` — typed `ServicesConfig` + endpoint defaults
   (host vs. in-stack auto-detection).
-- `services.neo4j` — Neo4j wrapper (`upload`, `check_bolt`, `close`).
 - `services.sparql_store` — technology-agnostic SPARQL client:
-  JSON-LD → N-Triples → Graph Store HTTP Protocol, optional Basic Auth.
-  Works with Oxigraph, Tentris, or any SPARQL 1.1 store.
+  JSON-LD → N-Triples → Graph Store HTTP Protocol, SPARQL Update,
+  optional Basic Auth. Works with Oxigraph, Tentris, or any SPARQL 1.1
+  store.
+- `services.crawl_rdf` — the crawler graph as crawl-vocabulary triples,
+  and the upload into `urn:pulse:graph:crawl`.
 - `services.crawler` — crawler client (`submit_crawl`, `get_status`,
   `wait_for_completion`, `get_graph`); tolerates transient poll
   failures.

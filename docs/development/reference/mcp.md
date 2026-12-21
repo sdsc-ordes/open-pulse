@@ -65,8 +65,7 @@ These are the same tools the Hub's built-in agent chat uses.
 
 | Tool | What it does |
 | --- | --- |
-| `run_sparql` | Read query (`SELECT` / `ASK` / `DESCRIBE` / `CONSTRUCT`) on the RDF graph. |
-| `run_cypher` | Read query on the Neo4j collaboration graph, in a read transaction. |
+| `run_sparql` | Read query (`SELECT` / `ASK` / `DESCRIBE` / `CONSTRUCT`) on the RDF store: the repository metadata and the crawl graph (`<urn:pulse:graph:crawl>`: accounts, repositories, and who contributes to, owns, forks or depends on what). |
 | `run_opensearch` | Search the GrimoireLab activity indices. |
 | `run_duckdb` | SQL over the tabular source indexes, in a read-only sandbox. |
 | `gme_search` | Semantic search across the indexed sources. |

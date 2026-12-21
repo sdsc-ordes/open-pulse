@@ -1929,7 +1929,7 @@ def lookup_connected_github(ref: HubRef, *, limit: int = 10) -> list[RelatedItem
     For an Infoscience publication that lists GitHub repos in its
     ``matched_urls``, this surfaces each repo as a clickable card with
     its stars / language / license badge so the visitor can hop into
-    the GitHub-side of the graph (where Neo4j and OpenSearch have
+    the GitHub-side of the graph (where the crawl graph and OpenSearch have
     richer data).
 
     Returns an empty list when:
@@ -1967,14 +1967,14 @@ def lookup_connected_github(ref: HubRef, *, limit: int = 10) -> list[RelatedItem
 def _items_for_github_slugs(slugs: list[str], *, limit: int) -> list[RelatedItem]:
     """Resolve each ``owner/repo`` slug to a RelatedItem, decorated
     with the github_repos payload (stars / language / license) when
-    available AND with Neo4j community stats (contributors / owning
+    available AND with crawl-graph community stats (contributors / owning
     org) so the visitor can see graph context without leaving the
     panel.
     """
-    from .stores import neo4j_repo_stats
+    from .crawl_graph import repo_stats
 
     bounded = slugs[:limit]
-    stats = neo4j_repo_stats(bounded)
+    stats = repo_stats(bounded)
     items: list[RelatedItem] = []
     for slug in bounded:
         gh_points = _scroll_with_timeout(
@@ -2025,7 +2025,7 @@ def cached_panel(
     references on the next refresh. ``force=True`` skips the read and
     recomputes, refreshing the cached value (used by on-demand refresh).
 
-    A result computed while a backing store failed (SPARQL / Neo4j /
+    A result computed while a backing store failed (SPARQL /
     OpenSearch swallowed an error — see ``stores.track_failures``) is returned
     but **not** cached: the "empty" it produced means "couldn't ask", and the
     next request should ask again rather than serve that for five minutes.

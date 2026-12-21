@@ -14,12 +14,12 @@ stack is wired, and the rules and pitfalls that are not visible from the code.
 ## 1. What Open Pulse is
 
 Open Pulse monitors open-source ecosystems. It crawls repositories and related
-research artefacts, extracts structured metadata, stores the result as a
-property graph and as RDF, and serves metrics and search on top.
+research artefacts, extracts structured metadata, stores the result as RDF,
+and serves metrics and search on top.
 
 ```text
- seeds ──► crawler ──► Neo4j (property graph)
-              │
+ seeds ──► crawler ──► crawl graph ───────────────┐  (urn:pulse:graph:crawl)
+              │                                    ▼
               └──► metadata extractor (GME) ──► Oxigraph (RDF, named graphs)
                                                     │
                        GrimoireLab (mordred) ◄──────┘  projects.json built from SPARQL
@@ -27,8 +27,8 @@ property graph and as RDF, and serves metrics and search on top.
                               ▼
                          OpenSearch (git / issues / pulls activity)
 
- Hub (FastAPI) ── reads Neo4j + Oxigraph + OpenSearch ──► catalog, entity pages,
-                                                           CHAOSS metrics, consoles, API
+ Hub (FastAPI) ── reads Oxigraph + OpenSearch ──► catalog, entity pages,
+                                                   CHAOSS metrics, consoles, API
 ```
 
 This repository holds the orchestration layer: one Python package
@@ -71,7 +71,7 @@ open-pulse/
   release-please-config.json  .release-please-manifest.json
   .pre-commit-config.yaml  .markdownlint.jsonc  .yamllint  .gitleaks.toml
   .agents/skills/                   # task playbooks for agents (quests, crawling,
-                                    #   GME, Neo4j upload, GrimoireLab, deploying)
+                                    #   GME, crawl graph upload, GrimoireLab, deploying)
 
   src/
     open_pulse/                     # THE package (the only thing that ships)
@@ -81,8 +81,8 @@ open-pulse/
                                     #   gui, activity, health
       pipeline/                     # quest steps + runner + pydantic config
                                     #   (_common.py: helpers shared by steps)
-      services/                     # clients: crawler, extractor, neo4j,
-                                    #   sparql_store, health probes, container
+      services/                     # clients: crawler, extractor, sparql_store,
+                                    #   crawl_rdf (crawl graph), health probes, container
       utils/grimoire/               # sparql_config.py (SPARQL → projects.json),
                                     #   applier_client.py (shared by CLI + hub)
       gui/
@@ -104,7 +104,7 @@ open-pulse/
   scripts/
     op                              # host wrapper: docker exec into open-pulse-cli
     build-nodes.mjs  chaoss_warm.sh  fix-data-perms.sh  extractor-test.sh
-    backfill_neo4j_from_oxigraph.py  refresh_duckdb_ro_snapshots.sh
+    migrate_neo4j_to_crawl_graph.py  refresh_duckdb_ro_snapshots.sh
     backup.sh                       # encrypted online backup of Oxigraph, hub DB, configs
 
   infra/
@@ -120,7 +120,8 @@ open-pulse/
     services/                       # configs mounted by the stack + standalone recipes
       edge-proxy/Caddyfile          # TLS edge for the node's public hostname
       sparql-proxy/                 # Caddy in front of Oxigraph (+ projects-ui)
-      neo4j/ oxigraph/ portainer/   # standalone compose recipes
+      neo4j/ oxigraph/ portainer/   # standalone compose recipes (neo4j/: legacy
+                                    #   baseline only, not part of the stack)
 
   tools/images/Dockerfile-open-pulse  # the single image: CLI + Hub
   .devcontainer/                    # devcontainer (Python 3.13 + uv)
@@ -197,7 +198,6 @@ and read the `com.docker.compose.project` label).
 
 | Service | Profile | Container | Role |
 | --- | --- | --- | --- |
-| `neo4j` | default | `neo4j-open-pulse` | Property graph (APOC enabled). |
 | `crawler` | `crawler` | `open-pulse-crawler` | Crawler API. |
 | `git-metadata-extractor` | `extractor` | `git-metadata-extractor` | GME: metadata extraction API. |
 | `gme-gimie-api` | `extractor` | `gme-gimie-api` | gimie sidecar used by GME. |
@@ -276,7 +276,7 @@ this order; each can be disabled, and each has its own retry policy:
 | --- | --- | --- |
 | `crawler` | `pipeline/crawler.py` | Crawl from the seeds. |
 | `frontier_extend` | `pipeline/frontier_extend.py` | Extra crawl rounds from the frontier. |
-| `neo4j_upload` | `pipeline/neo4j_upload.py` | Load crawl output into Neo4j. |
+| `crawl_graph_upload` | `pipeline/crawl_graph_upload.py` | Load the crawl output into the crawl graph in Oxigraph. |
 | `metadata_extractor` | `pipeline/metadata_extractor.py` | Call GME per repository. |
 | `sparql_upload` | `pipeline/sparql_upload.py` | Load the JSON-LD into the SPARQL store. |
 | `apply_grimoire_projects` | `pipeline/apply_grimoire_projects.py` | Push `projects.json` to the applier. |
@@ -290,6 +290,10 @@ Things that are easy to get wrong:
 - **Named graphs:** uploads go to `{base}/{YYYY-MM}/{runtime}` (for example
   `…/2026-06/hybrid`). The config has `named_graph` / `auto_named_graph`;
   publishing copies a run graph to the default graph.
+- **The crawl graph** is one named graph, `urn:pulse:graph:crawl`, that
+  accumulates across runs; it is not copied into the default graph. A quest
+  file that still says `neo4j_upload` is read as `crawl_graph_upload`, with a
+  deprecation warning.
 - **Dependents** only become nodes with at least two crawl rounds.
 - **Artefacts** land in `.quest-artifacts/`, checkpoints in
   `.quest-checkpoints/`, logs in `logs/`.
@@ -333,7 +337,7 @@ read tools, admins also get `extract_metadata` and `run_crawler`. Reference:
 | `/api/hub/*` | `routes/hub.py` | Catalog, facets, entities, graphs. |
 | `/api/v1/metrics/chaoss*` | `chaoss/routes.py` | CHAOSS metrics (section 8). |
 | `/api/v1/system/*` | `routes/system.py` | Versioned system endpoints. |
-| `/api/databases/*` | `routes/databases.py` | DuckDB / SPARQL / Cypher / OpenSearch consoles, saved queries. |
+| `/api/databases/*` | `routes/databases.py` | DuckDB / SPARQL / OpenSearch consoles, saved queries. |
 | `/api/pipeline/*` | `routes/pipeline.py` | Run quests in the CLI container. |
 | `/api/stack/*`, `/api/services/*` | `routes/stack.py`, `routes/services.py` | Compose and per-container control. |
 | `/api/projects/*` | `routes/projects.py` | SPARQL → `projects.json` → applier. |
@@ -347,7 +351,8 @@ Unversioned routes that have a `/api/v1` successor are flagged by
 
 **Knowledge layer** (`knowledge/`): `stores.py` holds the store clients,
 `sparql.py` is the single SPARQL client (it applies a reader token's
-named-graph scope; do not query the store around it), `ttl_cache.py` is the
+named-graph scope; do not query the store around it), `crawl_graph.py` reads
+the crawl graph (neighbours, profiles, community, top lists), `ttl_cache.py` is the
 shared cache, `catalog.py`/`facets.py`/`entity.py` build the browsing views,
 `identity.py` and `normalize.py` reconcile identifiers, and `resolvers/` has
 one module per source (GitHub, GitLab, Hugging Face, Zenodo, Infoscience, ROR,
@@ -357,16 +362,23 @@ generic).
 a DuckDB scratch file). The shared `data/` is mounted read-only at `/data`.
 
 **Configuration:** every setting is an environment variable read in
-`config.py` (`HUB_SPARQL_URL`, `HUB_NEO4J_URL`, `HUB_OPENSEARCH_*`,
+`config.py` (`HUB_SPARQL_URL`, `HUB_OPENSEARCH_*`,
 `HUB_QDRANT_*`, `HUB_APPLIER_URL`, `HUB_LLM_*`, `HUB_PUBLIC_HOST`,
 `HUB_*_BROWSER_URL`, …). Importing the Hub without `HUB_AUTH` raises; tests set
 it with a fixture.
 
 ## 8. Data model and metrics
 
-- **Neo4j:** repositories, people, organisations and their relations, loaded
-  by `services/neo4j.py`. Inspect with
-  `CALL db.labels()` / `CALL db.relationshipTypes()`.
+- **Crawl graph:** the crawler's accounts, resources and their relations, in
+  the named graph `urn:pulse:graph:crawl` and the crawl vocabulary
+  (`https://open-pulse.epfl.ch/ontology/crawl#`, prefix `crawl:`), loaded by
+  `services/crawl_rdf.py`. Classes `crawl:UserAccount`,
+  `crawl:OrganizationAccount`, `crawl:Resource`, `crawl:CrawlRun`; edges such
+  as `crawl:owns`, `crawl:contributesTo`, `crawl:forkOf`, `crawl:dependsOn`.
+  Edges only accumulate; single values (name, owner handle, …) are replaced by
+  each upload; `crawl:exploredAt` is never cleared by a later crawl. A scoped
+  reader token sees it only when the graph is in its list. Count it with
+  `SELECT ?t (COUNT(?s) AS ?n) WHERE { GRAPH <urn:pulse:graph:crawl> { ?s a ?t } } GROUP BY ?t`.
 - **Oxigraph:** JSON-LD from GME converted to N-Triples client-side and loaded
   through `/store`. Endpoints used by the code: `/query`, `/update`, `/store`.
   The GME namespace is `https://openpulse.science/git-metadata-extractor#`
@@ -378,8 +390,8 @@ it with a fixture.
   from the `git` list.
 - **CHAOSS metrics** (package `gui/hub/chaoss/metrics/`: `model`, `backends`,
   `traces`, `recipes`, and one module per source: `git_metrics`,
-  `github_metrics`, `graph_metrics`, `index_metrics`): computed only from Neo4j,
-  SPARQL and OpenSearch (no vector store). A backend failure is reported as
+  `github_metrics`, `graph_metrics`, `index_metrics`): computed only from
+  SPARQL (crawl graph and extractor graphs) and OpenSearch (no vector store). A backend failure is reported as
   *unavailable*, never as zero. Project roll-ups (`chaoss/rollup.py`) aggregate
   each metric by its declared rule. Every metric has a golden test; regenerate
   with `UPDATE_GOLDEN=1 python -m pytest tests/test_chaoss_metrics_golden.py`. Grouped as Community, Popularity
@@ -488,12 +500,18 @@ design.
   open-pulse:local .`, with `OPEN_PULSE_IMAGE=open-pulse:local`) and recreate
   `hub` and `open-pulse-cli` with `--no-deps`. Check that no quest is running
   in the CLI container first.
-- **Data-store upgrades are one-way.** Neo4j, Oxigraph and Valkey rewrite
+- **Data-store upgrades are one-way.** Oxigraph and Valkey rewrite
   their on-disk format on first start; the previous version cannot open it
   afterwards. Procedure: rehearse on a copy, then stop the service, take a
   cold copy of its data directory, recreate it, and compare counts. MariaDB
   needs `MARIADB_AUTO_UPGRADE=1` (set in the compose file) to upgrade its
   system tables.
+- **Nodes that ran Neo4j** keep their crawl history only after a one-off
+  migration: `uv run --with neo4j scripts/migrate_neo4j_to_crawl_graph.py`
+  reads every node and edge over Bolt and writes them into
+  `urn:pulse:graph:crawl`. Run it before the first release without Neo4j,
+  while the old Neo4j container still runs (standalone recipe in
+  `infra/services/neo4j/`, as its own compose project).
 - **Take consistent copies cold.** Stop the container, copy with a throwaway
   container (`docker run --rm -v … alpine cp -a`), start it again.
 - **mordred** is restarted by name (`docker restart open-pulse-mordred`). It

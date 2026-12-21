@@ -2,12 +2,12 @@
 
 The hub has three relationship-aware stores beyond Qdrant + DuckDB:
 
-* **Neo4j** — graph of ``Repo`` / ``User`` / ``Org`` / ``Topic`` nodes
+* **Crawl graph** — the crawler's resources and user / org accounts
   with typed edges (``CONTRIBUTES_TO``, ``OWNS``, ``FORK_OF``, …).
 * **SPARQL / Oxigraph** — RDF triples in schema.org form.
 * **OpenSearch / GrimoireLab** — git commits enriched per-author so we
   can rank commit-level contributors with names + email-derived
-  identities the Neo4j contributor list doesn't carry.
+  identities the crawl graph's contributor list doesn't carry.
 
 Each helper here returns a list of :class:`RelatedGroup` so they can
 be merged with the Qdrant-shaped ``related`` / ``backlinks`` /
@@ -25,16 +25,16 @@ from typing import Any
 
 from .entity import RelatedGroup, RelatedItem
 from .normalize import HubRef
-from . import stores
+from . import crawl_graph, stores
 
 log = logging.getLogger(__name__)
 
 
-# ── Neo4j: 1-hop neighbours bucketed by relationship type ────────────────
+# ── Crawl graph: 1-hop neighbours bucketed by relation ───────────────────
 
 
-def from_neo4j(ref: HubRef, *, per_group_limit: int = 12) -> list[RelatedGroup]:
-    """Pull every 1-hop neighbour of the entity's Neo4j node.
+def from_crawl_graph(ref: HubRef, *, per_group_limit: int = 12) -> list[RelatedGroup]:
+    """Pull every 1-hop neighbour of the entity in the crawl graph.
 
     The crawler stores ``Repo`` keyed by ``full_name`` (``owner/repo``)
     and ``User`` / ``Org`` keyed by ``login``. We dispatch on the hub
@@ -54,17 +54,17 @@ def from_neo4j(ref: HubRef, *, per_group_limit: int = 12) -> list[RelatedGroup]:
     if len(parts) >= 2:
         slug = f"{parts[0]}/{parts[1]}"
         try:
-            rows = stores.neo4j_repo_neighbours(slug, limit=per_group_limit * 6)
+            rows = crawl_graph.repo_neighbours(slug, limit=per_group_limit * 6)
         except Exception as exc:  # noqa: BLE001
-            log.warning("neo4j_repo_neighbours failed for %s: %s", slug, exc)
+            log.warning("crawl graph neighbours failed for %s: %s", slug, exc)
             return []
     elif len(parts) == 1 and parts[0]:
         try:
-            rows = stores.neo4j_user_or_org_neighbours(
+            rows = crawl_graph.user_or_org_neighbours(
                 parts[0], limit=per_group_limit * 6
             )
         except Exception as exc:  # noqa: BLE001
-            log.warning("neo4j_user_or_org_neighbours failed for %s: %s", parts[0], exc)
+            log.warning("crawl graph neighbours failed for %s: %s", parts[0], exc)
             return []
 
     if not rows:
@@ -92,7 +92,7 @@ def from_neo4j(ref: HubRef, *, per_group_limit: int = 12) -> list[RelatedGroup]:
             source_type = kind or "GitHub"
         else:
             continue
-        bucket_title = stores.neo4j_rel_label(rel)
+        bucket_title = crawl_graph.rel_label(rel)
         buckets.setdefault(bucket_title, []).append(
             RelatedItem(
                 label=label,

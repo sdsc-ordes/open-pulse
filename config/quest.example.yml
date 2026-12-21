@@ -28,9 +28,6 @@ quest:
     crawler:
       endpoint: "http://localhost:8000"
       api_token_env: "CRAWLER_API_TOKEN"   # env var name holding the bearer token
-    neo4j:
-      endpoint: "bolt://localhost:7687"
-      auth_env: "NEO4J_AUTH"                # 'username/password' format
     metadata_extractor:
       endpoint: "http://localhost:1234"     # git-metadata-extractor
     sparql_store:
@@ -38,7 +35,7 @@ quest:
       auth_env: "SPARQL_AUTH"               # Basic Auth: 'username/password'
 
   # ── Pipeline steps ──────────────────────────────────────────────────────
-  # Steps run in order: crawler → neo4j_upload → metadata_extractor →
+  # Steps run in order: crawler → crawl_graph_upload → metadata_extractor →
   # sparql_upload. Set `enabled: false` to skip any.
   steps:
     crawler:
@@ -62,7 +59,10 @@ quest:
       poll_interval_seconds: 5.0
       timeout_seconds: 3600.0
 
-    neo4j_upload:
+    # Loads the crawler graph into the SPARQL store, as the named graph
+    # urn:pulse:graph:crawl (nodes and edges accumulate across runs). The old
+    # name `neo4j_upload` is still read, with a deprecation warning.
+    crawl_graph_upload:
       enabled: true
       input_dir: ".quest-artifacts/crawler-json"
       input_filename: "crawler-graph.json"

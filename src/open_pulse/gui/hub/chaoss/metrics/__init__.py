@@ -2,8 +2,8 @@
 
 Each metric in this module is a tiny pipeline:
 
-1. Build the query text for each store it touches (Neo4j / SPARQL /
-   OpenSearch). The query text is kept around verbatim so it
+1. Build the query text for each store it touches (SPARQL — the
+   metadata graphs and the crawl graph — / OpenSearch). The query text is kept around verbatim so it
    can be displayed on the page — the *transparency* property is the
    whole point of this section: a visitor must be able to see the
    exact statement that produced the number, copy it, and run it
@@ -33,12 +33,12 @@ The metrics implemented here are the first five from the SDSC
 Layout
 ------
 ``model``            result / spec types, repo-slug validation
-``backends``         query-side helpers (Cypher, windows, origin filter,
-                     author pagination, index readers)
+``backends``         query-side helpers (crawl-graph IRI, windows, origin
+                     filter, author pagination, index readers)
 ``recipes``          reproduce-recipe builders
 ``git_metrics``      metrics on the git commit index
 ``github_metrics``   metrics on the GitHub issue / PR indices
-``graph_metrics``    SPARQL / Neo4j snapshot metrics
+``graph_metrics``    SPARQL snapshot metrics (metadata + crawl graph)
 ``index_metrics``    ``github_repos`` index / README-card metrics
 
 This ``__init__`` holds the registry and re-exports every name the old
@@ -56,8 +56,10 @@ import sys
 import types
 from typing import Any
 
+from open_pulse.services.crawl_rdf import from_gh_url as _from_gh_url
+from open_pulse.services.crawl_rdf import gh_url as _to_gh_url
+
 from ...knowledge import opensearch as os_mod, stores
-from ...knowledge.stores import _from_gh_url, _to_gh_url
 from . import (
     backends,
     git_metrics,
@@ -69,6 +71,8 @@ from . import (
     traces,
 )
 from .backends import (
+    _CRAWL_GRAPH,
+    _CRAWL_PREFIX,
     _AUTHOR_BUCKET_CAP,
     _AUTHOR_PAGE_SIZE,
     _COVERAGE_SHIELDS_RE,
@@ -81,11 +85,10 @@ from .backends import (
     _author_page_body,
     _author_truncation_note,
     _collect_authors,
-    _cypher_str,
+    _crawl_repo_iri,
     _gh_repos_index_row,
     _git_origin_forms,
     _iso,
-    _neo4j_repo_run,
     _now_minus_days,
     _origin_filter,
     _origin_forms_cache,
@@ -180,8 +183,8 @@ REGISTRY: list[MetricSpec] = [
         description=(
             "Distinct people who contributed to the repository. Computed "
             "against all three stores so the page exposes both the "
-            "windowed view (OpenSearch / SPARQL) and the all-time graph "
-            "view (Neo4j)."
+            "windowed view (OpenSearch / SPARQL) and the all-time view "
+            "of the crawl graph."
         ),
         is_time_based=True,
         compute=_metric_contributors,
@@ -215,8 +218,8 @@ REGISTRY: list[MetricSpec] = [
         question="How often is the project being reused / developed from?",
         description=(
             "Total fork count. The GitHub-reported number comes from "
-            "SPARQL (latest crawl). Neo4j gives the in-graph count — "
-            "the subset of those forks the crawler has actually "
+            "SPARQL (latest crawl). The crawl graph gives the in-graph "
+            "count — the subset of those forks the crawler has actually "
             "walked."
         ),
         is_time_based=False,
@@ -275,7 +278,7 @@ REGISTRY: list[MetricSpec] = [
         question="How visible is the project?",
         description=(
             "Composite snapshot: stars + forks from the SPARQL store, "
-            "and *dependents* from inbound DEPENDS_ON edges in Neo4j — "
+            "and *dependents* from inbound dependsOn edges in the crawl graph — "
             "i.e. other repositories that list this one in their "
             "package manifest."
         ),
@@ -691,7 +694,7 @@ REGISTRY: list[MetricSpec] = [
         description=(
             "Count of distinct upstream repositories this project "
             "depends on, resolved from its dependency manifests into the "
-            "Neo4j `DEPENDS_ON` graph."
+            "crawl graph's `crawl:dependsOn` edges."
         ),
         is_time_based=False,
         compute=_metric_upstream_dependencies,
@@ -823,19 +826,18 @@ def spec_for(slug: str) -> MetricSpec | None:
 
 
 # ── Per-metric data-source matrix (for the documentation page) ─────────────
-# Which back-ends each metric can draw from. Engine literals map: cypher →
-# Neo4j, sparql → SPARQL, opensearch → GrimoireLab; metrics that read the
-# crawler's github_repos DuckDB index are tagged "GitHub index".
-_ENGINE_SOURCE = {"cypher": "Neo4j", "sparql": "SPARQL", "opensearch": "GrimoireLab"}
+# Which back-ends each metric can draw from. Engine literals map: sparql →
+# SPARQL (the metadata graphs and the crawl graph alike), opensearch →
+# GrimoireLab; metrics that read the crawler's github_repos DuckDB index are
+# tagged "GitHub index".
+_ENGINE_SOURCE = {"sparql": "SPARQL", "opensearch": "GrimoireLab"}
 METRIC_SOURCE_COLUMNS: tuple[str, ...] = (
-    "Neo4j",
     "SPARQL",
     "GrimoireLab",
     "GitHub index",
 )
 METRIC_SOURCE_BLURB: dict[str, str] = {
-    "Neo4j": "Property-graph queries (Cypher) over the crawler's repo / user / org graph.",
-    "SPARQL": "RDF queries against the Oxigraph triple store (schema.org + the OpenPulse ontology).",
+    "SPARQL": "RDF queries against the Oxigraph triple store: the extractor's metadata (schema.org + the OpenPulse ontology) and the crawler's graph of repositories, users and organisations (the crawl graph).",
     "GrimoireLab": "Aggregations over the GrimoireLab git / GitHub enriched indices in OpenSearch.",
     "GitHub index": "Repository metadata from the crawler's GitHub index (DuckDB).",
 }
@@ -894,7 +896,7 @@ def metric_sources() -> dict[str, list[str]]:
 # The helpers and metric bodies live in the submodules above, each with its
 # own globals. Callers (tests above all) rebind names on *this* module —
 # ``monkeypatch.setattr(metrics, "_AUTHOR_PAGE_SIZE", 2)``,
-# ``setattr(metrics, "_neo4j_repo_run", fake)`` — and expect the metric
+# ``setattr(metrics, "_crawl_repo_iri", fake)`` — and expect the metric
 # bodies to see it, as they did when everything was one file. So an
 # assignment here is mirrored into every submodule that holds the same name.
 

@@ -108,7 +108,8 @@ def _tool_names(resp) -> set[str]:
 
 def test_reader_sees_read_tools_only(mcp) -> None:
     names = _tool_names(mcp("tools/list"))
-    assert {"run_sparql", "run_cypher", "chaoss_metrics"} <= names
+    assert {"run_sparql", "chaoss_metrics"} <= names
+    assert "run_cypher" not in names
     assert not names & {"extract_metadata", "run_crawler", "list_files", "read_file"}
 
 
@@ -167,7 +168,7 @@ def test_tool_errors_are_reported_not_raised(mcp, monkeypatch) -> None:
         raise mcp_server.ai_tools.ToolError("Only read queries are allowed.")
 
     monkeypatch.setattr(mcp_server.ai_tools, "run_tool", boom)
-    resp = mcp("tools/call", {"name": "run_cypher", "arguments": {"query": "x"}})
+    resp = mcp("tools/call", {"name": "run_sparql", "arguments": {"query": "x"}})
     result = resp.json()["result"]
     assert result["isError"] is True
     assert "read queries" in result["content"][0]["text"]

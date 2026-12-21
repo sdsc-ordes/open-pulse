@@ -8,9 +8,9 @@ live under `infra/`; container builds live under `tools/images/`.
 
 - `src/open_pulse/commands/` — CLI command groups (`deploy`, `quest`, `services`, `gui`, `health`)
 - `src/open_pulse/pipeline/` — quest pipeline config, runner, and steps
-  (`crawler`, `neo4j_upload`, `metadata_extractor`, `sparql_upload`)
-- `src/open_pulse/services/` — shared service clients (Neo4j, SPARQL store,
-  GME extractor) + endpoint probes
+  (`crawler`, `crawl_graph_upload`, `metadata_extractor`, `sparql_upload`)
+- `src/open_pulse/services/` — shared service clients (SPARQL store, crawl
+  graph, GME extractor) + endpoint probes
 - `src/open_pulse/utils/grimoire/` — grimoire helpers (shared projects /
   applier client)
 - `src/open_pulse/gui/grimoire_streamlit.py` — Streamlit UI for Grimoire config
@@ -21,8 +21,9 @@ live under `infra/`; container builds live under `tools/images/`.
   and the GrimoireLab compose all live here (`docker-compose.yml`,
   `docker-compose.cli.yml`, `docker-compose.grimoirelab.yml`, plus the
   GrimoireLab supporting assets under `grimoirelab/`)
-- `infra/services/` — single-service deployment references (`neo4j`,
-  `oxigraph`, `sparql-proxy`, `portainer`)
+- `infra/services/` — single-service deployment references (`oxigraph`,
+  `sparql-proxy`, `portainer`; `neo4j` is the legacy store, kept only as a
+  benchmark baseline)
 - `tools/images/Dockerfile-open-pulse` — single image used for the CLI, the
   cli-orchestrator container, **and** the hub
 - `config/quest.example.yml` — canonical quest config example
@@ -93,10 +94,10 @@ leading-slash arguments).
 
 | Profile | What comes up |
 | --- | --- |
-| `default` | Neo4j |
+| `default` | Nothing from the main stack (only services without a profile) |
 | `crawler` | Open Pulse Crawler API |
 | `extractor` | GME metadata extractor + Selenium |
-| `sparql` | Oxigraph + sparql-proxy |
+| `sparql` | Oxigraph + sparql-proxy (holds the crawl graph) |
 | `hub` | Open Pulse Hub dashboard (port 9090) |
 | `edge` | Caddy TLS-terminating reverse proxy on `:80` + `:443`. Auto Let's Encrypt cert (`HUB_PUBLIC_HOST` is the ACME identifier). Forwards `/` to the hub and `/sparql/*` to the sparql-proxy, so production deploys can serve everything under one HTTPS URL. |
 | `grimoirelab` | GrimoireLab DB & worker (within main compose) |
@@ -130,9 +131,6 @@ quest:
     crawler:
       endpoint: "http://crawler:8000"
       api_token_env: CRAWLER_API_TOKEN
-    neo4j:
-      endpoint: "bolt://neo4j:7687"
-      auth_env: NEO4J_AUTH
     metadata_extractor:
       endpoint: "http://git-metadata-extractor:1234"
     sparql_store:
@@ -142,7 +140,7 @@ quest:
     crawler:
       seeds: ["sdsc-ordes"]
       max_rounds: 2
-    neo4j_upload: { enabled: true }
+    crawl_graph_upload: { enabled: true }
     metadata_extractor:
       enabled: true
       max_repos: 8
@@ -155,7 +153,8 @@ quest:
 `open_pulse.services`:
 
 - typed service config defaults
-- `Neo4jService.upload()` — batched UNWIND MERGE into Neo4j
+- `crawl_rdf.upload()` — the crawler graph as RDF into the named graph
+  `urn:pulse:graph:crawl` (accumulates; see the crawl-graph docs page)
 - `SparqlStoreService.upload()` — JSON-LD → N-Triples → Graph Store HTTP
   Protocol (technology-agnostic; works with Oxigraph, Tentris, …)
 - `MetadataExtractorService` — v1 (gimie) + v2 (rule-based) clients
@@ -173,7 +172,7 @@ up, or at `https://<HUB_PUBLIC_HOST>/` once the `edge` profile is up too
 - **Services** — start / stop / restart, tail logs
 - **Pipeline** — discover quest YAMLs and run them
 - **Projects** — query SPARQL → preview → POST to the projects.json applier
-- **Databases** — DuckDB · SPARQL · Cypher consoles, saved queries in SQLite
+- **Databases** — DuckDB · SPARQL · OpenSearch consoles, saved queries in SQLite
 - **Knowledge** — paginated browser over every DuckDB store the GME builds
   (github · openalex · snsf · zenodo · communities · oamonitor · …)
 - **Logs** — per-container tail with auto-refresh
@@ -220,8 +219,6 @@ Two extra knobs for production deploys:
 
 `open-pulse health` sources defaults from shared service config:
 
-- Neo4j HTTP: `http://localhost:7474`
-- Neo4j Bolt: `bolt://localhost:7687`
 - SPARQL store: `http://localhost:7878`
 - GME extractor: `http://localhost:1234`
 - GrimoireLab DB: `localhost:5432`

@@ -5,7 +5,7 @@ A resolver typically does the same dance:
 1. Probe Oxigraph for ``?p ?o`` of the canonical URL (and a couple of
    URL aliases — schemes / trailing slashes — because not every
    pipeline normalises the subject IRI the same way).
-2. Pull 1-hop neighbours from Neo4j.
+2. Pull 1-hop neighbours from the crawl graph.
 3. Look up matching chunks in one or more ``gme-qdrant`` collections.
 4. Optionally run the OpenAI-compatible agent to write a narrative.
 
@@ -215,7 +215,7 @@ def human_url_label(value: str) -> str:
 # Edge sectioning — group the harmonised graph edges into the page's
 # "Related" sub-sections, primarily by relation verb (the controlled
 # vocabulary), then by neighbour kind as a fallback. ``people`` deliberately
-# unifies "contributed by" (Neo4j) and "authored by" (RDF) — see _CANON_REL.
+# unifies "contributed by" (crawl graph) and "authored by" (RDF) — see _CANON_REL.
 _SECTION_BY_REL: dict[str, str] = {
     "contributed by": "people",
     "authored by": "people",
@@ -248,7 +248,7 @@ _SECTION_BY_KIND: dict[str, str] = {
 # Equivalent edges the two stores phrase differently collapse onto one concept
 # so the same target merges into a single corroborated row. The *display* verb
 # then prefers the RDF wording (see _merge_neighbours) — e.g. a person both
-# Neo4j-"contributed by" and RDF-"authored by" merges and shows "authored by".
+# Crawl-graph "contributed by" and RDF "authored by" merge and show "authored by".
 _REL_CONCEPT: dict[str, str] = {
     "contributed by": "contributor",
     "authored by": "contributor",
@@ -358,7 +358,7 @@ def fact_groups(facts: list[Fact]) -> list[tuple[str, list[Fact]]]:
 
 
 # Object-property predicates whose object is another entity — surfaced as
-# graph edges (like Neo4j neighbours) rather than key/value rows. Maps the
+# graph edges (like crawl-graph neighbours) rather than key/value rows. Maps the
 # predicate local name to (relation verb, neighbour kind).
 _RELATION_PREDICATES: dict[str, tuple[str, str]] = {
     "author": ("authored by", "Person"),
@@ -425,7 +425,7 @@ def facts_from_bindings(bindings: Iterable[dict]) -> list[Fact]:
 
     Object IRIs whose predicate denotes a relationship (author, owns, …) are
     skipped here — they're surfaced as graph edges by
-    :func:`neighbours_from_bindings` instead, unifying RDF and Neo4j display.
+    :func:`neighbours_from_bindings` instead, unifying RDF and crawl-graph display.
     Opaque-id predicates (:data:`_NOISE_PREDICATES`) are dropped entirely.
     Multiple values for the same predicate are kept as separate rows so the
     page preserves their original order.
@@ -633,7 +633,7 @@ def _extract_badges(facts: list[Fact]) -> list[Fact]:
 
 def neighbours_from_bindings(bindings: Iterable[dict]) -> list[Neighbour]:
     """Surface RDF object-properties (author, owns, contributionTo, …) as
-    graph edges, so triples like ``schema:author`` render alongside the Neo4j
+    graph edges, so triples like ``schema:author`` render alongside the crawl-graph
     ``contributed by`` edges with an "RDF" source tag."""
     out: list[Neighbour] = []
     seen: set[tuple[str, str]] = set()
@@ -676,30 +676,27 @@ def neighbours_from_bindings(bindings: Iterable[dict]) -> list[Neighbour]:
     return out
 
 
-def neighbours_from_neo4j(
+def neighbours_from_crawl_graph(
     canonical_url: str, *, slug: str = "", limit: int = 25
 ) -> list[Neighbour]:
-    """1-hop Cypher neighbours from the crawler's GitHub graph.
+    """1-hop neighbours from the crawl graph (``urn:pulse:graph:crawl``).
 
-    The graph schema is Repo / User / Org with relationships
-    CONTRIBUTES_TO, OWNS, FORK_OF, MEMBER_OF. We dispatch on the
+    Nodes are resources and user / organisation accounts, with relations
+    such as CONTRIBUTES_TO, OWNS, FORK_OF and MEMBER_OF. We dispatch on the
     canonical URL's shape — github.com/owner/repo → Repo lookup;
     github.com/owner → User/Org lookup. Other hosts get nothing here
     (the graph doesn't index them); their neighbours come via the
     Connected-on-GitHub panel instead.
     """
-    from ..stores import (
-        neo4j_rel_label,
-        neo4j_repo_neighbours,
-        neo4j_user_or_org_neighbours,
-    )
+    from ..crawl_graph import rel_label as crawl_rel_label
+    from ..crawl_graph import repo_neighbours, user_or_org_neighbours
 
     rows: list[dict] = []
     if slug and "/" in slug:
-        rows = neo4j_repo_neighbours(slug, limit=limit)
+        rows = repo_neighbours(slug, limit=limit)
     elif canonical_url.startswith("https://github.com/") and slug:
         # Single-segment github URL → user or org login.
-        rows = neo4j_user_or_org_neighbours(slug, limit=limit)
+        rows = user_or_org_neighbours(slug, limit=limit)
 
     out: list[Neighbour] = []
     seen: set[tuple[str, str]] = set()
@@ -736,7 +733,7 @@ def neighbours_from_neo4j(
 
         # Encode direction in the relation label so the user can tell
         # "contributor of THIS" vs "this CONTRIBUTES TO that".
-        rel_label = neo4j_rel_label(rel)
+        rel_label = crawl_rel_label(rel)
         if not outgoing and rel in ("CONTRIBUTES_TO", "MEMBER_OF", "OWNS"):
             # Incoming edge: invert the verb so it makes sense from
             # the entity's perspective.
@@ -753,9 +750,9 @@ def neighbours_from_neo4j(
                 hub_url=hub_url,
                 external_url=external,
                 kind=kind,
-                source_type="Neo4j",
-                sources=("Neo4j",),
-                neo4j_rel=rel,
+                source_type="Crawl",
+                sources=("Crawl",),
+                crawl_rel=rel,
             )
         )
     return out
@@ -765,7 +762,7 @@ def _merge_facts(facts: list[Fact]) -> list[Fact]:
     """Collapse facts sharing an exact (label, value) into one row, unioning
     their provenance tags so corroboration across stores reads as a single
     multi-source fact. Genuinely different values for the same label stay as
-    separate rows (so a SPARQL/Neo4j conflict is shown, not hidden). Order is
+    separate rows (so a SPARQL/crawl-graph conflict is shown, not hidden). Order is
     first-seen."""
     order: list[tuple[str, str]] = []
     by_key: dict[tuple[str, str], Fact] = {}
@@ -1123,14 +1120,14 @@ def _merge_neighbours(neighbours: list[Neighbour]) -> list[Neighbour]:
     """Collapse edges pointing at the same target into one corroborated row.
 
     Edges merge on ``(concept, target)`` where *concept* unifies the two
-    stores' phrasings (Neo4j "contributed by" ≡ RDF "authored by") and *target*
-    is the resolved ``hub_url`` / ``external_url`` (Neo4j carries the human name
+    stores' phrasings (crawl "contributed by" ≡ RDF "authored by") and *target*
+    is the resolved ``hub_url`` / ``external_url`` (the crawl graph carries the human name
     while RDF carries the URL slug for the *same* entity). The merged row:
 
     * **displays the RDF verb** when an RDF edge contributed it (the user wants
-      the RDF vocabulary surfaced), else the Neo4j verb;
+      the RDF vocabulary surfaced), else the crawl-graph verb;
     * keeps the richest label (a human name over a slug);
-    * carries every store in ``sources`` plus the raw ``neo4j_rel`` /
+    * carries every store in ``sources`` plus the raw ``crawl_rel`` /
       ``rdf_predicate`` for the per-chip tooltips.
     """
     order: list[str] = []
@@ -1145,10 +1142,10 @@ def _merge_neighbours(neighbours: list[Neighbour]) -> list[Neighbour]:
             a = {
                 "base": n,
                 "sources": [],
-                "neo4j_rel": "",
+                "crawl_rel": "",
                 "rdf_predicate": "",
                 "rdf_rel": "",
-                "neo4j_rel_label": "",
+                "crawl_rel_label": "",
                 "label": n.label,
                 "hub_url": n.hub_url,
                 "external_url": n.external_url,
@@ -1161,12 +1158,12 @@ def _merge_neighbours(neighbours: list[Neighbour]) -> list[Neighbour]:
         for s in list(n.sources) or ([n.source_type] if n.source_type else []):
             if s and s not in a["sources"]:
                 a["sources"].append(s)
-        a["neo4j_rel"] = a["neo4j_rel"] or n.neo4j_rel
+        a["crawl_rel"] = a["crawl_rel"] or n.crawl_rel
         a["rdf_predicate"] = a["rdf_predicate"] or n.rdf_predicate
         if is_rdf:
             a["rdf_rel"] = a["rdf_rel"] or n.relation
         else:
-            a["neo4j_rel_label"] = a["neo4j_rel_label"] or n.relation
+            a["crawl_rel_label"] = a["crawl_rel_label"] or n.relation
         a["hub_url"] = a["hub_url"] or n.hub_url
         a["external_url"] = a["external_url"] or n.external_url
         a["kind"] = a["kind"] or n.kind
@@ -1178,7 +1175,7 @@ def _merge_neighbours(neighbours: list[Neighbour]) -> list[Neighbour]:
     out: list[Neighbour] = []
     for key in order:
         a = acc[key]
-        rel = a["rdf_rel"] or a["neo4j_rel_label"] or a["base"].relation
+        rel = a["rdf_rel"] or a["crawl_rel_label"] or a["base"].relation
         out.append(
             replace(
                 a["base"],
@@ -1187,7 +1184,7 @@ def _merge_neighbours(neighbours: list[Neighbour]) -> list[Neighbour]:
                 hub_url=a["hub_url"],
                 external_url=a["external_url"],
                 sources=tuple(a["sources"]),
-                neo4j_rel=a["neo4j_rel"],
+                crawl_rel=a["crawl_rel"],
                 rdf_predicate=a["rdf_predicate"],
                 orcid_url=a["orcid_url"],
                 ror_url=a["ror_url"],
@@ -1269,7 +1266,7 @@ def build_entity(
 ) -> Entity | None:
     """The shape every host resolver wants.
 
-    Probes SPARQL + Neo4j + Qdrant + agent, merges what comes back,
+    Probes SPARQL + the crawl graph + Qdrant + agent, merges what comes back,
     and tags the sources audit row. Returns None when every store
     came up empty so the route can queue the URL in hub_wanted.
 
@@ -1295,25 +1292,25 @@ def build_entity(
     rdf_neighbours = neighbours_from_bindings(union_bindings)
     _emit(on_status, f"SPARQL: {len(facts)} facts, {len(rdf_neighbours)} edges")
 
-    _emit(on_status, "Querying Neo4j for 1-hop neighbours")
-    neighbours = neighbours_from_neo4j(canonical, slug=canonical_ref.path)
-    _emit(on_status, f"Neo4j: {len(neighbours)} neighbours")
+    _emit(on_status, "Querying the crawl graph for 1-hop neighbours")
+    neighbours = neighbours_from_crawl_graph(canonical, slug=canonical_ref.path)
+    _emit(on_status, f"Crawl graph: {len(neighbours)} neighbours")
 
-    # Harmonise the two graphs: Neo4j edges first, then RDF edges, collapsed
+    # Harmonise the two graphs: crawl edges first, then RDF edges, collapsed
     # on (relation, label) so an edge both stores assert reads as one
-    # corroborated row tagged with both ("Neo4j" + "RDF") rather than appearing
+    # corroborated row tagged with both ("Crawl" + "RDF") rather than appearing
     # twice or hiding the agreement.
     neighbours = _merge_neighbours([*neighbours, *rdf_neighbours])
     # Person identity bridge: an RDF author keyed by ORCID is the same person as
-    # a Neo4j contributor keyed by github login when their names match (local
+    # a crawl-graph contributor keyed by github login when their names match (local
     # lookup, no API). Rewrite the matched ORCID authors onto the github
     # identity and re-merge so the contributor gets an RDF chip + ORCID link.
     try:
         from .. import identity as _identity
 
         # Identity harmonization, then one re-merge to collapse the rewritten
-        # rows: people bridge an RDF ORCID author onto its Neo4j github
-        # contributor; orgs bridge an RDF ROR institution onto its Neo4j github
+        # rows: people bridge an RDF ORCID author onto its crawl-graph github
+        # contributor; orgs bridge an RDF ROR institution onto its crawl-graph github
         # org (same org, two identifiers) → one corroborated row carrying both
         # references. Works just relabel cited DOIs by title.
         harmonized = _identity.harmonize_people(neighbours)
@@ -1483,7 +1480,7 @@ def sources_summary(
     """
     return [
         Fact(label="SPARQL", value=f"{sparql_hits} facts"),
-        Fact(label="Neo4j", value=f"{neighbours} neighbours"),
+        Fact(label="Crawl graph", value=f"{neighbours} neighbours"),
         Fact(label="Qdrant", value=f"{mentions} mentions"),
         Fact(label="Agent", value="yes" if narrative else "—"),
     ]
