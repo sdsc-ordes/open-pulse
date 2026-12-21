@@ -1,6 +1,6 @@
 """Characterization ("golden") tests for every CHAOSS metric body.
 
-``chaoss/metrics`` computes 35 metrics, each a hand-written pipeline: build a
+``chaoss/metrics`` computes 36 metrics, each a hand-written pipeline: build a
 query, run it, turn the answer into a ``MetricResult`` with query traces and
 copy-pasteable reproduce recipes. These tests pin the *complete observable
 output* of every metric so the module can be restructured without changing a
@@ -214,6 +214,8 @@ _TERMS = {
     "sparse": {"state": [("open", 2)], "author_name": []},
 }
 
+_CITATION_GRAPH = "https://open-pulse.epfl.ch/graph/citations/2026-06-14"
+
 # Days (after the window start) that had commits — irregular on purpose.
 _ACTIVE_DAY_OFFSETS = [0, 1, 2, 5, 6, 13, 14, 15, 29, 30, 45, 60, 61, 75, 200, 410]
 
@@ -278,6 +280,30 @@ _SPARQL_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
                 "latest": _lit("2026-04-10T00:00:00Z"),
             }
         ],
+        "?count ?countedAt ?source ?graph": [
+            {
+                "count": _lit("412"),
+                "countedAt": _lit("2026-06-14T03:00:00+00:00"),
+                "source": _uri("https://openalex.org/"),
+                "graph": _uri(_CITATION_GRAPH),
+            }
+        ],
+        # 2021 is missing (no citing work that year); one row is malformed.
+        "?year ?count": [
+            {"year": _lit("2019"), "count": _lit("12")},
+            {"year": _lit("2020"), "count": _lit("40")},
+            {"year": _lit("2022"), "count": _lit("150")},
+            {"year": _lit("2023"), "count": _lit("120")},
+            {"year": _lit("2024"), "count": _lit("90")},
+            {"year": _lit("n/a"), "count": _lit("1")},
+        ],
+        "DISTINCT ?work ?title": [
+            {
+                "work": _uri("https://doi.org/10.1000/widget.2019"),
+                "title": _lit("Widget: a toolkit for reproducible widgets"),
+            },
+            {"work": _uri("https://arxiv.org/abs/1901.00001")},
+        ],
     },
     "sparse": {
         "(COUNT(DISTINCT ?person) AS ?n)": [{"n": _lit("0")}],
@@ -303,6 +329,17 @@ _SPARQL_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
                 "latest": _lit("2025-01-10T00:00:00Z"),
             }
         ],
+        # A paper OpenAlex knows that nothing cites yet: 0 is a count.
+        "?count ?countedAt ?source ?graph": [
+            {
+                "count": _lit("0"),
+                "countedAt": _lit("2026-06-14T03:00:00+00:00"),
+                "source": _uri("https://openalex.org/"),
+                "graph": _uri(_CITATION_GRAPH),
+            }
+        ],
+        "?year ?count": [],
+        "DISTINCT ?work ?title": [{"work": _uri("https://doi.org/10.1000/widget")}],
     },
 }
 

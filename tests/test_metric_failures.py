@@ -304,6 +304,24 @@ def test_metric_is_unavailable_when_its_store_fails(
     assert any(q.error for q in r.queries if q.store.lower() == backend)
 
 
+def test_software_citations_tells_no_count_from_a_failing_store(
+    backends: Backends,
+) -> None:
+    """Both show "—": no stored count is no data, a failing store is
+    unavailable. The label and the flag keep them apart."""
+    none_stored = _compute("software_citations")
+    assert backends.calls["sparql"] >= 1
+    assert none_stored.unavailable is False and none_stored.error is None
+    assert none_stored.label == "no describing paper counted"
+
+    backends.sparql = "down"
+    r = _compute("software_citations")
+    assert r.unavailable is True
+    assert r.label == "data source unavailable"
+    assert r.error is not None and r.error.startswith("data source unavailable: sparql ")
+    assert r.series == [] and r.examples == []
+
+
 def test_unavailable_metric_is_not_numeric_for_rollups(backends: Backends) -> None:
     """The project roll-up reads ``_metric_numeric`` — an unavailable metric
     must contribute ``None`` there, never 0."""

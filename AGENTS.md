@@ -403,6 +403,10 @@ it with a fixture.
   and Quality. API: `GET /api/v1/metrics/chaoss` with `window` (days),
   `category`, `include=traces,recipes,series`, `refresh`; plus `/topics` and
   `/repos`. Reference: `docs/development/reference/chaoss-api.md`.
+- **Citation counts:** `software_citations` reads the latest
+  `pulse:CitationCount` from the dated citation graphs that `citation_counts`
+  writes; it never calls OpenAlex. `academic_impact` is a different thing:
+  papers written by the contributors.
 
 ## 9. Development workflow
 

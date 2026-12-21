@@ -152,6 +152,7 @@ _SLUG_CATEGORY: dict[str, str] = {
     # Popularity — who sees / uses / reuses the work.
     "technical_fork": "Popularity",
     "academic_impact": "Popularity",
+    "software_citations": "Popularity",
     "project_popularity": "Popularity",
     # Quality — can others understand, review and legally reuse it.
     "licenses_declared": "Quality",
@@ -207,6 +208,7 @@ _FEATURED_SLUGS = {
     "closure_ratio",
     # Popularity
     "academic_impact",
+    "software_citations",
     "project_popularity",
     "technical_fork",
     # Quality

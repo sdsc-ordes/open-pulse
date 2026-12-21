@@ -11,7 +11,7 @@
    "examples": [],
    "headline_tone": null,
    "label": "data source unavailable",
-   "notes": "The current ontology has no direct article ↔ repo predicate, so this metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software.",
+   "notes": "This metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software: that is the Software Paper Citations metric.",
    "queries": [
     {
      "engine": "sparql",
@@ -30,7 +30,7 @@
    "series_unit": "events",
    "slug": "academic_impact",
    "unavailable": true,
-   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric.",
    "value": "—",
    "visual": null
   }
@@ -68,7 +68,7 @@
    ],
    "headline_tone": null,
    "label": "papers by contributors",
-   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. It shows what the contributor community published. How often the paper that describes the software is cited is the separate Software Paper Citations metric (`software_citations`).",
    "queries": [
     {
      "engine": "sparql",
@@ -108,7 +108,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric.",
    "value": "4",
    "visual": null
   }
@@ -146,7 +146,7 @@
    ],
    "headline_tone": null,
    "label": "papers by contributors",
-   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. It shows what the contributor community published. How often the paper that describes the software is cited is the separate Software Paper Citations metric (`software_citations`).",
    "queries": [
     {
      "engine": "sparql",
@@ -186,7 +186,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric.",
    "value": "4",
    "visual": null
   }
@@ -203,7 +203,7 @@
    "examples": [],
    "headline_tone": null,
    "label": "no linked academic articles",
-   "notes": "The current ontology has no direct article ↔ repo predicate, so this metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software.",
+   "notes": "This metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software: that is the Software Paper Citations metric.",
    "queries": [
     {
      "engine": "sparql",
@@ -222,7 +222,7 @@
    "series_unit": "events",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric.",
    "value": "0",
    "visual": null
   }
@@ -260,7 +260,7 @@
    ],
    "headline_tone": null,
    "label": "papers by contributors",
-   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. It shows what the contributor community published. How often the paper that describes the software is cited is the separate Software Paper Citations metric (`software_citations`).",
    "queries": [
     {
      "engine": "sparql",
@@ -300,7 +300,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric.",
    "value": "4",
    "visual": null
   }
@@ -338,7 +338,7 @@
    ],
    "headline_tone": null,
    "label": "papers by contributors",
-   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. It shows what the contributor community published. How often the paper that describes the software is cited is the separate Software Paper Citations metric (`software_citations`).",
    "queries": [
     {
      "engine": "sparql",
@@ -378,7 +378,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric.",
    "value": "4",
    "visual": null
   }
@@ -395,7 +395,7 @@
    "examples": [],
    "headline_tone": null,
    "label": "no linked academic articles",
-   "notes": "The current ontology has no direct article ↔ repo predicate, so this metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software.",
+   "notes": "This metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software: that is the Software Paper Citations metric.",
    "queries": [
     {
      "engine": "sparql",
@@ -414,7 +414,7 @@
    "series_unit": "events",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric.",
    "value": "0",
    "visual": null
   }
@@ -437,7 +437,7 @@
    ],
    "headline_tone": null,
    "label": "papers by contributors",
-   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. Once the ontology emits a direct article↔repo predicate (schema:isBasedOn / schema:codeRepository / schema:citation), this metric will switch to it and become exact.",
+   "notes": "Proxy metric: scholarly articles whose authors have a pulse:hasContribution to this repo. Computed entirely in SPARQL — no vector search, no RAG. It shows what the contributor community published. How often the paper that describes the software is cited is the separate Software Paper Citations metric (`software_citations`).",
    "queries": [
     {
      "engine": "sparql",
@@ -460,7 +460,7 @@
    "series_unit": "papers",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric.",
    "value": "1",
    "visual": null
   }
@@ -477,7 +477,7 @@
    "examples": [],
    "headline_tone": null,
    "label": "no linked academic articles",
-   "notes": "The current ontology has no direct article ↔ repo predicate, so this metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software.",
+   "notes": "This metric uses a shared-author chain: papers whose author also has a pulse:hasContribution to this repo. A zero can mean the contributors haven't linked publications in Infoscience, the publications are crawled but with un-matched author IDs, or simply that there are none. It does NOT mean no paper cites the software: that is the Software Paper Citations metric.",
    "queries": [
     {
      "engine": "sparql",
@@ -496,7 +496,7 @@
    "series_unit": "events",
    "slug": "academic_impact",
    "unavailable": false,
-   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet).",
+   "unification": "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric.",
    "value": "0",
    "visual": null
   }

@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from open_pulse.services.crawl_rdf import from_gh_url as _from_gh_url
+from open_pulse.services.crawl_rdf import gh_url as _to_gh_url
 
 from ...knowledge import stores
 from .backends import (
@@ -637,21 +638,19 @@ def _short_license(iri: str) -> str:
 def _metric_academic_impact(
     full: str, canonical_url: str, window_days: int
 ) -> MetricResult:
-    """Academic-impact proxy via the SPARQL graph.
+    """Academic-impact proxy via the SPARQL graph: a *shared author*.
 
-    The current ontology has no direct article→repo predicate (e.g.
-    schema:isBasedOn / schema:codeRepository / schema:citation are
-    not emitted), so we lean on the strongest indirect link the data
-    plane gives us: a *shared author*. We list ScholarlyArticles
-    whose schema:author also has a pulse:hasContribution to the
-    target repo. That answers the question "what academic work has
-    the contributor community published?" — a weaker but transparent
-    stand-in for "what cites the software".
+    We list ScholarlyArticles whose schema:author also has a
+    pulse:hasContribution to the target repo. That answers the question
+    "what academic work has the contributor community published?".
+    How often the paper describing the software is cited is a separate
+    metric, ``software_citations``, read from ``pulse:describedBy`` and
+    the counts the ``citation_counts`` quest step stores.
 
     No vector store / RAG. Everything is reproducible by pasting the
     query into the ``/databases`` console.
     """
-    unification = "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo` (no direct article↔repo predicate exists yet)."
+    unification = "Count of **SPARQL** shared-author chain results: `Article → schema:author → Person → pulse:hasContribution → Repo`. Citations of the software's own paper are the separate *Software Paper Citations* metric."
     traces: list[QueryTrace] = []
 
     sparql = (
@@ -685,14 +684,13 @@ def _metric_academic_impact(
             "academic_impact",
             "no linked academic articles",
             traces,
-            notes="The current ontology has no direct article ↔ repo "
-            "predicate, so this metric uses a shared-author chain: "
-            "papers whose author also has a pulse:hasContribution "
-            "to this repo. A zero can mean the contributors haven't "
-            "linked publications in Infoscience, the publications "
-            "are crawled but with un-matched author IDs, or simply "
-            "that there are none. It does NOT mean no paper cites "
-            "the software.",
+            notes="This metric uses a shared-author chain: papers "
+            "whose author also has a pulse:hasContribution to this "
+            "repo. A zero can mean the contributors haven't linked "
+            "publications in Infoscience, the publications are "
+            "crawled but with un-matched author IDs, or simply that "
+            "there are none. It does NOT mean no paper cites the "
+            "software: that is the Software Paper Citations metric.",
             unification=unification,
             value="0",
         )
@@ -750,11 +748,208 @@ def _metric_academic_impact(
         notes=(
             "Proxy metric: scholarly articles whose authors have a "
             "pulse:hasContribution to this repo. Computed entirely in "
-            "SPARQL — no vector search, no RAG. Once the ontology "
-            "emits a direct article↔repo predicate (schema:isBasedOn / "
-            "schema:codeRepository / schema:citation), this metric "
-            "will switch to it and become exact."
+            "SPARQL — no vector search, no RAG. It shows what the "
+            "contributor community published. How often the paper that "
+            "describes the software is cited is the separate Software "
+            "Paper Citations metric (`software_citations`)."
         ),
+        unification=unification,
+    )
+
+
+# ── Metric · Citations of the software's paper ───────────────────────────
+
+#: Where the ``citation_counts`` quest step writes, one graph per day.
+CITATION_GRAPH_PREFIX = "https://open-pulse.epfl.ch/graph/citations/"
+
+_CITATIONS_PREFIXES = (
+    "PREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\n"
+    "PREFIX prov:   <http://www.w3.org/ns/prov#>\n"
+    "PREFIX dct:    <http://purl.org/dc/terms/>\n"
+    "PREFIX schema: <http://schema.org/>\n"
+)
+
+_CITATIONS_NOTES = (
+    "Counts the works that cite the paper describing the software "
+    "(`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or "
+    "README asks to be cited), as OpenAlex reports them. The software's "
+    "papers are counted together, so a work citing both the preprint and "
+    "the journal version counts once. Counts are made by the "
+    "`citation_counts` quest step and kept per day; this shows the "
+    "latest.\n\n"
+    "Limits:\n\n"
+    "- It counts citations of the paper, not use of the software: a paper "
+    "can be cited for its method by people who never ran the code.\n"
+    "- Software DOIs (Zenodo) are not counted yet. Even once they are, "
+    "they are rarely cited formally, and OpenAlex covers them thinly.\n"
+    "- Mentions without a formal reference, such as a GitHub URL in a "
+    "footnote or a methods section, are missed.\n"
+    "- Papers linked from the README as related work never count: only "
+    "the paper the repository asks to be cited for."
+)
+
+
+def _metric_software_citations(
+    full: str, canonical_url: str, window_days: int
+) -> MetricResult:
+    """Works citing the paper that describes the software, from OpenAlex.
+
+    Reads what the ``citation_counts`` quest step stored: no call to
+    OpenAlex here. Three queries over the dated citation graphs: the latest
+    total, then that day's yearly counts and the papers counted.
+    """
+    unification = (
+        "The latest `pulse:CitationCount` of this repository in the "
+        f"`{CITATION_GRAPH_PREFIX}<date>` graphs: distinct works citing any "
+        "of the papers that describe it (`pulse:describedBy`), counted by "
+        "OpenAlex. The yearly series and the papers come from the same day's "
+        "graph."
+    )
+    traces: list[QueryTrace] = []
+    repo = stores.sparql_str(_to_gh_url(full).lower())
+    graph_prefix = stores.sparql_str(CITATION_GRAPH_PREFIX)
+
+    latest_sparql = (
+        "# The most recent total count for this repository. A count\n"
+        "# limited to one year carries pulse:citationYear; the total\n"
+        "# does not.\n"
+        f"{_CITATIONS_PREFIXES}"
+        "SELECT ?count ?countedAt ?source ?graph WHERE {\n"
+        "  GRAPH ?graph {\n"
+        "    ?obs a pulse:CitationCount ;\n"
+        "         pulse:citationsOf ?repo ;\n"
+        "         pulse:citationCount ?count ;\n"
+        "         prov:generatedAtTime ?countedAt ;\n"
+        "         dct:source ?source .\n"
+        "    FILTER NOT EXISTS { ?obs pulse:citationYear ?year }\n"
+        "  }\n"
+        f"  FILTER(STRSTARTS(STR(?graph), {graph_prefix}))\n"
+        f"  FILTER(LCASE(STR(?repo)) = {repo})\n"
+        "}\n"
+        "ORDER BY DESC(?countedAt)\n"
+        "LIMIT 1"
+    )
+    title = f"Latest citation count of {full}'s paper"
+    rows: list[dict[str, Any]] = []
+    try:
+        rows = stores.sparql_select(latest_sparql) or []
+        traces.append(_sparql_trace(title, latest_sparql, _plural(len(rows), "count")))
+    except Exception as exc:  # noqa: BLE001
+        traces.append(_sparql_error(title, latest_sparql, exc))
+
+    row = rows[0] if rows else {}
+    graph = (row.get("graph") or {}).get("value") or ""
+    if not stores.is_safe_iri(graph):
+        graph = ""  # cannot be inlined as <IRI> below; treated as no count
+    try:
+        total = int((row.get("count") or {}).get("value"))
+    except (TypeError, ValueError):
+        total = None
+    if total is None or not graph:
+        return _no_data(
+            "software_citations",
+            "no describing paper counted",
+            traces,
+            notes="No citation count is stored for this repository. Either "
+            "it names no paper of its own (no CITATION.cff "
+            "preferred-citation, CITATION.bib or 'How to cite' section), "
+            "OpenAlex does not know that paper, or the `citation_counts` "
+            "quest step has not run since it was linked.\n\n" + _CITATIONS_NOTES,
+            unification=unification,
+        )
+
+    counted_at = ((row.get("countedAt") or {}).get("value") or "")[:10]
+    source_iri = (row.get("source") or {}).get("value") or ""
+    source = "OpenAlex" if "openalex.org" in source_iri else source_iri
+    day_graph = stores.sparql_iri(graph)
+
+    years_sparql = (
+        "# The same day's counts, one per publication year of the\n"
+        "# citing works.\n"
+        f"{_CITATIONS_PREFIXES}"
+        "SELECT ?year ?count WHERE {\n"
+        f"  GRAPH {day_graph} {{\n"
+        "    ?obs pulse:citationsOf ?repo ;\n"
+        "         pulse:citationYear ?year ;\n"
+        "         pulse:citationCount ?count .\n"
+        f"    FILTER(LCASE(STR(?repo)) = {repo})\n"
+        "  }\n"
+        "}\n"
+        "ORDER BY ?year"
+    )
+    title = f"Citing works per year, {counted_at}"
+    year_rows: list[dict[str, Any]] = []
+    try:
+        year_rows = stores.sparql_select(years_sparql) or []
+        traces.append(
+            _sparql_trace(title, years_sparql, _plural(len(year_rows), "year"))
+        )
+    except Exception as exc:  # noqa: BLE001
+        traces.append(_sparql_error(title, years_sparql, exc))
+
+    works_sparql = (
+        "# The papers that were counted together, with their titles.\n"
+        f"{_CITATIONS_PREFIXES}"
+        "SELECT DISTINCT ?work ?title WHERE {\n"
+        f"  GRAPH {day_graph} {{\n"
+        "    ?obs pulse:citationsOf ?repo ;\n"
+        "         pulse:countedWork ?work .\n"
+        "    FILTER NOT EXISTS { ?obs pulse:citationYear ?year }\n"
+        f"    FILTER(LCASE(STR(?repo)) = {repo})\n"
+        "    OPTIONAL { ?work schema:name ?title }\n"
+        "  }\n"
+        "}\n"
+        "ORDER BY ?work"
+    )
+    title = f"Papers describing {full}"
+    work_rows: list[dict[str, Any]] = []
+    try:
+        work_rows = stores.sparql_select(works_sparql) or []
+        traces.append(
+            _sparql_trace(title, works_sparql, _plural(len(work_rows), "paper"))
+        )
+    except Exception as exc:  # noqa: BLE001
+        traces.append(_sparql_error(title, works_sparql, exc))
+
+    by_year: dict[int, int] = {}
+    for r in year_rows:
+        try:
+            by_year[int((r.get("year") or {}).get("value"))] = int(
+                (r.get("count") or {}).get("value")
+            )
+        except (TypeError, ValueError):
+            continue
+    series: list[dict[str, Any]] = []
+    if by_year:
+        # Contiguous, so a year without citations shows as a gap.
+        for y in range(min(by_year), max(by_year) + 1):
+            series.append({"date": str(y), "value": by_year.get(y, 0)})
+
+    examples: list[dict[str, str]] = []
+    for r in work_rows:
+        work = (r.get("work") or {}).get("value") or ""
+        name = (r.get("title") or {}).get("value") or work
+        examples.append({"label": name[:90], "detail": work, "source": source})
+
+    recipes = _build_recipes(
+        label="software_citations",
+        traces=traces,
+        extracts=[_sparql_optional_int(1)]
+        + [_first_column(n) for n in range(2, len(traces) + 1)],
+        combine=_HEADLINE_IS_V1,
+    )
+    papers = _plural(len(work_rows), "paper")
+    return MetricResult(
+        recipes=recipes,
+        slug="software_citations",
+        value=str(total),
+        label="works citing its paper",
+        secondary=f"counted {counted_at} by {source}, over {papers}",
+        series=series,
+        series_unit="citing works",
+        queries=traces,
+        examples=examples,
+        notes=_CITATIONS_NOTES,
         unification=unification,
     )
 

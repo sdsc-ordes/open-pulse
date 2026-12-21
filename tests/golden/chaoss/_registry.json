@@ -98,6 +98,9 @@
   "self_merge": [
    "GrimoireLab"
   ],
+  "software_citations": [
+   "SPARQL"
+  ],
   "technical_fork": [
    "SPARQL"
   ],
@@ -115,6 +118,7 @@
   "technical_fork",
   "licenses_declared",
   "academic_impact",
+  "software_citations",
   "project_popularity",
   "programming_languages",
   "activity_dates",
@@ -182,7 +186,7 @@
    "chaoss_level": "Level 0 · Must-have",
    "chaoss_url": "https://chaoss.community/kb/metric-academic-open-source-project-impact/",
    "compute": "_metric_academic_impact",
-   "description": "Proxy via the SPARQL graph: scholarly articles whose authors also have a pulse:hasContribution to this repo. No RAG / vector search — fully reproducible by hand from the /databases console.",
+   "description": "Proxy via the SPARQL graph: scholarly articles whose authors also have a pulse:hasContribution to this repo. No RAG / vector search — fully reproducible by hand from the /databases console. How often the software's own paper is cited is *Software Paper Citations*.",
    "is_time_based": false,
    "name": "Academic OS Project Impact",
    "question": "How much does the software influence academic outputs?",
@@ -668,6 +672,22 @@
    "question": "How strong is the code-review culture?",
    "slug": "self_merge",
    "value_kind": "ratio"
+  },
+  "software_citations": {
+   "agg": "sum",
+   "agg_label": "sum across repositories (a work citing the papers of several repositories is counted once for each)",
+   "agg_numeric": "value",
+   "agg_unit": "count",
+   "category": "Software",
+   "chaoss_level": "Level 0 · Implemented",
+   "chaoss_url": "https://chaoss.community/kb/metric-academic-open-source-project-impact/",
+   "compute": "_metric_software_citations",
+   "description": "Works citing the paper the repository asks to be cited for (pulse:describedBy, from its CITATION.cff, CITATION.bib or README), counted by OpenAlex. Preprint and journal version count together, so a work citing both counts once. Read from the counts the citation_counts quest step stores per day: citations of the paper, not proof the code was used.",
+   "is_time_based": false,
+   "name": "Software Paper Citations",
+   "question": "How often is the paper that describes the software cited?",
+   "slug": "software_citations",
+   "value_kind": "distinct_count"
   },
   "technical_fork": {
    "agg": "sum",

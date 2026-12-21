@@ -26,9 +26,11 @@ The metrics implemented here are the first five from the SDSC
 * ``new_contributors`` – Community / windowed
 * ``technical_fork`` – Popularity / snapshot
 * ``licenses_declared`` – FAIR-quality / snapshot
-* ``academic_impact`` – Popularity / hybrid (publications cite the
-  software; the citation list is a snapshot but publication dates
-  form a series)
+* ``academic_impact`` – Popularity / hybrid (publications by the
+  contributors; the list is a snapshot but publication dates form a
+  series)
+* ``software_citations`` – Popularity / snapshot with a yearly series
+  (works citing the software's own paper, from stored OpenAlex counts)
 
 Layout
 ------
@@ -139,6 +141,7 @@ from .graph_metrics import (
     _metric_org_diversity,
     _metric_project_popularity,
     _metric_release_frequency,
+    _metric_software_citations,
     _metric_technical_fork,
     _metric_upstream_dependencies,
     _short_license,
@@ -260,13 +263,37 @@ REGISTRY: list[MetricSpec] = [
             "Proxy via the SPARQL graph: scholarly articles whose "
             "authors also have a pulse:hasContribution to this repo. "
             "No RAG / vector search — fully reproducible by hand from "
-            "the /databases console."
+            "the /databases console. How often the software's own "
+            "paper is cited is *Software Paper Citations*."
         ),
         is_time_based=False,
         compute=_metric_academic_impact,
         agg="sum",
         value_kind="distinct_count",
         agg_label="sum across repositories (papers by people active in several repositories are counted more than once)",
+    ),
+    MetricSpec(
+        slug="software_citations",
+        name="Software Paper Citations",
+        category="Software",
+        chaoss_level="Level 0 · Implemented",
+        chaoss_url=(
+            "https://chaoss.community/kb/metric-academic-open-source-project-impact/"
+        ),
+        question="How often is the paper that describes the software cited?",
+        description=(
+            "Works citing the paper the repository asks to be cited for "
+            "(pulse:describedBy, from its CITATION.cff, CITATION.bib or "
+            "README), counted by OpenAlex. Preprint and journal version "
+            "count together, so a work citing both counts once. Read from "
+            "the counts the citation_counts quest step stores per day: "
+            "citations of the paper, not proof the code was used."
+        ),
+        is_time_based=False,
+        compute=_metric_software_citations,
+        agg="sum",
+        value_kind="distinct_count",
+        agg_label="sum across repositories (a work citing the papers of several repositories is counted once for each)",
     ),
     # ── Phase 2 additions ────────────────────────────────────────────
     MetricSpec(
