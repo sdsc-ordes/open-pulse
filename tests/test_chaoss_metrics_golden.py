@@ -214,7 +214,13 @@ _TERMS = {
     "sparse": {"state": [("open", 2)], "author_name": []},
 }
 
-_CITATION_GRAPH = "https://open-pulse.epfl.ch/graph/citations/2026-06-14"
+# Keys of the software_citations queries (the text between SELECT and WHERE).
+_CITES_TOTAL = (
+    "(SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n"
+    "       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest)"
+)
+_CITES_PAPERS = "DISTINCT ?paper ?title ?count ?date"
+_CITES_YEARS = "?year (SUM(?count) AS ?citing)"
 
 # Days (after the window start) that had commits — irregular on purpose.
 _ACTIVE_DAY_OFFSETS = [0, 1, 2, 5, 6, 13, 14, 15, 29, 30, 45, 60, 61, 75, 200, 410]
@@ -280,29 +286,36 @@ _SPARQL_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
                 "latest": _lit("2026-04-10T00:00:00Z"),
             }
         ],
-        "?count ?countedAt ?source ?graph": [
+        # Two papers, counted on different days.
+        _CITES_TOTAL: [
             {
-                "count": _lit("412"),
-                "countedAt": _lit("2026-06-14T03:00:00+00:00"),
-                "source": _uri("https://openalex.org/"),
-                "graph": _uri(_CITATION_GRAPH),
+                "total": _lit("412"),
+                "papers": _lit("2"),
+                "earliest": _lit("2026-03-02"),
+                "latest": _lit("2026-06-14"),
             }
         ],
-        # 2021 is missing (no citing work that year); one row is malformed.
-        "?year ?count": [
-            {"year": _lit("2019"), "count": _lit("12")},
-            {"year": _lit("2020"), "count": _lit("40")},
-            {"year": _lit("2022"), "count": _lit("150")},
-            {"year": _lit("2023"), "count": _lit("120")},
-            {"year": _lit("2024"), "count": _lit("90")},
-            {"year": _lit("n/a"), "count": _lit("1")},
-        ],
-        "DISTINCT ?work ?title": [
+        _CITES_PAPERS: [
             {
-                "work": _uri("https://doi.org/10.1000/widget.2019"),
+                "paper": _uri("https://doi.org/10.1000/widget.2019"),
                 "title": _lit("Widget: a toolkit for reproducible widgets"),
+                "count": _lit("400"),
+                "date": _lit("2026-06-14"),
             },
-            {"work": _uri("https://arxiv.org/abs/1901.00001")},
+            {
+                "paper": _uri("https://doi.org/10.48550/arxiv.1901.00001"),
+                "count": _lit("12"),
+                "date": _lit("2026-03-02"),
+            },
+        ],
+        # 2021 is missing (no citing work that year); one row is malformed.
+        _CITES_YEARS: [
+            {"year": _lit("2019"), "citing": _lit("12")},
+            {"year": _lit("2020"), "citing": _lit("40")},
+            {"year": _lit("2022"), "citing": _lit("150")},
+            {"year": _lit("2023"), "citing": _lit("120")},
+            {"year": _lit("2024"), "citing": _lit("90")},
+            {"year": _lit("n/a"), "citing": _lit("1")},
         ],
     },
     "sparse": {
@@ -330,16 +343,22 @@ _SPARQL_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
             }
         ],
         # A paper OpenAlex knows that nothing cites yet: 0 is a count.
-        "?count ?countedAt ?source ?graph": [
+        _CITES_TOTAL: [
             {
-                "count": _lit("0"),
-                "countedAt": _lit("2026-06-14T03:00:00+00:00"),
-                "source": _uri("https://openalex.org/"),
-                "graph": _uri(_CITATION_GRAPH),
+                "total": _lit("0"),
+                "papers": _lit("1"),
+                "earliest": _lit("2026-06-14"),
+                "latest": _lit("2026-06-14"),
             }
         ],
-        "?year ?count": [],
-        "DISTINCT ?work ?title": [{"work": _uri("https://doi.org/10.1000/widget")}],
+        _CITES_PAPERS: [
+            {
+                "paper": _uri("https://doi.org/10.1000/widget"),
+                "count": _lit("0"),
+                "date": _lit("2026-06-14"),
+            }
+        ],
+        _CITES_YEARS: [],
     },
 }
 

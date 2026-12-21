@@ -104,7 +104,7 @@ def test_registry_slugs_are_unique() -> None:
 # Rules follow from what the value is: never sum a ratio, a duration median,
 # a score or a boolean.
 _ALLOWED = {
-    "count": {"sum", "mean", "median", "max", "distinct"},
+    "count": {"sum", "mean", "median", "max", "distinct", "sum_distinct"},
     "distinct_count": {"sum", "mean", "median", "max", "distinct"},
     "ratio": {"weighted_ratio", "median"},
     "duration": {"median"},
@@ -137,6 +137,7 @@ def test_rule_is_consistent_with_value_kind(spec: metrics_mod.MetricSpec) -> Non
         ("inactive_contributors", "sum"),
         ("licenses_declared", "share_true"),
         ("license_coverage", "share_true"),
+        ("software_citations", "sum_distinct"),
     ],
 )
 def test_declared_rule(slug: str, rule: str) -> None:
@@ -472,6 +473,39 @@ def test_distinct_unions_languages() -> None:
     agg = rollup.aggregate(_real("programming_languages"), results)
     assert agg["value"] == pytest.approx(3.0)  # a sum would say 4
     assert agg["repos_counted"] == 2
+
+
+def test_sum_distinct_counts_a_shared_paper_once() -> None:
+    """Two repositories declaring the same paper add its citations once."""
+
+    def cited(*papers: tuple[str, int]) -> metrics_mod.MetricResult:
+        return _res(
+            str(sum(n for _, n in papers)),
+            examples=[
+                {"label": iri, "detail": iri, "source": "OpenAlex", "count": str(n)}
+                for iri, n in papers
+            ],
+        )
+
+    shared = "https://doi.org/10.1/shared"
+    results = [
+        cited((shared, 40), ("https://doi.org/10.1/own", 5)),
+        cited((shared.upper().replace("HTTPS://DOI.ORG", "https://doi.org"), 40)),
+        _res("—", label="no describing paper counted"),
+    ]
+    agg = rollup.aggregate(_real("software_citations"), results)
+    assert agg["value"] == pytest.approx(45.0)  # a sum would say 85
+    assert agg["distinct_items"] == 2
+    assert agg["repos_counted"] == 2
+    assert agg["display"] == "45"
+
+
+def test_sum_distinct_skips_a_result_without_per_paper_counts() -> None:
+    """A result listing no per-paper count (cached before the counts were
+    exposed) is left out, not summed blindly."""
+    agg = rollup.aggregate(_real("software_citations"), [_res("12")])
+    assert agg["value"] is None
+    assert agg["repos_counted"] == 0
 
 
 def test_text_only_metric_has_no_project_number() -> None:

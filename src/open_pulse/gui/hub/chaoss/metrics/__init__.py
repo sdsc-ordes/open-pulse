@@ -30,7 +30,8 @@ The metrics implemented here are the first five from the SDSC
   contributors; the list is a snapshot but publication dates form a
   series)
 * ``software_citations`` – Popularity / snapshot with a yearly series
-  (works citing the software's own paper, from stored OpenAlex counts)
+  (works citing the software's own paper, from the OpenAlex counts GME
+  records on the paper)
 
 Layout
 ------
@@ -284,16 +285,18 @@ REGISTRY: list[MetricSpec] = [
         description=(
             "Works citing the paper the repository asks to be cited for "
             "(pulse:describedBy, from its CITATION.cff, CITATION.bib or "
-            "README), counted by OpenAlex. Preprint and journal version "
-            "count together, so a work citing both counts once. Read from "
-            "the counts the citation_counts quest step stores per day: "
-            "citations of the paper, not proof the code was used."
+            "README), as OpenAlex reported them on the date shown. GME "
+            "records the count on the paper when it extracts the "
+            "repository; this reads the canonical graph. A preprint and a "
+            "journal version OpenAlex keeps apart count separately. "
+            "Citations of the paper, not proof the code was used."
         ),
         is_time_based=False,
         compute=_metric_software_citations,
-        agg="sum",
-        value_kind="distinct_count",
-        agg_label="sum across repositories (a work citing the papers of several repositories is counted once for each)",
+        agg="sum_distinct",
+        agg_numeric="paper_counts",
+        value_kind="count",
+        agg_label="sum over distinct papers (a paper several repositories declare counts once)",
     ),
     # ── Phase 2 additions ────────────────────────────────────────────
     MetricSpec(

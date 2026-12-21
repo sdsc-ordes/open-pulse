@@ -78,12 +78,15 @@ curl -su "reader:$HUB_AUTH_READER" \
 ## Citation data
 
 `software_citations` (*Software Paper Citations*) is the number of
-distinct works citing the paper or papers a repository names as its own
+works citing the paper or papers a repository names as its own
 (`pulse:describedBy`), as counted by [OpenAlex](https://openalex.org).
-The Hub does not call OpenAlex: it reads the latest count the
-`citation_counts` quest step stored, so the value is as fresh as the last
-run of that step, and `secondary` says when and by whom it was counted.
-`series` gives the citing works per publication year.
+The metadata extractor reads the count when it extracts the repository
+and records it on the paper with its date, reusing an OpenAlex record
+for up to 90 days. The Hub does not call OpenAlex: it reads the count
+from the canonical graph, so the value is as fresh as the last
+extraction and unification, and `secondary` says when it was counted.
+`series` gives the citing works per publication year, and `examples`
+lists each paper with its own count.
 
 Limits:
 
@@ -94,8 +97,12 @@ Limits:
 - Software DOIs (Zenodo) are not counted yet.
 - Mentions without a formal reference, such as a GitHub URL in a
   footnote, are missed.
-- The project roll-up adds the repositories' counts: a work citing the
-  papers of two repositories counts once for each.
+- A repository with several papers shows their sum. A preprint and its
+  journal version that OpenAlex keeps apart are two papers, so a work
+  citing both counts twice.
+- The project roll-up adds each distinct paper once, so a paper two
+  repositories of the project declare is not counted twice. A work
+  citing the papers of two repositories still counts once for each.
 
 `academic_impact` is a different metric: papers written by the
 repository's contributors.

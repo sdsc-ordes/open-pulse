@@ -398,10 +398,16 @@ it with a fixture.
   and Quality. API: `GET /api/v1/metrics/chaoss` with `window` (days),
   `category`, `include=traces,recipes,series`, `refresh`; plus `/topics` and
   `/repos`. Reference: `docs/development/reference/chaoss-api.md`.
-- **Citation counts:** `software_citations` reads the latest
-  `pulse:CitationCount` from the dated citation graphs that `citation_counts`
-  writes; it never calls OpenAlex. `academic_impact` is a different thing:
-  papers written by the contributors.
+- **Citation counts:** GME records a paper's OpenAlex citation count, its
+  date and its yearly counts on the article a repository declares
+  (`pulse:describedBy`), when it extracts the repository
+  (`V2_DESCRIBED_BY_ARTICLES_ENABLED`, on in the stack).
+  `software_citations` reads them from the canonical graph
+  (`urn:pulse:graph:canonical`), so counts appear after the next
+  unification; it never calls OpenAlex. Its project roll-up
+  (`sum_distinct`) counts a paper several repositories share once.
+  `academic_impact` is a different thing: papers written by the
+  contributors.
 
 ## 9. Development workflow
 

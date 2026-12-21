@@ -674,20 +674,20 @@
    "value_kind": "ratio"
   },
   "software_citations": {
-   "agg": "sum",
-   "agg_label": "sum across repositories (a work citing the papers of several repositories is counted once for each)",
-   "agg_numeric": "value",
+   "agg": "sum_distinct",
+   "agg_label": "sum over distinct papers (a paper several repositories declare counts once)",
+   "agg_numeric": "paper_counts",
    "agg_unit": "count",
    "category": "Software",
    "chaoss_level": "Level 0 · Implemented",
    "chaoss_url": "https://chaoss.community/kb/metric-academic-open-source-project-impact/",
    "compute": "_metric_software_citations",
-   "description": "Works citing the paper the repository asks to be cited for (pulse:describedBy, from its CITATION.cff, CITATION.bib or README), counted by OpenAlex. Preprint and journal version count together, so a work citing both counts once. Read from the counts the citation_counts quest step stores per day: citations of the paper, not proof the code was used.",
+   "description": "Works citing the paper the repository asks to be cited for (pulse:describedBy, from its CITATION.cff, CITATION.bib or README), as OpenAlex reported them on the date shown. GME records the count on the paper when it extracts the repository; this reads the canonical graph. A preprint and a journal version OpenAlex keeps apart count separately. Citations of the paper, not proof the code was used.",
    "is_time_based": false,
    "name": "Software Paper Citations",
    "question": "How often is the paper that describes the software cited?",
    "slug": "software_citations",
-   "value_kind": "distinct_count"
+   "value_kind": "count"
   },
   "technical_fork": {
    "agg": "sum",
