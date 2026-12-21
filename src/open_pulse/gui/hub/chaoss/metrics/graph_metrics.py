@@ -806,7 +806,8 @@ def _metric_software_citations(
 ) -> MetricResult:
     """Works citing the paper that describes the software, from OpenAlex.
 
-    GME stores the count on the article (`pulse:citationCount`, with
+    GME stores the count on the article (`pulse:hasCitationCount`: a
+    `pulse:CitationCount` with its `pulse:citationCount` and
     `pulse:citationCountDate`) when it extracts the repository; this reads
     the canonical graph and never calls OpenAlex. Three queries: the total
     over the repository's distinct papers, the papers themselves, and the
@@ -815,8 +816,9 @@ def _metric_software_citations(
     unification = (
         f"Sum of `pulse:citationCount` over the distinct papers this "
         f"repository declares (`pulse:describedBy`) in `<{CANONICAL_GRAPH}>`, "
-        "each as OpenAlex reported it on its `pulse:citationCountDate`. The "
-        "yearly series sums the papers' `pulse:hasYearlyCitationCount`."
+        "each read from the paper's `pulse:hasCitationCount` as OpenAlex "
+        "reported it on its `pulse:citationCountDate`. The yearly series sums "
+        "the counts' `pulse:hasYearlyCitationCount`."
     )
     traces: list[QueryTrace] = []
     repo = stores.sparql_str(_to_gh_url(full).lower())
@@ -832,8 +834,9 @@ def _metric_software_citations(
         "  SELECT DISTINCT ?paper ?count ?date WHERE {\n"
         f"    GRAPH {graph} {{\n"
         f"{scope}"
-        "    ?paper pulse:citationCount ?count ;\n"
-        "           pulse:citationCountDate ?date .\n"
+        "    ?paper pulse:hasCitationCount ?counted .\n"
+        "    ?counted pulse:citationCount ?count ;\n"
+        "             pulse:citationCountDate ?date .\n"
         "    }\n"
         "  }\n"
         "}"
@@ -878,8 +881,9 @@ def _metric_software_citations(
         f"  GRAPH {graph} {{\n"
         f"{scope}"
         "    OPTIONAL { ?paper schema:name ?title }\n"
-        "    OPTIONAL { ?paper pulse:citationCount ?count ;\n"
-        "                      pulse:citationCountDate ?date }\n"
+        "    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n"
+        "               ?counted pulse:citationCount ?count ;\n"
+        "                        pulse:citationCountDate ?date }\n"
         "  }\n"
         "}\n"
         "ORDER BY DESC(?count) ?paper"
@@ -901,7 +905,8 @@ def _metric_software_citations(
         "  SELECT DISTINCT ?paper ?year ?count WHERE {\n"
         f"    GRAPH {graph} {{\n"
         f"{scope}"
-        "    ?paper pulse:hasYearlyCitationCount ?yearly .\n"
+        "    ?paper pulse:hasCitationCount ?counted .\n"
+        "    ?counted pulse:hasYearlyCitationCount ?yearly .\n"
         "    ?yearly pulse:citationYear ?year ;\n"
         "            pulse:citationCount ?count .\n"
         "    }\n"
