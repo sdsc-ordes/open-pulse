@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Protocol
 
 from open_pulse.services.config import ServicesConfig
 from open_pulse.services.crawler import CrawlerService
 from open_pulse.services.metadata_extractor import MetadataExtractorService
-from open_pulse.services.openalex import OpenAlexService
 from open_pulse.services.sparql_store import SparqlStoreService
 
 
@@ -25,7 +24,6 @@ class ServiceContainer:
     sparql_store: SparqlStoreService
     crawler: CrawlerService
     metadata_extractor: MetadataExtractorService
-    openalex: OpenAlexService = field(default_factory=OpenAlexService)
 
     @classmethod
     def from_services_config(cls, services: ServicesConfig) -> "ServiceContainer":
@@ -43,11 +41,6 @@ class ServiceContainer:
                 endpoint=services.metadata_extractor.endpoint,
                 api_token_env=services.metadata_extractor.api_token_env,
             ),
-            openalex=OpenAlexService(
-                endpoint=services.openalex.endpoint,
-                api_key_env=services.openalex.api_key_env,
-                mailto_env=services.openalex.mailto_env,
-            ),
         )
 
     @classmethod
@@ -60,7 +53,6 @@ class ServiceContainer:
         self.sparql_store.close()
         self.crawler.close()
         self.metadata_extractor.close()
-        self.openalex.close()
 
     def __enter__(self) -> "ServiceContainer":
         return self

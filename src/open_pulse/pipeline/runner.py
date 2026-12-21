@@ -24,7 +24,6 @@ from open_pulse.tasks import FunctionTask
 
 from .apply_grimoire_projects import run_apply_grimoire_projects
 from .archive_outputs import run_archive_outputs
-from .citation_counts import run_citation_counts
 from .config import QuestConfig, QuestFileConfig, RetryConfig, StepConfig
 from .crawl_graph_upload import run_crawl_graph_upload
 from .crawler import run_crawler
@@ -45,7 +44,6 @@ STEP_REGISTRY: dict[str, StepFunc] = {
     "crawl_graph_upload": run_crawl_graph_upload,
     "metadata_extractor": run_metadata_extractor,
     "sparql_upload": run_sparql_upload,
-    "citation_counts": run_citation_counts,
     "apply_grimoire_projects": run_apply_grimoire_projects,
     "archive_outputs": run_archive_outputs,
 }

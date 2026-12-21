@@ -42,10 +42,6 @@ DEFAULT_METADATA_EXTRACTOR_ENDPOINT = _default(
     "http://git-metadata-extractor:1234", "http://localhost:1234"
 )
 DEFAULT_METADATA_EXTRACTOR_API_TOKEN_ENV = "EXTRACTOR_API_TOKEN"
-# OpenAlex is a public API, not a stack service: same endpoint everywhere.
-DEFAULT_OPENALEX_ENDPOINT = "https://api.openalex.org"
-DEFAULT_OPENALEX_API_KEY_ENV = "OPENALEX_API_KEY"
-DEFAULT_OPENALEX_MAILTO_ENV = "OPENALEX_MAILTO"
 
 
 class SparqlStoreServiceConfig(BaseModel):
@@ -89,19 +85,6 @@ class MetadataExtractorServiceConfig(BaseModel):
     api_token_env: str = DEFAULT_METADATA_EXTRACTOR_API_TOKEN_ENV
 
 
-class OpenAlexServiceConfig(BaseModel):
-    """Connection settings for OpenAlex (``citation_counts`` step).
-
-    Both env vars are optional. Without a key, requests share OpenAlex's
-    small free daily budget per IP address; a key gets its own budget. The
-    contact address is sent as ``mailto``. Values are read at call time.
-    """
-
-    endpoint: str = DEFAULT_OPENALEX_ENDPOINT
-    api_key_env: str = DEFAULT_OPENALEX_API_KEY_ENV
-    mailto_env: str = DEFAULT_OPENALEX_MAILTO_ENV
-
-
 class ServicesConfig(BaseModel):
     """Top-level service config block for quest runs."""
 
@@ -112,4 +95,3 @@ class ServicesConfig(BaseModel):
     metadata_extractor: MetadataExtractorServiceConfig = Field(
         default_factory=MetadataExtractorServiceConfig
     )
-    openalex: OpenAlexServiceConfig = Field(default_factory=OpenAlexServiceConfig)

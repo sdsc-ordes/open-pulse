@@ -33,15 +33,10 @@ quest:
     sparql_store:
       endpoint: "http://localhost:7878"     # any SPARQL 1.1 + Graph Store HTTP store
       auth_env: "SPARQL_AUTH"               # Basic Auth: 'username/password'
-    openalex:                               # used by citation_counts only
-      endpoint: "https://api.openalex.org"
-      api_key_env: "OPENALEX_API_KEY"       # optional; without a key, requests
-                                            # share a small free daily budget per IP
-      mailto_env: "OPENALEX_MAILTO"         # optional contact address
 
   # ── Pipeline steps ──────────────────────────────────────────────────────
   # Steps run in order: crawler → crawl_graph_upload → metadata_extractor →
-  # sparql_upload → citation_counts. Set `enabled: false` to skip any.
+  # sparql_upload. Set `enabled: false` to skip any.
   steps:
     crawler:
       enabled: true
@@ -94,20 +89,3 @@ quest:
       named_graph: null              # default graph; set a URI to write to a named graph
       max_failure_ratio: 0.05        # share of files allowed to fail before the
                                      # step fails (0 = strict)
-
-    # Counts, with OpenAlex, the works citing the paper(s) each repository
-    # names as its own (pulse:describedBy, from CITATION.cff
-    # preferred-citation, CITATION.bib or a README "How to cite" section).
-    # Writes one graph per day: {graph_base}/{YYYY-MM-DD}. Off by default
-    # because OpenAlex is metered (see services.openalex);
-    # `quest run-step citation_counts` runs it alone, whatever `enabled`
-    # says, to refresh the counts.
-    citation_counts:
-      enabled: false
-      source_graph: "urn:pulse:graph:canonical"  # where describedBy is read;
-                                     # null = the store's default graph
-      graph_base: "https://open-pulse.epfl.ch/graph/citations"
-      output_dir: ".quest-artifacts/citation-counts"
-      timeout_seconds: 30.0          # per OpenAlex request
-      max_failure_ratio: 0.05        # share of repositories whose count may
-                                     # fail; an unknown paper is not a failure

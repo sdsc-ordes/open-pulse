@@ -40,9 +40,8 @@ Steps run sequentially in this order. Each is enabled/disabled via
 | 3 | `crawl_graph_upload` | Loads the crawler graph into the named graph `urn:pulse:graph:crawl` in the [crawl vocabulary](../concepts/crawl-graph.md): accounts, resources and their relations (`crawl:owns`, `crawl:contributesTo`, `crawl:dependsOn`, `crawl:starred`, `crawl:forkOf`, …). The graph accumulates across runs; repeating an upload changes nothing. Quest files that still say `neo4j_upload` are read as this step, with a deprecation warning. |
 | 4 | `metadata_extractor` | Sends each repo to the git-metadata-extractor (v2 async API; `v2_agent_runtime`: `rule_based` or `hybrid`), writes per-repo JSON-LD. Supports `extract_users` / `extract_orgs`, `include_internal_fields` (keeps `gme:`-namespaced signals), `max_workers`, and progressive `stream_to_sparql` uploads. |
 | 5 | `sparql_upload` | Loads the JSON-LD files into the SPARQL store via the Graph Store HTTP Protocol. With `auto_named_graph`, data lands in a monthly named graph `{base}/{YYYY-MM}/{runtime}`; `publish_to_default` merges it into the default graph with an additive SPARQL `ADD` (auto-on for `hybrid` runs; skipped when any file failed, so a partial run never reaches the default graph). |
-| 6 | `citation_counts` *(optional)* | Reads every `pulse:describedBy` link (repository → the paper it names as its own) from `source_graph` (default `urn:pulse:graph:canonical`), asks [OpenAlex](https://openalex.org) how many distinct works cite those papers, and writes one `pulse:CitationCount` per repository, plus one per publication year of the citing works, with its date (`prov:generatedAtTime`) and source (`dct:source`), to `{graph_base}/{YYYY-MM-DD}`. A rerun on the same day replaces that day's graph; earlier days stay as history. See [Citation counts](#citation-counts). |
-| 7 | `apply_grimoire_projects` *(optional)* | Builds an owner-grouped `projects.json` from the crawl graph's explored resources (grouped by `crawl:ownerHandle`) and POSTs it to the GrimoireLab projects-applier sidecar. |
-| 8 | `archive_outputs` *(optional)* | Zips the extractor output (CRC-verified, atomic write) into `data/hub/archives/`. |
+| 6 | `apply_grimoire_projects` *(optional)* | Builds an owner-grouped `projects.json` from the crawl graph's explored resources (grouped by `crawl:ownerHandle`) and POSTs it to the GrimoireLab projects-applier sidecar. |
+| 7 | `archive_outputs` *(optional)* | Zips the extractor output (CRC-verified, atomic write) into `data/hub/archives/`. |
 
 ## Execution model
 
@@ -60,14 +59,14 @@ Steps run sequentially in this order. Each is enabled/disabled via
   "Nothing to resume" instead of silently doing nothing; a run without
   `--resume` always starts over. Checkpoints written before the hashes
   existed are still read, and their steps are trusted as complete.
-- **Partial failures.** `metadata_extractor`, `sparql_upload` and
-  `citation_counts` keep going past individual item errors, but only up to
+- **Partial failures.** `metadata_extractor` and `sparql_upload` keep
+  going past individual item errors, but only up to
   `max_failure_ratio` (default `0.05`; `0` = any failure fails the
   step). The ratio is failed items over *all* items in the step's
   scope, including those an earlier run already finished. Over the
   limit, the step fails: it is retried, it is not checkpointed, and
   `quest start` exits with code 1 and a summary naming the step.
-- **Failed-items file.** Each run of those steps writes
+- **Failed-items file.** Each run of those two steps writes
   `<dir>.<step>.failed.json` next to the step's data directory (for
   example `.quest-artifacts/metadata-json.sparql_upload.failed.json`),
   listing every item left failed, the stage (`extract` or `upload`)
@@ -75,10 +74,7 @@ Steps run sequentially in this order. Each is enabled/disabled via
   re-extracts entities with no output file and, with
   `stream_to_sparql`, re-pushes entities that were extracted but not
   uploaded; on a retry attempt or `--resume`, `sparql_upload` re-sends
-  only the listed files plus any file changed since, and
-  `citation_counts` keeps the counts it already made that day
-  (`<output_dir>/<YYYY-MM-DD>.json`) and asks OpenAlex only for the
-  repositories that failed.
+  only the listed files plus any file changed since.
 - **Services.** A run-scoped `ServiceContainer` is built from
   `quest.services` at start, injected into each step as
   `context["services"]`, and closed on exit (success or failure).
@@ -103,10 +99,6 @@ quest:
     sparql_store:
       endpoint: "http://sparql-proxy:7878"
       auth_env: SPARQL_AUTH                # Basic Auth: 'username/password'
-    openalex:                              # citation_counts only
-      endpoint: "https://api.openalex.org"
-      api_key_env: OPENALEX_API_KEY        # optional
-      mailto_env: OPENALEX_MAILTO          # optional
   steps:
     crawler:
       seeds: ["sdsc-ordes"]
@@ -141,46 +133,9 @@ pipeline steps never construct their own connections.
 - `services.metadata_extractor` — git-metadata-extractor client
   (async v2 path; a synchronous v1 path is kept for older extractor
   deployments).
-- `services.openalex` — OpenAlex client for `citation_counts`
-  (`resolve_dois`, `count_citing`); retries on 429 and 5xx, honours
-  `Retry-After`, and logs the requests made and their metered cost.
 - `services.health` — endpoint probes shared with `open-pulse health`.
 - `services.container` — the run-scoped `ServiceContainer`
   (`from_quest_config()`, context-manager support, `close_all()`).
-
-## Citation counts
-
-`citation_counts` answers "how often is the paper that describes this
-software cited?". It is off by default because OpenAlex is metered;
-`open-pulse quest run-step citation_counts -c <quest>` runs it on its
-own, whatever `enabled` says, which refreshes the counts without
-re-extracting anything.
-
-- **Which paper.** Only papers the repository names as its own:
-  the extractor writes them to `pulse:describedBy` from a
-  `CITATION.cff` `preferred-citation`, a `CITATION.bib` or a README
-  "How to cite" section. `schema:citation` also holds related work, so
-  it is never counted.
-- **Deduplication.** All of a repository's papers (preprint and
-  journal version, for example) go into one OpenAlex query,
-  `filter=cites:W1|W2`, so a work citing both counts once. The same
-  query, grouped by `publication_year`, gives the yearly counts.
-- **Identifiers.** DOIs, and arXiv abstract URLs (looked up as arXiv's
-  DOI `10.48550/arxiv.<id>`). A paper OpenAlex does not know leaves the
-  repository without a count; that is not a failure.
-- **Cost.** Without an API key, requests share OpenAlex's small free
-  daily budget per IP address. Set `OPENALEX_API_KEY` (in `infra/.env`
-  for the CLI container) to use a key's own budget. The step logs how
-  many requests it made and their metered cost.
-- **Access.** The counts live in their own named graphs, outside the
-  default graph. A reader token scoped to named graphs sees them only
-  if its scope includes them.
-
-The Hub shows the latest count as the *Software Paper Citations* CHAOSS
-metric (`software_citations`). It counts citations of the paper, not
-use of the software: software DOIs (Zenodo) are not counted yet, and
-mentions without a formal reference, such as a GitHub URL in a
-footnote, are missed.
 
 See [Architecture](../architecture/index.md) for how the pipeline fits
 into the wider system, and
