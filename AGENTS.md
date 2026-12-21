@@ -279,6 +279,7 @@ this order; each can be disabled, and each has its own retry policy:
 | `crawl_graph_upload` | `pipeline/crawl_graph_upload.py` | Load the crawl output into the crawl graph in Oxigraph. |
 | `metadata_extractor` | `pipeline/metadata_extractor.py` | Call GME per repository. |
 | `sparql_upload` | `pipeline/sparql_upload.py` | Load the JSON-LD into the SPARQL store. |
+| `citation_counts` | `pipeline/citation_counts.py` | Count, with OpenAlex, the works citing each repository's own paper (`pulse:describedBy`); one dated graph per day. Off by default. |
 | `apply_grimoire_projects` | `pipeline/apply_grimoire_projects.py` | Push `projects.json` to the applier. |
 | `archive_outputs` | `pipeline/archive_outputs.py` | Archive run artefacts. |
 
@@ -298,9 +299,13 @@ Things that are easy to get wrong:
 - **Artefacts** land in `.quest-artifacts/`, checkpoints in
   `.quest-checkpoints/`, logs in `logs/`.
 - A missing quest config is an error, not a silent default.
-- **Partial failures fail the step.** `metadata_extractor` and
-  `sparql_upload` fail when more than `max_failure_ratio` of their items fail
-  (default 0.05; `0` is strict), and `--resume` retries the failed items.
+- **Partial failures fail the step.** `metadata_extractor`, `sparql_upload`
+  and `citation_counts` fail when more than `max_failure_ratio` of their items
+  fail (default 0.05; `0` is strict), and `--resume` retries the failed items.
+- **OpenAlex is metered.** `citation_counts` spends a daily budget per IP
+  address (or per key, with `OPENALEX_API_KEY`). It writes to
+  `{graph_base}/{YYYY-MM-DD}`, outside the default and canonical graphs, and
+  counts only `pulse:describedBy`, never `schema:citation` (related work).
 
 ## 7. The Hub
 

@@ -149,6 +149,7 @@ def test_build_tasks_all_enabled() -> None:
     # Several steps default to disabled — flip them on so the assertion
     # below exercises every step in STEP_NAMES (the "all enabled" contract).
     cfg.quest.steps.frontier_extend.enabled = True
+    cfg.quest.steps.citation_counts.enabled = True
     cfg.quest.steps.apply_grimoire_projects.enabled = True
     cfg.quest.steps.archive_outputs.enabled = True
     tasks = build_tasks(cfg)

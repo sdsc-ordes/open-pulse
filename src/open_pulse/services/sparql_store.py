@@ -5,6 +5,7 @@ any compliant store. The store-specific decision belongs to deploy/compose,
 not this code.
 
 - ``upload(jsonld_payload)``  →  ``POST  <endpoint>/store?default``
+- ``replace_graph(nt, graph)`` →  ``PUT   <endpoint>/store?graph=<graph>``
 - ``check_sparql()``          →  ``GET   <endpoint>/``  (public, no auth)
 
 Auth: Basic Auth credentials are resolved at call time from the env var
@@ -218,6 +219,36 @@ class SparqlStoreService:
                 f"sparql_store update: HTTP {resp.status_code} on {url} — "
                 f"{resp.text[:200]}"
             )
+
+    def replace_graph(self, ntriples: bytes, graph: str) -> int:
+        """Replace the whole of ``graph`` with ``ntriples``.
+
+        Graph Store HTTP ``PUT <endpoint>/store?graph=<graph>``: whatever
+        the graph held before is dropped, so writing the same graph twice
+        leaves the second write only. :meth:`upload` ``POST``s, which adds.
+
+        Returns the number of triples written.
+        """
+        target = _validate_graph_iri(graph, "replace_graph")
+        auth = self._write_auth("writes")
+        url = f"{self.endpoint}/store"
+        resp = self._get_client().put(
+            url,
+            params={"graph": target},
+            content=ntriples,
+            headers={"Content-Type": "application/n-triples"},
+            auth=httpx.BasicAuth(*auth),
+        )
+        if resp.status_code not in (200, 201, 204):
+            raise RuntimeError(
+                f"sparql_store replace_graph: HTTP {resp.status_code} on {url} — "
+                f"{resp.text[:200]}"
+            )
+        count = ntriples.count(b"\n")
+        logger.info(
+            "sparql_store replace_graph: wrote %d triples to <%s>", count, target
+        )
+        return count
 
     def _write_auth(self, what: str) -> tuple[str, str]:
         auth = self._resolved_auth()

@@ -261,6 +261,36 @@ class SparqlUploadStepConfig(StepConfig):
     ``--resume`` run re-uploads only those (plus files changed since)."""
 
 
+class CitationCountsStepConfig(StepConfig):
+    """``citation_counts`` step configuration.
+
+    Counts, with OpenAlex, the works citing the papers that describe each
+    repository (``pulse:describedBy``), and writes the counts to one graph
+    per day under ``graph_base``. Off by default: it calls an external,
+    metered API. ``quest run-step citation_counts`` runs it on its own,
+    whatever ``enabled`` says, which is how to refresh the counts without
+    re-extracting anything.
+    """
+
+    enabled: bool = False
+    source_graph: str | None = "urn:pulse:graph:canonical"
+    """Graph the ``pulse:describedBy`` links are read from. ``None`` reads
+    the store's default graph."""
+    graph_base: str = "https://open-pulse.epfl.ch/graph/citations"
+    """Counts go to ``{graph_base}/{YYYY-MM-DD}`` (UTC). A second run on
+    the same day replaces that day's graph; earlier days stay as history."""
+    output_dir: str = ".quest-artifacts/citation-counts"
+    """Where each day's counts are also kept as JSON, so a retry or a
+    ``--resume`` only re-counts the repositories that failed."""
+    timeout_seconds: float = Field(default=30.0, gt=0)
+    """Per-request timeout. The OpenAlex endpoint, key and contact address
+    are set under ``quest.services.openalex``."""
+    max_failure_ratio: float = Field(default=DEFAULT_MAX_FAILURE_RATIO, ge=0.0, le=1.0)
+    """Share of the repositories whose count may fail (OpenAlex errors)
+    before the step fails. A paper OpenAlex does not know is not a
+    failure: the repository just gets no count."""
+
+
 class ApplyGrimoireProjectsStepConfig(StepConfig):
     """``apply_grimoire_projects`` step configuration.
 
@@ -358,6 +388,9 @@ class StepsConfig(BaseModel):
     )
     sparql_upload: SparqlUploadStepConfig = Field(
         default_factory=SparqlUploadStepConfig,
+    )
+    citation_counts: CitationCountsStepConfig = Field(
+        default_factory=CitationCountsStepConfig,
     )
     apply_grimoire_projects: ApplyGrimoireProjectsStepConfig = Field(
         default_factory=ApplyGrimoireProjectsStepConfig,

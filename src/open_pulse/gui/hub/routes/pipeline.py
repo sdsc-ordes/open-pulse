@@ -108,6 +108,7 @@ PIPELINE_STEPS = (
     "crawl_graph_upload",
     "metadata_extractor",
     "sparql_upload",
+    "citation_counts",
     "apply_grimoire_projects",
     "archive_outputs",
 )
@@ -166,6 +167,11 @@ _STEP_DONE_HINTS: dict[str, tuple[str, ...]] = {
         "metadata_extractor: hit max_repos",
     ),
     "sparql_upload": ("sparql_upload: success=",),
+    "citation_counts": (
+        "citation_counts: wrote ",
+        "citation_counts: no repository has",
+        "citation_counts: no count to write",
+    ),
     "apply_grimoire_projects": (
         "apply_grimoire_projects: applied ",
         "apply_grimoire_projects: no owners",
