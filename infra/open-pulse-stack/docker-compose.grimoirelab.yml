@@ -211,7 +211,7 @@ services:
     restart: unless-stopped
     # Pinned to what was running on 2026-12-14 (was :latest): image env
     # GRIMOIRELAB_RELEASE=1.20.3, same digest as the tag.
-    image: grimoirelab/grimoirelab:1.20.3
+    image: grimoirelab/grimoirelab:1.23.0
     # Override the upstream healthcheck — its `healthcheck.py` scans the log
     # file synchronously and routinely takes >6s, so docker keeps reporting
     # `unhealthy` even when collection / enrichment is running fine. We
