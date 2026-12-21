@@ -191,6 +191,11 @@ services:
       # aren't shipped in the runtime image. Override to use real providers
       # (which call GitHub via GITHUB_TOKEN above).
       V2_USE_MOCK_PROVIDERS: "${EXTRACTOR_USE_MOCK_PROVIDERS:-false}"
+      # A repository's declared papers become articles with their OpenAlex
+      # citation counts, which the Hub's Software Paper Citations metric
+      # reads from the canonical graph. GME reuses an OpenAlex record for
+      # V2_OPENALEX_CACHE_TTL_DAYS (default 90).
+      V2_DESCRIBED_BY_ARTICLES_ENABLED: "${EXTRACTOR_DESCRIBED_BY_ARTICLES_ENABLED:-true}"
       # ── gimie sidecar (develop ≥ 2026-06 removed in-process gimie) ──
       # When set, repo extraction calls the gme-gimie-api sidecar at this
       # URL instead of in-process gimie. DEFAULT EMPTY on purpose: images
