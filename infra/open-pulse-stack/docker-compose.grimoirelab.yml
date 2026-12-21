@@ -251,7 +251,7 @@ services:
     # Daily stop → rotate all.log → start of mordred (see the script header):
     # releases its slowly-growing memory before the OOM killer does, and
     # keeps all.log from growing without bound.
-    image: docker:27-cli
+    image: docker:29-cli
     container_name: open-pulse-mordred-maintenance
     restart: unless-stopped
     # Host operator uid (so rotated archives stay host-owned) + the docker
