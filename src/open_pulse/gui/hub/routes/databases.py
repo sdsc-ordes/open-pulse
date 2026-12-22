@@ -3,8 +3,8 @@
 The DuckDB console is the analytics surface — it can read CSV/Parquet/JSON
 straight from the shared `data/` mount and remote-attach SQLite. We persist
 saved queries and recent history in a tiny SQLite app DB next to the
-DuckDB scratch file. SPARQL, Cypher (Neo4j), and OpenSearch consoles share
-the same surface — see ``../db_examples.py`` for the welcome-mat snippets.
+DuckDB scratch file. The SPARQL (repository properties and the crawl graph)
+and OpenSearch consoles share the same surface — see ``../db_examples.py`` for the welcome-mat snippets.
 """
 
 from __future__ import annotations
@@ -27,6 +27,10 @@ from ..knowledge import sparql
 from .ai_tools import sandboxed_duckdb, valid_opensearch_index
 
 router = APIRouter(prefix="/api/databases", tags=["databases"])
+
+SAVED_ENGINES = frozenset({"duckdb", "sparql"})
+"""Engines a saved query may be stored for. Rows saved for ``cypher`` before
+Neo4j left the stack remain in the table and are listed as unsupported."""
 
 # The reader-token id of the caller, set at each query handler's entry so
 # ``_log_history`` can attribute the query to a token without threading the
@@ -114,7 +118,7 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS saved_queries (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE,
-            engine TEXT NOT NULL,                  -- duckdb | sparql | cypher
+            engine TEXT NOT NULL,                  -- duckdb | sparql (cypher: legacy, not runnable)
             query TEXT NOT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         );
@@ -234,6 +238,10 @@ def list_saved() -> dict[str, Any]:
                 "engine": r[2],
                 "query": r[3],
                 "created_at": r[4],
+                # A query saved for an engine the console no longer runs
+                # (Cypher, before the crawl graph moved to the SPARQL store)
+                # stays listed with its text, but the console cannot run it.
+                "supported": r[2] in SAVED_ENGINES,
             }
             for r in rows
         ]
@@ -249,10 +257,8 @@ def save_query(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str
         raise HTTPException(
             status_code=400, detail="name, engine, and query are required"
         )
-    if engine not in {"duckdb", "sparql", "cypher"}:
-        raise HTTPException(
-            status_code=400, detail="engine must be duckdb|sparql|cypher"
-        )
+    if engine not in SAVED_ENGINES:
+        raise HTTPException(status_code=400, detail="engine must be duckdb|sparql")
     conn = _sqlite()
     try:
         try:
@@ -310,129 +316,6 @@ async def sparql_query(
     rows = sparql.rows(body)
     _log_history("sparql", query, row_count=len(rows), error=None)
     return {"columns": head, "rows": rows, "row_count": len(rows)}
-
-
-@router.post("/cypher/query", dependencies=[Depends(require_auth)])
-def cypher_query(
-    request: Request,
-    payload: dict[str, Any] = Body(default_factory=dict),
-) -> dict[str, Any]:
-    """Run a Cypher statement against Neo4j and return result rows.
-
-    Admins get the full console (reads + writes). Readers (and the global
-    HUB_READONLY switch) run inside a Neo4j READ transaction, so any write
-    clause is rejected server-side — the graph stays immutable for them.
-    """
-    _stamp_token(request)
-    settings = get_settings()
-    query = (payload.get("query") or "").strip()
-    if not query:
-        raise HTTPException(status_code=400, detail="query is required")
-    # Body wins; fall back to NEO4J_AUTH from settings (parsed at startup).
-    user = (payload.get("auth_user") or "").strip() or settings.neo4j_user or "neo4j"
-    pw = payload.get("auth_password")
-    if not pw:
-        pw = settings.neo4j_password
-    if not pw:
-        raise HTTPException(
-            status_code=400,
-            detail="Neo4j password not set — provide it in the auth inputs or set NEO4J_AUTH in .env.",
-        )
-    try:
-        from neo4j import GraphDatabase
-    except ImportError as e:  # pragma: no cover - hub image bundles it
-        raise HTTPException(status_code=500, detail=f"neo4j driver missing: {e}") from e
-
-    # Only admins (and only when the hub isn't globally read-only) may run
-    # write Cypher. Everyone else runs in a read transaction Neo4j refuses to
-    # write through.
-    is_admin = (
-        getattr(request.state, "user_role", None) == "admin" and not settings.read_only
-    )
-
-    def _read_tx(tx: Any) -> tuple[list[str], list[list[Any]]]:
-        res = tx.run(query)
-        ks = list(res.keys())
-        return ks, [[rec.get(k) for k in ks] for rec in res]
-
-    driver = None
-    try:
-        driver = GraphDatabase.driver(settings.neo4j_url, auth=(user, pw))
-        with driver.session() as s:
-            if is_admin:
-                result = s.run(query)
-                keys = list(result.keys())
-                rows = [[record.get(k) for k in keys] for record in result]
-            else:
-                keys, rows = s.execute_read(_read_tx)
-    except Exception as e:
-        _log_history("cypher", query, row_count=None, error=str(e))
-        # A reader's write attempt surfaces as a Neo4j access-mode error;
-        # return a clear 403 instead of a cryptic 400.
-        msg = str(e)
-        if not is_admin and "write" in msg.lower():
-            raise HTTPException(
-                status_code=403,
-                detail=(
-                    "Read-only access: write Cypher (CREATE / MERGE / DELETE / "
-                    "SET) is not permitted for this account."
-                ),
-            ) from e
-        raise HTTPException(status_code=400, detail=msg) from e
-    finally:
-        if driver is not None:
-            driver.close()
-
-    _log_history("cypher", query, row_count=len(rows), error=None)
-    return {
-        "columns": keys,
-        "rows": [[_normalize(c) for c in row] for row in rows],
-        "row_count": len(rows),
-    }
-
-
-def _normalize(value: Any) -> Any:
-    """Make Cypher values JSON-friendly while preserving graph structure.
-
-    Nodes get ``{"_kind":"node","_id":...,"_labels":[...], ...props}``;
-    relationships get ``{"_kind":"rel","_id":...,"_type":..., "_start":...,
-    "_end":..., ...props}``. The extra underscore-prefixed keys let the
-    Databases console render a Cypher result as a graph in addition to the
-    flat table — without them, ``rel`` came back as an empty dict.
-    """
-    # Relationship has _type and start/end_node ids — must be checked before
-    # the generic Node branch because relationships also expose properties.
-    if (
-        hasattr(value, "type")
-        and hasattr(value, "start_node")
-        and hasattr(value, "end_node")
-    ):
-        return {
-            "_kind": "rel",
-            "_id": str(getattr(value, "element_id", getattr(value, "id", ""))),
-            "_type": value.type,
-            "_start": str(
-                getattr(
-                    value.start_node, "element_id", getattr(value.start_node, "id", "")
-                )
-            ),
-            "_end": str(
-                getattr(value.end_node, "element_id", getattr(value.end_node, "id", ""))
-            ),
-            **dict(value),
-        }
-    if hasattr(value, "labels") and hasattr(value, "items"):
-        return {
-            "_kind": "node",
-            "_id": str(getattr(value, "element_id", getattr(value, "id", ""))),
-            "_labels": list(value.labels),
-            **dict(value),
-        }
-    if hasattr(value, "items"):
-        return dict(value)
-    if hasattr(value, "_properties"):
-        return dict(value._properties)
-    return value
 
 
 @router.get("/history", dependencies=[Depends(require_auth)])

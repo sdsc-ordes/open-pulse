@@ -110,6 +110,11 @@ def test_history_schema_adds_missing_columns_idempotently(tmp_path: Path) -> Non
             "duckdb_github_repos",
             "duckdb_zenodo_records",
             "duckdb_huggingface_items",
+            "crawl_nodes",
+            "crawl_rels",
+            "crawl_repos",
+            "crawl_users",
+            "crawl_orgs",
         ):
             assert new_col in cols, f"{new_col} not added"
 
@@ -151,7 +156,7 @@ def test_persist_and_history_roundtrip(tmp_path: Path) -> None:
             "uptime_max_seconds": 905000,
         },
         "sparql": {"repos": 631, "users": 1136, "orgs": 264},
-        "neo4j": {
+        "crawl": {
             "nodes": 228785,
             "rels": 325586,
             "repos": 199117,
@@ -185,11 +190,11 @@ def test_persist_and_history_roundtrip(tmp_path: Path) -> None:
         "sparql_repos": 631,
         "sparql_users": 1136,
         "sparql_orgs": 264,
-        "neo4j_nodes": 228785,
-        "neo4j_rels": 325586,
-        "neo4j_repos": 199117,
-        "neo4j_users": 28598,
-        "neo4j_orgs": 1070,
+        "crawl_nodes": 228785,
+        "crawl_rels": 325586,
+        "crawl_repos": 199117,
+        "crawl_users": 28598,
+        "crawl_orgs": 1070,
         "opensearch_repos": 193,
         "opensearch_users": 1829,
         "opensearch_orgs": 8,
@@ -204,7 +209,7 @@ def test_persist_and_history_roundtrip(tmp_path: Path) -> None:
 def test_persist_tolerates_partial_sample(tmp_path: Path) -> None:
     """Backends that fail individually leave their column NULL — the
     sampler keeps going. Crucial because a transient OpenSearch outage
-    must not drop the Neo4j / SPARQL / DuckDB columns for that minute."""
+    must not drop the crawl / SPARQL / DuckDB columns for that minute."""
     from open_pulse.gui.hub.config import Settings
 
     fake_settings = Settings.__new__(Settings)
@@ -219,7 +224,7 @@ def test_persist_tolerates_partial_sample(tmp_path: Path) -> None:
         },
         # opensearch + duckdb missing entirely (e.g. services down).
         "sparql": {"repos": 100, "users": None, "orgs": None},
-        "neo4j": {
+        "crawl": {
             "nodes": 1000,
             "rels": 5000,
             "repos": 800,
@@ -235,8 +240,78 @@ def test_persist_tolerates_partial_sample(tmp_path: Path) -> None:
         payload = stats_module.history(range_="6h")
 
     row = payload["samples"][0]
-    assert row["neo4j_repos"] == 800
+    assert row["crawl_repos"] == 800
     assert row["sparql_repos"] == 100
     assert row["sparql_users"] is None
     assert row["opensearch_repos"] is None
     assert row["duckdb_github_repos"] is None
+
+
+def test_history_reads_old_neo4j_columns_as_crawl_counts(tmp_path: Path) -> None:
+    """Rows sampled while the crawl graph lived in Neo4j keep showing on the
+    crawl chart: the history reads ``neo4j_*`` where ``crawl_*`` is empty."""
+    from open_pulse.gui.hub.config import Settings
+    from open_pulse.gui.hub.routes import stats as stats_module
+
+    db_path = tmp_path / "app.db"
+    _make_legacy_db(db_path)
+    fake_settings = Settings.__new__(Settings)
+    object.__setattr__(fake_settings, "data_dir", tmp_path)
+
+    with patch.object(stats_module, "get_settings", return_value=fake_settings):
+        payload = stats_module.history(range_="custom", start="2000", end="9999")
+
+    (row,) = payload["samples"]
+    assert row["crawl_nodes"] == 228785
+    assert row["crawl_rels"] == 325586
+    assert row["crawl_repos"] is None
+
+
+def test_crawl_counts_from_the_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    import httpx
+
+    from open_pulse.gui.hub.knowledge import crawl_graph
+    from open_pulse.gui.hub.routes import stats as stats_module
+
+    seen: list[tuple[str, tuple[str, ...]]] = []
+
+    async def fake_bindings(client, base, query, timeout, graphs):  # noqa: ANN001
+        seen.append((query, graphs))
+        if query == crawl_graph.COUNTS_QUERY:
+            return [
+                {"kind": {"value": "repos"}, "n": {"value": "7"}},
+                {"kind": {"value": "users"}, "n": {"value": "3"}},
+            ]
+        return [{"n": {"value": "11"}}]
+
+    monkeypatch.setattr(stats_module, "_sparql_bindings", fake_bindings)
+
+    async def run() -> dict:
+        async with httpx.AsyncClient() as client:
+            return await stats_module._crawl_counts(client, graphs=("urn:g",))
+
+    out = asyncio.run(run())
+    assert out == {"nodes": 10, "rels": 11, "repos": 7, "users": 3, "orgs": 0}
+    assert all(graphs == ("urn:g",) for _q, graphs in seen)
+
+
+def test_crawl_counts_unavailable_is_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    import httpx
+
+    from open_pulse.gui.hub.knowledge import sparql
+    from open_pulse.gui.hub.routes import stats as stats_module
+
+    async def failing(*_a, **_kw):  # noqa: ANN002, ANN003
+        raise sparql.SparqlError("timeout", "slow")
+
+    monkeypatch.setattr(stats_module, "_sparql_bindings", failing)
+
+    async def run() -> dict:
+        async with httpx.AsyncClient() as client:
+            return await stats_module._crawl_counts(client, graphs=())
+
+    assert asyncio.run(run()) == dict.fromkeys(("nodes", "rels", "repos", "users", "orgs"))

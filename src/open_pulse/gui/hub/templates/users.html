@@ -35,6 +35,7 @@
           </template>
           <span class="card-meta" x-show="!availableGraphs.length">No named graphs found in the store.</span>
         </div>
+        <div class="card-meta" style="margin-top:6px;">Crawler data (who owns, contributes to, forks or depends on what) lives in <code>urn:pulse:graph:crawl</code>. Leave it unchecked and this token gets no entity-page relations, home top lists or crawl-based CHAOSS counts.</div>
       </div>
     </template>
     <p class="card-meta" style="margin-top:8px;" x-text="status"></p>
@@ -101,6 +102,7 @@
     <div class="card">
       <div class="card-title">Scope — token #<span x-text="scopeEditId"></span></div>
       <div class="card-meta mt-1">Check the named graphs this token may read. None checked = full access.</div>
+      <div class="card-meta" style="margin-top:6px;">Crawler data (who owns, contributes to, forks or depends on what) lives in <code>urn:pulse:graph:crawl</code>. Leave it unchecked and this token gets no entity-page relations, home top lists or crawl-based CHAOSS counts.</div>
       <div style="display:flex; flex-direction:column; gap:4px; margin:10px 0;">
         <template x-for="g in availableGraphs" :key="g.iri">
           <label style="display:flex; align-items:center; gap:8px; font-size:13px;">

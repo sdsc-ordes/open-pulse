@@ -1,7 +1,6 @@
 """A backend failure must never be reported — or cached — as a real zero.
 
-The hub's store helpers (``sparql_select`` / ``neo4j_run`` / OpenSearch
-``_post``) swallow every error and return an empty result so one dead store
+The hub's store helpers (``sparql_select`` / OpenSearch ``_post``) swallow every error and return an empty result so one dead store
 can't take a page down. These tests pin the other half of that contract:
 
 * the swallowed error is *recorded* (also from pool worker threads);
@@ -18,12 +17,11 @@ from __future__ import annotations
 import contextvars
 import os
 import pickle
-import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -66,9 +64,8 @@ class Backends:
 
     def __init__(self) -> None:
         self.sparql: Any = "empty"
-        self.neo4j: Any = "empty"
         self.opensearch: Any = "empty"
-        self.calls = {"sparql": 0, "neo4j": 0, "opensearch": 0}
+        self.calls = {"sparql": 0, "opensearch": 0}
         self._lock = threading.Lock()
 
     def _hit(self, name: str) -> None:
@@ -93,40 +90,6 @@ class Backends:
             return _Resp(self.opensearch, text="boom")
         return _Resp(200, _EMPTY_OS)
 
-    def neo4j_module(self) -> ModuleType:
-        backends = self
-
-        class ServiceUnavailable(Exception):
-            pass
-
-        class _Session:
-            def __enter__(self) -> "_Session":
-                return self
-
-            def __exit__(self, *a: object) -> None:
-                return None
-
-            def execute_read(self, fn: Any) -> list[dict[str, Any]]:
-                backends._hit("neo4j")
-                if backends.neo4j == "down":
-                    raise ServiceUnavailable("could not connect")
-                return []
-
-        class _Driver:
-            def session(self, **kw: Any) -> _Session:
-                return _Session()
-
-            def close(self) -> None:
-                return None
-
-        mod = ModuleType("neo4j")
-        mod.READ_ACCESS = "READ"  # type: ignore[attr-defined]
-        mod.GraphDatabase = SimpleNamespace(  # type: ignore[attr-defined]
-            driver=lambda *a, **kw: _Driver()
-        )
-        mod.unit_of_work = lambda **kw: lambda fn: fn  # type: ignore[attr-defined]
-        return mod
-
 
 @pytest.fixture()
 def backends(monkeypatch: pytest.MonkeyPatch) -> Backends:
@@ -138,9 +101,6 @@ def backends(monkeypatch: pytest.MonkeyPatch) -> Backends:
         sparql_url="http://sparql.test:7878",
         sparql_user="",
         sparql_password="",
-        neo4j_url="bolt://neo4j.test:7687",
-        neo4j_user="",
-        neo4j_password="",
         opensearch_url="http://opensearch.test:9200",
         opensearch_username="u",
         opensearch_password="p",
@@ -152,7 +112,6 @@ def backends(monkeypatch: pytest.MonkeyPatch) -> Backends:
     monkeypatch.setattr(
         httpx.Client, "post", lambda self, url, **kw: b.os_post(self, url, **kw)
     )
-    monkeypatch.setitem(sys.modules, "neo4j", b.neo4j_module())
     return b
 
 
@@ -189,16 +148,6 @@ def test_sparql_failure_is_recorded_and_still_returns_a_list(
     assert failures.summary() == "sparql HTTP 503"
 
 
-def test_neo4j_failure_is_recorded(backends: Backends) -> None:
-    from open_pulse.gui.hub.knowledge import stores
-
-    backends.neo4j = "down"
-    with stores.track_failures() as failures:
-        assert stores.neo4j_run("MATCH (n) RETURN n LIMIT 1") == []
-    assert failures.backends == ["neo4j"]
-    assert failures.summary() == "neo4j unreachable"
-
-
 def test_opensearch_failure_is_recorded(backends: Backends) -> None:
     from open_pulse.gui.hub.knowledge import opensearch as os_mod
     from open_pulse.gui.hub.knowledge import stores
@@ -222,21 +171,18 @@ def test_empty_answers_and_absent_stores_are_not_failures(
 
     with stores.track_failures() as failures:
         assert stores.sparql_select("SELECT * WHERE { ?s ?p ?o }") == []
-        assert stores.neo4j_run("MATCH (n) RETURN n") == []
         assert os_mod._post("/git_*_enriched/_search", {}) == _EMPTY_OS
         # An index this deployment never ingested is "no data", not an outage.
         backends.opensearch = "no-index"
         assert os_mod._post("/github-pull_enriched/_search", {}) is None
     assert not failures
-    assert backends.calls == {"sparql": 1, "neo4j": 1, "opensearch": 2}
+    assert backends.calls == {"sparql": 1, "opensearch": 2}
 
     # Not configured at all → nothing to fail.
-    monkeypatch.setattr(stores, "get_settings", lambda: SimpleNamespace(neo4j_url=""))
     monkeypatch.setattr(
         os_mod, "get_settings", lambda: SimpleNamespace(opensearch_url="")
     )
     with stores.track_failures() as failures:
-        assert stores.neo4j_run("MATCH (n) RETURN n") == []
         assert os_mod._post("/x/_search", {}) is None
     assert not failures
 
@@ -326,10 +272,11 @@ def test_empty_stores_give_a_real_zero(backends: Backends) -> None:
     [
         ("academic_impact", "sparql"),
         ("licenses_declared", "sparql"),
-        ("technical_fork", "neo4j"),
+        # Both of its stores are SPARQL now: the metadata graph and the
+        # crawl graph.
+        ("technical_fork", "sparql"),
         ("activity_dates", "opensearch"),
         ("contributors", "sparql"),
-        ("contributors", "neo4j"),
         ("contributors", "opensearch"),
     ],
 )
@@ -355,6 +302,24 @@ def test_metric_is_unavailable_when_its_store_fails(
     # The failing trace says so; the slug and traces are otherwise intact.
     assert r.slug == healthy.slug and len(r.queries) == len(healthy.queries)
     assert any(q.error for q in r.queries if q.store.lower() == backend)
+
+
+def test_software_citations_tells_no_count_from_a_failing_store(
+    backends: Backends,
+) -> None:
+    """Both show "—": no stored count is no data, a failing store is
+    unavailable. The label and the flag keep them apart."""
+    none_stored = _compute("software_citations")
+    assert backends.calls["sparql"] >= 1
+    assert none_stored.unavailable is False and none_stored.error is None
+    assert none_stored.label == "no describing paper counted"
+
+    backends.sparql = "down"
+    r = _compute("software_citations")
+    assert r.unavailable is True
+    assert r.label == "data source unavailable"
+    assert r.error is not None and r.error.startswith("data source unavailable: sparql ")
+    assert r.series == [] and r.examples == []
 
 
 def test_unavailable_metric_is_not_numeric_for_rollups(backends: Backends) -> None:

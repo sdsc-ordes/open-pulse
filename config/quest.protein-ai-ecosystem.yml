@@ -27,7 +27,7 @@ quest:
     archetypes (first-wave structure prediction, frontier foundation models,
     generative design, workflows/pipelines, core scoring substrate), with
     issues + PRs + contributors + dependencies enabled for CHAOSS analysis.
-    crawler → neo4j_upload → metadata_extractor (v2, rule_based) → sparql_upload.
+    crawler → crawl_graph_upload → metadata_extractor (v2, rule_based) → sparql_upload.
 
   retry:
     max_attempts: 2
@@ -39,14 +39,11 @@ quest:
 
   # Container-network endpoints (this quest runs inside open-pulse-cli on the
   # open-pulse-stack_default network). crawler-loop = the 3.0.0 develop crawler
-  # (schema v3), matching the neo4j uploader's subkind/platform/URL handling.
+  # (schema v3), matching the crawl graph uploader's subkind/platform/URL handling.
   services:
     crawler:
       endpoint: "http://crawler-loop:8000"
       api_token_env: "CRAWLER_API_TOKEN"
-    neo4j:
-      endpoint: "bolt://neo4j-open-pulse:7687"
-      auth_env: "NEO4J_AUTH"
     metadata_extractor:
       endpoint: "http://git-metadata-extractor:1234"
     sparql_store:
@@ -112,7 +109,7 @@ quest:
     frontier_extend:
       enabled: false
 
-    neo4j_upload:
+    crawl_graph_upload:
       enabled: true
       input_dir: .quest-artifacts/crawler-json-protein-ai
       input_filename: crawler-graph.json

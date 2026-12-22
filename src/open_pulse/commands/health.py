@@ -15,8 +15,6 @@ from rich.table import Table
 from open_pulse.services.config import (
     DEFAULT_CRAWLER_ENDPOINT,
     DEFAULT_GRIMOIRELAB_DB,
-    DEFAULT_NEO4J_BOLT_ENDPOINT,
-    DEFAULT_NEO4J_HTTP_ENDPOINT,
     DEFAULT_SPARQL_ENDPOINT,
 )
 from open_pulse.services.health import probe_endpoints
@@ -81,14 +79,12 @@ def _get_container_statuses(project_root: Path) -> list[dict[str, str]]:
 
 
 def _probe_endpoints(
-    neo4j_http: str,
-    neo4j_bolt: str,
     sparql: str,
     grimoirelab_db: str,
     crawler: str,
 ) -> list[tuple[str, str, bool, str]]:
     """Probe all known service endpoints and return results."""
-    return probe_endpoints(neo4j_http, neo4j_bolt, sparql, grimoirelab_db, crawler)
+    return probe_endpoints(sparql, grimoirelab_db, crawler)
 
 
 def _smoke_tests(
@@ -183,14 +179,6 @@ def _render_endpoint_table(
 
 
 def check(
-    neo4j: Annotated[
-        str,
-        typer.Option(help="Neo4j HTTP endpoint to probe."),
-    ] = DEFAULT_NEO4J_HTTP_ENDPOINT,
-    neo4j_bolt: Annotated[
-        str,
-        typer.Option("--neo4j-bolt", help="Neo4j Bolt endpoint to probe."),
-    ] = DEFAULT_NEO4J_BOLT_ENDPOINT,
     sparql: Annotated[
         str,
         typer.Option(help="SPARQL store base URL to probe."),
@@ -207,7 +195,7 @@ def check(
     """Check the health of all deployed services.
 
     Verifies Docker daemon reachability, inspects running container states,
-    probes service endpoints (Neo4j, SPARQL store, GrimoireLab DB, Crawler API),
+    probes service endpoints (SPARQL store, GrimoireLab DB, Crawler API),
     and runs lightweight smoke tests.  Exits with code 1 when any check
     fails.
     """
@@ -242,9 +230,7 @@ def check(
         )
 
     # -- Endpoint probes ------------------------------------------------------
-    endpoint_results = _probe_endpoints(
-        neo4j, neo4j_bolt, sparql, grimoirelab_db, crawler
-    )
+    endpoint_results = _probe_endpoints(sparql, grimoirelab_db, crawler)
 
     console.print()
     console.print(_render_endpoint_table(endpoint_results))

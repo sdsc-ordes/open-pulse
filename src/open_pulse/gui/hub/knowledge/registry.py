@@ -37,7 +37,7 @@ _RESOLVERS: tuple[tuple[str, ResolverFn], ...] = (
 
 
 # ── resolved-entity cache ──────────────────────────────────────────────────
-# Resolving one URL is a 1–30s fan-out across SPARQL / Neo4j / Qdrant plus an
+# Resolving one URL is a 1–30s fan-out across SPARQL / Qdrant plus an
 # LLM narrative. The data behind a given URL barely moves between page views,
 # so a short-lived in-process cache turns the *second* visit (and every other
 # concurrent viewer) into an instant render. Only successful resolutions are
@@ -109,7 +109,7 @@ def _resolve_uncached(ref: HubRef, on_status: StatusCallback | None) -> Entity |
     for host, fn in _RESOLVERS:
         if ref.host == host:
             # A host-specific resolver already probes every collection
-            # it cares about plus the same SPARQL/Neo4j tables the
+            # it cares about plus the same SPARQL tables the
             # generic fallback would hit — re-running those would
             # double the wait on a miss. Trust its verdict.
             return fn(ref, on_status=on_status)

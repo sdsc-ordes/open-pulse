@@ -37,6 +37,7 @@ AGG_RULES: tuple[str, ...] = (
     "share_true",
     "max",
     "distinct",
+    "sum_distinct",
     "none",
 )
 VALUE_KINDS: tuple[str, ...] = (
@@ -66,12 +67,16 @@ class RepoNumber:
     ``num`` / ``den`` carry a ratio's numerator and denominator when the
     result exposes them, so ratios can be pooled instead of averaged.
     ``items`` carries the member set for ``distinct`` roll-ups.
+    ``weights`` carries ``(member, number)`` pairs for ``sum_distinct``
+    roll-ups, which add each member's number once however many
+    repositories list it.
     """
 
     value: float | None
     num: float | None = None
     den: float | None = None
     items: frozenset[str] | None = None
+    weights: tuple[tuple[str, float], ...] | None = None
 
 
 _EMPTY = RepoNumber(None)
@@ -181,6 +186,23 @@ def _x_pills(r: Any) -> RepoNumber:
     return RepoNumber(n, items=items)
 
 
+def _x_paper_counts(r: Any) -> RepoNumber:
+    """Per-paper counts listed as examples (``detail`` is the paper IRI,
+    ``count`` its count), so a paper two repositories share counts once."""
+    n = parse_number(r.value)
+    if n is None:
+        return _EMPTY
+    weights: list[tuple[str, float]] = []
+    for ex in getattr(r, "examples", None) or []:
+        if not isinstance(ex, dict):
+            continue
+        key = str(ex.get("detail") or "").strip().lower()
+        count = parse_number(ex.get("count"))
+        if key and count is not None:
+            weights.append((key, count))
+    return RepoNumber(n, weights=tuple(weights) if weights else None)
+
+
 def _x_none(r: Any) -> RepoNumber:
     return _EMPTY
 
@@ -193,6 +215,7 @@ EXTRACTORS: dict[str, Callable[[Any], RepoNumber]] = {
     "stars": _x_stars,
     "release_rate": _x_release_rate,
     "pills": _x_pills,
+    "paper_counts": _x_paper_counts,
     "none": _x_none,
 }
 
@@ -253,6 +276,8 @@ def _default_label(rule: str, kind: str) -> str:
         return "maximum across repositories"
     if rule == "distinct":
         return "distinct values across repositories"
+    if rule == "sum_distinct":
+        return "sum over distinct items (an item several repositories list counts once)"
     return "no project-level number — see per-repository values"
 
 
@@ -276,6 +301,8 @@ def aggregate(spec: Any, results: Iterable[Any]) -> dict[str, Any]:
     counted = [n for n in numbers if n.value is not None]
     if rule == "distinct":
         counted = [n for n in counted if n.items is not None]
+    if rule == "sum_distinct":
+        counted = [n for n in counted if n.weights is not None]
     if rule == "none":
         counted = []
     vals = [n.value for n in counted]
@@ -319,6 +346,16 @@ def aggregate(spec: Any, results: Iterable[Any]) -> dict[str, Any]:
         for n in counted:
             union |= n.items or frozenset()
         value = float(len(union))
+    elif rule == "sum_distinct":
+        # Canonical holds one count per paper, so repositories sharing it
+        # report the same number; the max only guards against results
+        # cached on either side of a re-unification.
+        per_item: dict[str, float] = {}
+        for n in counted:
+            for key, number in n.weights or ():
+                per_item[key] = max(number, per_item.get(key, number))
+        value = sum(per_item.values())
+        extra = {"distinct_items": len(per_item)}
 
     if display is None:
         display = format_value(value, unit, exact=applied != "mean")

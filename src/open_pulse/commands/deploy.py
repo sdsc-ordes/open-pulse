@@ -21,13 +21,13 @@ _PROFILES = (
     "orchestration",
 )
 _PROFILE_DESCRIPTIONS = {
-    "default": "Core services only (Neo4j)",
-    "grimoirelab": "Core + GrimoireLab DB & worker",
-    "crawler": "Core + Open Pulse Crawler API",
-    "extractor": "Core + GME metadata extractor + Selenium",
-    "sparql": "Core + Oxigraph SPARQL store + sparql-proxy",
-    "hub": "Core + Open Pulse Hub dashboard (port 9090)",
-    "orchestration": "Core + Portainer management UI",
+    "default": "No profile: only services without one (the overlays')",
+    "grimoirelab": "GrimoireLab DB & worker",
+    "crawler": "Open Pulse Crawler API",
+    "extractor": "GME metadata extractor + Selenium",
+    "sparql": "Oxigraph SPARQL store + sparql-proxy (holds the crawl graph)",
+    "hub": "Open Pulse Hub dashboard (port 9090)",
+    "orchestration": "Portainer management UI",
 }
 
 console = Console(stderr=True)
@@ -219,7 +219,9 @@ def _select_profiles_interactive() -> list[str]:
         questionary.Choice(
             title=f"{name}  –  {_PROFILE_DESCRIPTIONS[name]}",
             value=name,
-            checked=(name == "default"),
+            # The SPARQL store holds the crawl graph and the extractor's
+            # output, so it is the one profile every pipeline needs.
+            checked=(name == "sparql"),
         )
         for name in _PROFILES
     ]

@@ -55,8 +55,8 @@ def metrics(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("HUB_AUTH", "test-only-password")
     from open_pulse.gui.hub.chaoss import metrics as m
 
+    # Covers the crawl graph too: it is queried through ``sparql_select``.
     monkeypatch.setattr(m.stores, "sparql_select", lambda *a, **k: [])
-    monkeypatch.setattr(m, "_neo4j_repo_run", lambda *a, **k: [])
     m._origin_forms_cache.clear()
     yield m
     m._origin_forms_cache.clear()

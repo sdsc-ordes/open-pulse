@@ -277,11 +277,6 @@ fix_perms() {
   # Qdrant — vector DB. Image runs as qdrant (UID 1000).
   ensure_dir_owned "$DATA/qdrant/storage" "1000:1000" 'qdrant/storage'
 
-  # Neo4j — runs as neo4j (UID 7474)
-  for sub in data logs config plugins; do
-    ensure_dir_owned "$DATA/neo4j/$sub" "7474:7474" "neo4j/$sub"
-  done
-
   # Sparql-proxy — caddy:2-alpine runs as root by default, but its data/
   # and config/ paths get root-owned files anyway; harmless to set explicitly.
   for sub in data config; do
@@ -309,7 +304,6 @@ fix_perms() {
         open-pulse-stack-valkey-1 \
         git-metadata-extractor \
         gme-qdrant \
-        neo4j-open-pulse \
         sparql-proxy-open-pulse \
         open-pulse-hub \
         open-pulse-stack-nginx-1 \

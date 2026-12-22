@@ -25,10 +25,10 @@ from open_pulse.tasks import FunctionTask
 from .apply_grimoire_projects import run_apply_grimoire_projects
 from .archive_outputs import run_archive_outputs
 from .config import QuestConfig, QuestFileConfig, RetryConfig, StepConfig
+from .crawl_graph_upload import run_crawl_graph_upload
 from .crawler import run_crawler
 from .frontier_extend import run_frontier_extend
 from .metadata_extractor import run_metadata_extractor
-from .neo4j_upload import run_neo4j_upload
 from .sparql_upload import run_sparql_upload
 
 logger = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ StepFunc = Callable[[dict[str, object]], None]
 STEP_REGISTRY: dict[str, StepFunc] = {
     "crawler": run_crawler,
     "frontier_extend": run_frontier_extend,
-    "neo4j_upload": run_neo4j_upload,
+    "crawl_graph_upload": run_crawl_graph_upload,
     "metadata_extractor": run_metadata_extractor,
     "sparql_upload": run_sparql_upload,
     "apply_grimoire_projects": run_apply_grimoire_projects,
@@ -49,6 +49,9 @@ STEP_REGISTRY: dict[str, StepFunc] = {
 }
 
 STEP_NAMES: tuple[str, ...] = tuple(STEP_REGISTRY)
+
+STEP_ALIASES: dict[str, str] = {"neo4j_upload": "crawl_graph_upload"}
+"""Old step names still accepted by ``run-step`` (Neo4j left the stack)."""
 
 
 # -- Config loading -----------------------------------------------------------
@@ -184,6 +187,17 @@ def build_tasks(config: QuestFileConfig) -> tuple[FunctionTask, ...]:
     return tuple(tasks)
 
 
+def _initial_context(
+    quest: QuestConfig, services: ServiceContainer
+) -> dict[str, object]:
+    """What every step can read besides its own config block."""
+    return {
+        "services": services,
+        "quest_name": quest.name,
+        "crawl_seeds": list(quest.steps.crawler.seeds),
+    }
+
+
 # -- Logging setup ------------------------------------------------------------
 
 
@@ -250,7 +264,7 @@ def run_pipeline(
             tasks,
             checkpoint,
             resume=resume,
-            initial_context={"services": services},
+            initial_context=_initial_context(quest, services),
             task_hashes=build_task_hashes(config),
         )
     finally:
@@ -269,6 +283,11 @@ def run_single_step(
     step_name: str,
 ) -> None:
     """Run a single pipeline step (no checkpoint)."""
+    if step_name in STEP_ALIASES:
+        logger.warning(
+            "step %r is deprecated; running %r", step_name, STEP_ALIASES[step_name]
+        )
+        step_name = STEP_ALIASES[step_name]
     if step_name not in STEP_REGISTRY:
         raise ValueError(
             f"Unknown step: {step_name!r}. Available: {', '.join(STEP_NAMES)}"
@@ -288,7 +307,7 @@ def run_single_step(
 
     logger.info("Running single step %r for quest %r", step_name, quest.name)
     try:
-        task.run({"services": services})
+        task.run(_initial_context(quest, services))
     finally:
         services.close_all()
     logger.info("Step %r completed", step_name)

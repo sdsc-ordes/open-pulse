@@ -156,19 +156,22 @@ class SparqlStoreService:
         Returns the number of triples uploaded.
         """
         triples_payload = _normalize_jsonld(jsonld_payload)
-        nt_bytes = _jsonld_to_ntriples(triples_payload)
+        return self.post_ntriples(
+            _jsonld_to_ntriples(triples_payload), named_graph=named_graph
+        )
+
+    def post_ntriples(self, nt_bytes: bytes, *, named_graph: str | None = None) -> int:
+        """POST an N-Triples document to the Graph Store endpoint.
+
+        Additive: the triples are merged into ``named_graph`` (or the
+        default graph when ``None``). Returns the number of triples sent.
+        """
         triple_count = nt_bytes.count(b"\n")
         if triple_count == 0:
             logger.info("sparql_store upload: 0 triples to upload, skipping")
             return 0
 
-        auth = self._resolved_auth()
-        if auth is None:
-            raise RuntimeError(
-                f"{self.auth_env} is not set or malformed; expected "
-                "'username/password' for SPARQL writes."
-            )
-
+        auth = self._write_auth("writes")
         url = f"{self.endpoint}/store"
         params = {"graph": named_graph} if named_graph else {"default": ""}
         headers = {"Content-Type": "application/n-triples"}
@@ -192,6 +195,38 @@ class SparqlStoreService:
             f" (graph={named_graph})" if named_graph else " (default)",
         )
         return triple_count
+
+    def update(self, update: str) -> None:
+        """Run a SPARQL 1.1 Update request against ``<endpoint>/update``.
+
+        The caller builds ``update`` from trusted parts only (IRIs passed
+        through :func:`open_pulse.services.crawl_rdf.iri`); this method
+        does not inspect it.
+        """
+        if not update.strip():
+            return
+        auth = self._write_auth("updates")
+        url = f"{self.endpoint}/update"
+        resp = self._get_client().post(
+            url,
+            content=update.encode("utf-8"),
+            headers={"Content-Type": "application/sparql-update"},
+            auth=httpx.BasicAuth(*auth),
+        )
+        if resp.status_code not in (200, 201, 204):
+            raise RuntimeError(
+                f"sparql_store update: HTTP {resp.status_code} on {url} — "
+                f"{resp.text[:200]}"
+            )
+
+    def _write_auth(self, what: str) -> tuple[str, str]:
+        auth = self._resolved_auth()
+        if auth is None:
+            raise RuntimeError(
+                f"{self.auth_env} is not set or malformed; expected "
+                f"'username/password' for SPARQL {what}."
+            )
+        return auth
 
     # -- Snapshot publishing ----------------------------------------------
 

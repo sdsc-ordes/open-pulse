@@ -5,178 +5,179 @@ slug: /concepts/graph-and-semantic-data
 
 # Graph & Semantic Data
 
-Open Pulse stores its data in two complementary layers, each tuned for a
-different kind of question:
+Open Pulse keeps its data in one SPARQL store (`sparql_store`, typically
+Oxigraph, but any SPARQL 1.1 + Graph Store HTTP Protocol backend works), in
+two layers kept in separate named graphs:
 
-- **Neo4j property graph** — fast traversal of the collaboration
-  network. Users, repositories and organizations connected by
-  contribution, ownership, membership and fork links.
-- **SPARQL store** (`sparql_store` — typically Oxigraph, but any
-  SPARQL 1.1 + Graph Store HTTP Protocol backend works) — semantically
-  rich metadata about each repository, person and organization, modelled
-  with [the Open Pulse vocabulary](metadata-and-ontology.md).
+- **The crawl graph** (`urn:pulse:graph:crawl`): the collaboration network
+  the crawler found. Accounts and resources connected by contribution,
+  ownership, membership, fork and dependency links, in the
+  [crawl vocabulary](crawl-graph.md).
+- **The extractor graphs**: semantically rich metadata about each
+  repository, person and organisation, modelled with
+  [the Open Pulse vocabulary](metadata-and-ontology.md), one named graph per
+  run plus the published default graph.
 
-Both layers are produced by the same pipeline; the two run in parallel
-so the right shape of question can hit the right backend.
+Repositories carry the same IRI in both layers, and people join through
+their platform profile, so one query can cross them.
 
 ```mermaid
 flowchart LR
-  C[Open Pulse Crawler] --> N[(Neo4j<br/>property graph)]
-  N --> M[git-metadata-extractor]
+  C[Open Pulse Crawler] -->|crawler-graph.json| U[Quest step:<br/>crawl_graph_upload]
+  U --> G[(crawl graph<br/>urn:pulse:graph:crawl)]
+  C --> M[git-metadata-extractor]
   M -->|JSON-LD| Q[Quest step:<br/>sparql_upload]
-  Q --> S[(SPARQL store<br/>sparql_store)]
-  N -. fast traversal .-> A1[Network analysis<br/>centrality, communities]
-  S -. semantic query .-> A2[Metadata queries<br/>license, language, discipline]
+  Q --> S[(extractor graphs<br/>run graphs + default)]
+  G -. network questions .-> A1[Contributors, owners,<br/>forks, dependents]
+  S -. semantic questions .-> A2[Metadata queries<br/>license, language, discipline]
 ```
 
-## Neo4j: the community network
+## The crawl graph: the community network
 
 ### Schema
 
 ```mermaid
 graph LR
-  U((User)) -- CONTRIBUTES_TO --> R((Repo))
-  U -- STARRED / WATCHES --> R
-  U -- OPENED_ISSUE / OPENED_PR --> R
-  O((Org)) -- OWNS --> R
-  U -- MEMBER_OF --> O
-  U -- FOLLOWS --> U2((User))
-  U -- AFFILIATED_WITH --> RO((RorOrg))
-  R -- DEPENDS_ON --> R2((Repo))
-  R -- FORK_OF --> R2
+  U((UserAccount)) -- contributesTo --> R((Resource))
+  U -- starred / watches --> R
+  U -- openedIssueIn / openedPullRequestIn --> R
+  O((OrganizationAccount)) -- owns --> R
+  U -- memberOf --> O
+  U -- follows --> U2((UserAccount))
+  R -- dependsOn --> R2((Resource))
+  R -- forkOf --> R2
 ```
 
-Four node labels and thirteen relationship types. The core four
-relationships are `OWNS`, `CONTRIBUTES_TO`, `MEMBER_OF` and `FORK_OF`;
-the crawler can additionally materialise `DEPENDS_ON`, `STARRED`,
-`WATCHES`, `FOLLOWS`, `OPENED_ISSUE`, `OPENED_PR`, `COMMENTED_ON` and
-`REVIEWED_PR` (issue/PR edges are opt-in via the quest's
-`crawl_issues` / `crawl_prs` flags), and the enrichment backfill links
-people to ROR-registered institutions via `AFFILIATED_WITH`.
+Three node classes and twelve relations, all in the `crawl:` namespace. Issue
+and pull-request relations are recorded only when the quest sets `crawl_issues`
+or `crawl_prs`. The [crawl graph page](crawl-graph.md) lists every class and
+property, and how uploads change the graph.
 
-Property keys on the nodes:
+### SPARQL examples
 
-| Label    | Properties                                                                   |
-| -------- | ---------------------------------------------------------------------------- |
-| `Repo`   | `id`, `name`, `full_name`, `owner`, `is_explored`, `exploration_timestamp`   |
-| `User`   | `id`, `login`, `name`, `type`, `is_explored`, `exploration_timestamp`        |
-| `Org`    | `id`, `login`, `name`, `type`, `is_explored`, `exploration_timestamp`        |
-| `RorOrg` | `name`, `org_type`, `url` (the ROR IRI)                                      |
+Each snippet runs against the store's query endpoint
+(`http://localhost:7502/query` from the host,
+`http://sparql-proxy:7878/query` inside the stack). They share these
+prefixes:
 
-### Cypher examples
-
-Each snippet below runs against the live Neo4j instance
-(`bolt://localhost:7504` from the host, `bolt://neo4j:7687` inside the
-stack).
+```sparql
+PREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>
+PREFIX schema: <http://schema.org/>
+```
 
 **Top contributors by repository breadth.**
 
-```cypher
-MATCH (u:User)-[:CONTRIBUTES_TO]->(r:Repo)
-RETURN u.login AS user, count(r) AS repos
-ORDER BY repos DESC
+```sparql
+SELECT ?user (COUNT(DISTINCT ?repo) AS ?repos) WHERE {
+  GRAPH <urn:pulse:graph:crawl> {
+    ?user a crawl:UserAccount ; crawl:contributesTo ?repo .
+  }
+}
+GROUP BY ?user
+ORDER BY DESC(?repos)
 LIMIT 10
 ```
 
-**All repositories an organization owns.**
+**All repositories an organisation owns.**
 
-```cypher
-MATCH (o:Org {login: "sdsc-ordes"})-[:OWNS]->(r:Repo)
-RETURN r.full_name AS repo
-ORDER BY repo
+```sparql
+SELECT ?repo WHERE {
+  GRAPH <urn:pulse:graph:crawl> {
+    <https://github.com/sdsc-ordes> crawl:owns ?repo .
+  }
+}
+ORDER BY ?repo
 ```
 
-**Find users who contribute to two specific repos (co-contributors).**
+**Users who contribute to a given repository and to others
+(co-contributors).**
 
-```cypher
-MATCH (u:User)-[:CONTRIBUTES_TO]->(r1:Repo {full_name: "sdsc-ordes/gimie"}),
-      (u)-[:CONTRIBUTES_TO]->(r2:Repo)
-WHERE r2.full_name <> r1.full_name
-RETURN u.login AS user, collect(DISTINCT r2.full_name) AS also_contributes_to
-ORDER BY size(also_contributes_to) DESC
+```sparql
+SELECT ?user (COUNT(DISTINCT ?other) AS ?also) WHERE {
+  GRAPH <urn:pulse:graph:crawl> {
+    ?user crawl:contributesTo <https://github.com/sdsc-ordes/gimie> ;
+          crawl:contributesTo ?other .
+    FILTER(?other != <https://github.com/sdsc-ordes/gimie>)
+  }
+}
+GROUP BY ?user
+ORDER BY DESC(?also)
 LIMIT 10
 ```
 
 **Repositories with the most forks in the store.**
 
-```cypher
-MATCH (fork:Repo)-[:FORK_OF]->(parent:Repo)
-RETURN parent.full_name AS repo, count(fork) AS forks
-ORDER BY forks DESC
+```sparql
+SELECT ?repo (COUNT(?fork) AS ?forks) WHERE {
+  GRAPH <urn:pulse:graph:crawl> { ?fork crawl:forkOf ?repo }
+}
+GROUP BY ?repo
+ORDER BY DESC(?forks)
 LIMIT 10
 ```
 
-**Shortest collaboration path between two users.**
+**Who is connected to a user within two contribution hops.** SPARQL has
+property paths but no shortest-path function; bounded hops cover most
+collaboration questions:
 
-```cypher
-MATCH p = shortestPath(
-  (a:User {login: "caviri"})-[:CONTRIBUTES_TO|:MEMBER_OF*..6]-(b:User {login: "cmdoret"})
-)
-RETURN [n IN nodes(p) | coalesce(n.login, n.full_name)] AS hops
+```sparql
+SELECT DISTINCT ?other WHERE {
+  GRAPH <urn:pulse:graph:crawl> {
+    <https://github.com/caviri> crawl:contributesTo/^crawl:contributesTo ?other .
+    FILTER(?other != <https://github.com/caviri>)
+  }
+}
 ```
-
-### Neo4j Browser
-
-A graphical Cypher console is available at
-[http://localhost:7503](http://localhost:7503). Authentication uses the
-`NEO4J_AUTH` credentials from `infra/.env` (default user: `neo4j`).
 
 ## SPARQL store: semantic queries
 
-The same entities exist in the SPARQL store as RDF resources, modelled
-with a small custom vocabulary plus schema.org and the W3C Organization
-and Time ontologies. See
+The extractor describes the same entities in more depth, modelled with a
+small custom vocabulary plus schema.org and the W3C Organization and Time
+ontologies. See
 [Metadata & Ontology](metadata-and-ontology.md) for the vocabulary
 reference and SPARQL examples.
 
 ### When to use which layer
 
-| Question shape                                          | Best layer            |
+| Question shape                                          | Layer                 |
 | ------------------------------------------------------- | --------------------- |
-| "Shortest path between two contributors"                | Neo4j (graph algos)   |
-| "Centrality / community detection / PageRank"           | Neo4j + GDS plugin    |
-| "Which repos are MIT-licensed and written in Python?"   | SPARQL store          |
-| "All people whose membership in `sdsc-ordes` is still open" | SPARQL store      |
-| "Repositories enriched with linked external IDs (ORCID, …)" | SPARQL store      |
-| "Aggregate contribution counts per discipline"          | SPARQL store          |
+| "Who contributes to, owns, forks or depends on what?"   | Crawl graph           |
+| "Which accounts are connected within two hops?"         | Crawl graph (property paths) |
+| "Which repos are MIT-licensed and written in Python?"   | Extractor graphs      |
+| "All people whose membership in `sdsc-ordes` is still open" | Extractor graphs  |
+| "Repositories enriched with linked external IDs (ORCID, …)" | Extractor graphs  |
+| "Which crawled contributors are affiliated with EPFL?"  | Both, in one query    |
 
-The same repository appears in both layers: a `Repo` node in Neo4j
-(identified by `full_name`) maps to a `schema:SoftwareSourceCode`
-resource in the SPARQL store (identified by
-`op:githubRepositoryHandle`).
+Whole-network algorithms (centrality, community detection, PageRank) are not
+built into the store: export the crawl graph (for example with a
+`CONSTRUCT` over `urn:pulse:graph:crawl`) and run them in a notebook.
 
-## Cross-layer joins from Python
+## Cross-layer joins
 
-Pipeline steps and notebooks talk to both layers through the
-[service container](../pipeline/index.md). Outside the pipeline, the
-two endpoints can be queried side-by-side from a notebook:
+Both layers are in the same store, so a join is one query. For example, the
+licences and languages of every repository an organisation owns:
+
+```sparql
+PREFIX crawl:  <https://open-pulse.epfl.ch/ontology/crawl#>
+PREFIX schema: <http://schema.org/>
+SELECT ?repo ?license ?language WHERE {
+  GRAPH <urn:pulse:graph:crawl> {
+    <https://github.com/sdsc-ordes> crawl:owns ?repo .
+  }
+  OPTIONAL { ?repo schema:license ?license }
+  OPTIONAL { ?repo schema:programmingLanguage ?language }
+}
+```
+
+From Python, any SPARQL client works:
 
 ```python
-from neo4j import GraphDatabase
 from SPARQLWrapper import SPARQLWrapper, JSON
 
-neo = GraphDatabase.driver("bolt://localhost:7504", auth=("neo4j", "<password>"))
 sparql = SPARQLWrapper("http://localhost:7502/query")
 sparql.setReturnFormat(JSON)
-
-# 1. Graph traversal in Neo4j
-with neo.session() as s:
-    repos = [r["full_name"] for r in s.run(
-        "MATCH (:Org {login: 'sdsc-ordes'})-[:OWNS]->(r:Repo) RETURN r.full_name AS full_name"
-    )]
-
-# 2. Enrich with semantic metadata from the SPARQL store
-values = " ".join(f'"{h}"' for h in repos)
-sparql.setQuery(f"""
-  PREFIX op:     <https://open-pulse.epfl.ch/ontology#>
-  PREFIX schema: <http://schema.org/>
-  SELECT ?handle ?license ?language WHERE {{
-    VALUES ?handle {{ {values} }}
-    ?repo op:githubRepositoryHandle ?handle .
-    OPTIONAL {{ ?repo schema:license ?license }}
-    OPTIONAL {{ ?repo schema:programmingLanguage ?language }}
-  }}
-""")
+sparql.setCredentials("<reader>", "<password>")  # reads are auth-gated by default
+sparql.setQuery(QUERY)  # the query above
 rows = sparql.query().convert()["results"]["bindings"]
 ```
 
@@ -184,8 +185,6 @@ rows = sparql.query().convert()["results"]["bindings"]
 
 | Service        | Inside the stack                        | From the host                      |
 | -------------- | --------------------------------------- | ---------------------------------- |
-| Neo4j Bolt     | `bolt://neo4j:7687`                     | `bolt://localhost:7504`            |
-| Neo4j Browser  | `http://neo4j:7474`                     | `http://localhost:7503`            |
 | SPARQL endpoint| `http://sparql-proxy:7878/query`        | `http://localhost:7502/query`      |
 
 SPARQL **reads are auth-gated by default** (`SPARQL_READ_AUTH_PATHS`

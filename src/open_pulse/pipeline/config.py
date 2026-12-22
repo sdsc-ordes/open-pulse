@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
+import warnings
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from open_pulse.services.config import ServicesConfig
+
+logger = logging.getLogger(__name__)
 
 
 DEFAULT_MAX_FAILURE_RATIO = 0.05
@@ -130,11 +134,18 @@ class FrontierExtendStepConfig(StepConfig):
     """Client-side polling deadline. ``null`` / ``0`` waits indefinitely."""
 
 
-class Neo4jUploadStepConfig(StepConfig):
-    """Neo4j upload step configuration."""
+class CrawlGraphUploadStepConfig(StepConfig):
+    """Crawl graph upload step configuration.
+
+    Loads the crawler graph into one accumulating named graph in the SPARQL
+    store (see :mod:`open_pulse.services.crawl_rdf`).
+    """
 
     input_dir: str = ".quest-artifacts/crawler-json"
     input_filename: str = "crawler-graph.json"
+    graph: str = "urn:pulse:graph:crawl"
+    """Target named graph. Keep the default: the Hub, the CHAOSS metrics and
+    the GrimoireLab projects builder all read this graph."""
 
 
 class MetadataExtractorStepConfig(StepConfig):
@@ -253,14 +264,14 @@ class SparqlUploadStepConfig(StepConfig):
 class ApplyGrimoireProjectsStepConfig(StepConfig):
     """``apply_grimoire_projects`` step configuration.
 
-    Builds an owner-grouped ``projects.json`` from the Neo4j graph and
+    Builds an owner-grouped ``projects.json`` from the crawl graph and
     posts it to the GrimoireLab applier sidecar. Off by default so
     existing quests don't suddenly start writing to GrimoireLab.
     """
 
     enabled: bool = False
     include_unexplored: bool = False
-    """Include Repo nodes the BFS discovered but didn't actually visit."""
+    """Include resources the crawl discovered but didn't actually visit."""
     min_repos_per_owner: int = 1
     """Drop owners with fewer than this many repos. Default 1 keeps all."""
     title_prefix: str = ""
@@ -306,11 +317,42 @@ class ArchiveOutputsStepConfig(StepConfig):
 class StepsConfig(BaseModel):
     """Ordered collection of all pipeline step configs."""
 
+    @model_validator(mode="before")
+    @classmethod
+    def _rename_neo4j_upload(cls, data: Any) -> Any:
+        """Accept the old ``neo4j_upload`` block as ``crawl_graph_upload``.
+
+        The crawl graph replaced Neo4j; quest files written before keep
+        working, with a warning, as long as they do not set both blocks.
+        """
+        if isinstance(data, dict) and "neo4j_upload" in data:
+            data = dict(data)
+            old = data.pop("neo4j_upload")
+            if "crawl_graph_upload" in data:
+                raise ValueError(
+                    "steps.neo4j_upload was renamed to steps.crawl_graph_upload; "
+                    "set only crawl_graph_upload."
+                )
+            warnings.warn(
+                "steps.neo4j_upload is deprecated: the crawler graph now loads "
+                "into the SPARQL store. Rename the block to crawl_graph_upload.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            logger.warning(
+                "quest config: steps.neo4j_upload is deprecated; "
+                "read as steps.crawl_graph_upload"
+            )
+            data["crawl_graph_upload"] = old
+        return data
+
     crawler: CrawlerStepConfig = Field(default_factory=CrawlerStepConfig)
     frontier_extend: FrontierExtendStepConfig = Field(
         default_factory=FrontierExtendStepConfig,
     )
-    neo4j_upload: Neo4jUploadStepConfig = Field(default_factory=Neo4jUploadStepConfig)
+    crawl_graph_upload: CrawlGraphUploadStepConfig = Field(
+        default_factory=CrawlGraphUploadStepConfig,
+    )
     metadata_extractor: MetadataExtractorStepConfig = Field(
         default_factory=MetadataExtractorStepConfig,
     )

@@ -113,7 +113,6 @@ is **removed** — its data comes from the Metrics API.
 | Method | Canonical | Replaces |
 |---|---|---|
 | POST | `/api/v1/query/sparql` | `/api/databases/sparql/query` **+** `/api/projects/sparql/query` |
-| POST | `/api/v1/query/cypher` | `/api/databases/cypher/query` |
 | POST | `/api/v1/query/opensearch` | `/api/databases/opensearch/query` |
 | POST | `/api/v1/query/duckdb` | `/api/databases/duckdb/query` |
 | GET/POST/DELETE | `/api/v1/query/saved`, `/saved/{name}` | `/api/databases/saved` (+ allow `opensearch` engine) |

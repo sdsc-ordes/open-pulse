@@ -48,14 +48,8 @@ class Settings:
     sparql_url: str
     """Base URL of the SPARQL store (sparql-proxy in-network)."""
 
-    neo4j_url: str
-    """Bolt URL of the Neo4j instance (in-network)."""
-
     grimoire_kibiter_url: str
     """External URL of the GrimoireLab Kibiter / OpenSearch Dashboards."""
-
-    neo4j_browser_url: str
-    """User-facing URL of the Neo4j Browser (host-published port)."""
 
     sparql_browser_url: str
     """User-facing URL of the SPARQL store (Oxigraph behind sparql-proxy)."""
@@ -101,12 +95,6 @@ class Settings:
 
     sparql_password: str
     """SPARQL Basic-auth password, parsed from SPARQL_AUTH."""
-
-    neo4j_user: str
-    """Neo4j user, parsed from NEO4J_AUTH (`user/password`)."""
-
-    neo4j_password: str
-    """Neo4j password, parsed from NEO4J_AUTH."""
 
     public_knowledge: bool
     """When true, /hub/** is reachable without auth. Everything else
@@ -194,7 +182,6 @@ def load_settings() -> Settings:
         data_dir=Path(os.environ.get("HUB_DATA_DIR", "/data/hub")),
         applier_url=os.environ.get("HUB_APPLIER_URL", "http://projects-applier:8000"),
         sparql_url=os.environ.get("HUB_SPARQL_URL", "http://sparql-proxy:7878"),
-        neo4j_url=os.environ.get("HUB_NEO4J_URL", "bolt://neo4j:7687"),
         grimoire_kibiter_url=os.environ.get(
             "HUB_KIBITER_URL", f"http://{public_host}:7508"
         ),
@@ -218,9 +205,6 @@ def load_settings() -> Settings:
             ),
         ),
         opensearch_verify_tls=_env_bool("HUB_OPENSEARCH_VERIFY_TLS", default=False),
-        neo4j_browser_url=os.environ.get(
-            "HUB_NEO4J_BROWSER_URL", f"http://{public_host}:7503"
-        ),
         sparql_browser_url=os.environ.get(
             "HUB_SPARQL_BROWSER_URL", f"http://{public_host}:7502"
         ),
@@ -255,8 +239,6 @@ def load_settings() -> Settings:
                 or os.environ.get("SPARQL_AUTH", "")
             )[1]
         ),
-        neo4j_user=(_parse_user_pass(os.environ.get("NEO4J_AUTH", ""))[0]),
-        neo4j_password=(_parse_user_pass(os.environ.get("NEO4J_AUTH", ""))[1]),
         public_knowledge=_env_bool("HUB_PUBLIC_KNOWLEDGE", default=False),
         read_only=_env_bool("HUB_READONLY", default=False),
         qdrant_url=os.environ.get("HUB_QDRANT_URL", "http://gme-qdrant:6333"),

@@ -8,12 +8,12 @@ Covers the reader/admin split on ``/api/databases/*`` and
 - store passwords never reach the ``/databases`` page;
 - a custom ``endpoint`` is admin-only and never receives server credentials;
 - the OpenSearch ``index`` can't be used to address another API path;
-- the agent's Cypher tool runs in a READ transaction with a row cap;
+- the Cypher console and tool are gone (the crawl graph is SPARQL now);
 - saved-query writes and the query history respect the caller's role;
 - action tools and the tool allow-list are enforced in ``run_tool``;
 - a graph-scoped reader token stays scoped on the raw SPARQL paths.
 
-No store is contacted: upstream HTTP and the Neo4j driver are faked.
+No store is contacted: upstream HTTP is faked.
 """
 
 from __future__ import annotations
@@ -31,7 +31,6 @@ pytest.importorskip("duckdb")
 ADMIN_PW = "admin-pw-for-tests"
 READER_PW = "reader-pw-for-tests"
 SPARQL_PW = "sparql-secret-pw"
-NEO4J_PW = "neo4j-secret-pw"
 OPENSEARCH_PW = "opensearch-secret-pw"
 SPARQL_URL = "http://sparql.test:7878"
 OPENSEARCH_URL = "https://opensearch.test:9200"
@@ -65,8 +64,6 @@ def hub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
         sparql_url=SPARQL_URL,
         sparql_user="sparql-user",
         sparql_password=SPARQL_PW,
-        neo4j_user="neo4j",
-        neo4j_password=NEO4J_PW,
         opensearch_url=OPENSEARCH_URL,
         opensearch_username="admin",
         opensearch_password=OPENSEARCH_PW,
@@ -252,7 +249,7 @@ def test_databases_page_does_not_embed_store_passwords(hub: Any) -> None:
     main = pytest.importorskip("open_pulse.gui.hub.main")
     r = hub.client(READER_PW, main.app).get("/databases")
     assert r.status_code == 200, r.text[:300]
-    for secret in (SPARQL_PW, NEO4J_PW, OPENSEARCH_PW, ADMIN_PW):
+    for secret in (SPARQL_PW, OPENSEARCH_PW, ADMIN_PW):
         assert secret not in r.text
     assert "window.opDefaults" in r.text
 
@@ -358,102 +355,50 @@ def test_agent_opensearch_tool_rejects_bad_index(
     assert upstream[-1]["url"] == f"{OPENSEARCH_URL}/git_*/_search"
 
 
-# ── 5. Agent Cypher tool: READ transaction, capped fetch ───────────────────
+# ── 5. No Cypher: the crawl graph is queried through SPARQL ────────────────
 
 
-class _FakeNeo4j:
-    """Stand-in for ``GraphDatabase``: records how the session was used."""
-
-    def __init__(self, fail: bool = False) -> None:
-        self.fail = fail
-        self.closed = 0
-        self.auto_commit_runs = 0
-        self.read_txs = 0
-        self.fetched: list[int] = []
-        self.timeout: float | None = None
-
-    def driver(self, *_a: Any, **_kw: Any) -> _FakeNeo4j:
-        return self
-
-    def session(self) -> _FakeNeo4j:
-        return self
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        return None
-
-    def close(self) -> None:
-        self.closed += 1
-
-    def run(self, _query: str) -> _FakeNeo4j:
-        if self.fail:
-            raise RuntimeError("boom")
-        self.auto_commit_runs += 1
-        return self
-
-    def execute_read(self, fn: Any) -> Any:
-        if self.fail:
-            raise RuntimeError("boom")
-        self.read_txs += 1
-        self.timeout = getattr(fn, "timeout", None)
-        outer = self
-
-        class Tx:
-            def run(self, _query: str) -> Any:
-                return outer
-
-        return fn(Tx())
-
-    def keys(self) -> list[str]:
-        return ["n"]
-
-    def fetch(self, n: int) -> list[dict[str, int]]:
-        self.fetched.append(n)
-        return [{"n": i} for i in range(n)]
-
-    def __iter__(self) -> Any:
-        return iter([{"n": 1}])
-
-
-def test_agent_cypher_uses_read_tx_with_row_cap(
-    hub: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import neo4j
-
-    fake = _FakeNeo4j()
-    monkeypatch.setattr(neo4j, "GraphDatabase", fake)
+def test_cypher_console_and_tool_are_gone(hub: Any) -> None:
     t = hub.ai_tools
-    out = t.run_tool("run_cypher", {"query": "MATCH (n) RETURN n"})
-    assert fake.read_txs == 1 and fake.auto_commit_runs == 0
-    assert fake.fetched == [t.TOOL_ROW_CAP + 1]
-    assert fake.timeout == t.TOOL_TIMEOUT_SECONDS
-    assert out["row_count"] == t.TOOL_ROW_CAP and out["truncated"] is True
-    assert fake.closed == 1
+    names = {s["function"]["name"] for s in t.TOOLS_SPEC}
+    assert "run_cypher" not in names
+    with pytest.raises(t.ToolError, match="Unknown tool"):
+        t.run_tool("run_cypher", {"query": "MATCH (n) RETURN n"})
+    r = hub.client(ADMIN_PW).post(
+        "/api/databases/cypher/query", json={"query": "MATCH (n) RETURN n"}
+    )
+    assert r.status_code in (404, 405)
 
 
-def test_cypher_console_closes_driver_on_error(
-    hub: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import neo4j
+def test_sparql_tool_describes_the_crawl_graph(hub: Any) -> None:
+    from open_pulse.services.crawl_rdf import CRAWL, CRAWL_GRAPH
 
-    for password, counter in ((ADMIN_PW, "auto_commit_runs"), (READER_PW, "read_txs")):
-        fake = _FakeNeo4j(fail=True)
-        monkeypatch.setattr(neo4j, "GraphDatabase", fake)
-        r = hub.client(password).post(
-            "/api/databases/cypher/query", json={"query": "MATCH (n) RETURN n"}
+    spec = next(
+        s for s in hub.ai_tools.TOOLS_SPEC if s["function"]["name"] == "run_sparql"
+    )
+    description = spec["function"]["description"]
+    assert CRAWL_GRAPH in description and CRAWL in description
+
+
+def test_legacy_cypher_saved_query_is_listed_not_runnable(hub: Any) -> None:
+    """A query saved for the Cypher console before it was removed stays in
+    the library, flagged unsupported; new Cypher queries cannot be saved."""
+    conn = hub.databases._sqlite()
+    try:
+        conn.execute(
+            "INSERT INTO saved_queries(name, engine, query) VALUES (?, ?, ?)",
+            ("old", "cypher", "MATCH (n) RETURN n"),
         )
-        assert r.status_code == 400
-        assert fake.closed == 1
-
-        ok = _FakeNeo4j()
-        monkeypatch.setattr(neo4j, "GraphDatabase", ok)
-        r = hub.client(password).post(
-            "/api/databases/cypher/query", json={"query": "MATCH (n) RETURN n"}
-        )
-        assert r.status_code == 200, r.text
-        assert getattr(ok, counter) == 1 and ok.closed == 1
+        conn.commit()
+    finally:
+        conn.close()
+    saved = hub.client(READER_PW).get("/api/databases/saved").json()["saved"]
+    assert [(s["name"], s["engine"], s["supported"]) for s in saved] == [
+        ("old", "cypher", False)
+    ]
+    body = {"name": "new", "engine": "cypher", "query": "MATCH (n) RETURN n"}
+    r = hub.client(ADMIN_PW).post("/api/databases/saved", json=body)
+    assert r.status_code == 400
 
 
 # ── 6. Saved queries + history ─────────────────────────────────────────────

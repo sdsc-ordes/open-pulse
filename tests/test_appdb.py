@@ -421,7 +421,7 @@ def test_saved_queries_and_history(hub) -> None:
     ]
 
     hub.databases._log_history("duckdb", "select 1", row_count=3, error=None)
-    hub.databases._log_history("cypher", "MATCH (n)", row_count=None, error="nope")
+    hub.databases._log_history("sparql", "ASK {}", row_count=None, error="nope")
     conn = hub.databases._sqlite()
     try:
         rows = conn.execute(
@@ -432,7 +432,7 @@ def test_saved_queries_and_history(hub) -> None:
         conn.close()
     assert rows == [
         ("duckdb", "select 1", 3, None, None),
-        ("cypher", "MATCH (n)", None, "nope", None),
+        ("sparql", "ASK {}", None, "nope", None),
     ]
 
 

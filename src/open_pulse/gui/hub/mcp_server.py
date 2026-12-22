@@ -2,8 +2,8 @@
 
 Lets an MCP client (Claude Code, Claude Desktop, any agent framework) connect
 to the hub and query the knowledge stores with the same read tools the built-in
-agent chat uses (:mod:`.routes.ai_tools`): SPARQL, Cypher, OpenSearch, DuckDB,
-semantic search and CHAOSS metrics.
+agent chat uses (:mod:`.routes.ai_tools`): SPARQL (the extractor's graphs and
+the crawl graph), OpenSearch, DuckDB, semantic search and CHAOSS metrics.
 
 Transport: MCP *Streamable HTTP*, stateless, JSON responses — every request is
 self-contained, so there is no per-client session to keep alive and it works
@@ -61,7 +61,8 @@ _INSTRUCTIONS = (
     "OpenPulse is a knowledge graph of research software and its ecosystem: "
     "repositories, people, organisations, publications and datasets, plus "
     "community-health (CHAOSS) metrics. Use run_sparql for the RDF graph, "
-    "run_cypher for the Neo4j collaboration graph, run_opensearch for "
+    "including the crawler's collaboration graph in the named graph "
+    "<urn:pulse:graph:crawl>, run_opensearch for "
     "GrimoireLab activity indices, run_duckdb for the tabular source indexes, "
     "gme_search for semantic search, and chaoss_metrics for per-repository "
     "metrics. All query tools are read-only."

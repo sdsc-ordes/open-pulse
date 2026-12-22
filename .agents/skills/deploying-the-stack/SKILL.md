@@ -1,6 +1,6 @@
 ---
 name: deploying-the-stack
-description: Use when bringing the Open Pulse compose stack up, down, or to a new version — on a dev machine or a production host, driven by plain docker compose, the op CLI, or Portainer. Covers infra/.env, profiles, the local image build, exposed ports and credentials, hardening for non-local deployments, sizing, backups, and safe image upgrades (Neo4j, Oxigraph, base Python).
+description: Use when bringing the Open Pulse compose stack up, down, or to a new version — on a dev machine or a production host, driven by plain docker compose, the op CLI, or Portainer. Covers infra/.env, profiles, the local image build, exposed ports and credentials, hardening for non-local deployments, sizing, backups, and safe image upgrades (Oxigraph, MariaDB, OpenSearch, Valkey, base Python).
 ---
 
 # Deploying the Open Pulse stack (dev + production)
@@ -41,7 +41,7 @@ from one driver leaves the other's containers behind. Check which one a host
 uses before touching it:
 
 ```bash
-docker inspect neo4j-open-pulse -f \
+docker inspect oxigraph-open-pulse -f \
   '{{index .Config.Labels "com.docker.compose.project"}}  {{index .Config.Labels "com.docker.compose.project.working_dir"}}'
 ```
 
@@ -153,7 +153,6 @@ in the absolute paths. Check these before the first `up`:
 | `DOCKER_GID` | `getent group docker \| cut -d: -f3`. Lets the non-root containers use the docker socket. |
 | `OPEN_PULSE_IMAGE` | Defaults to `ghcr.io/sdsc-ordes/open-pulse:latest`. Set `open-pulse:local` after a local build. |
 | `HUB_AUTH` | Required for `--profile hub` (compose refuses to start without it). |
-| `NEO4J_AUTH` | `neo4j/<password>`. The template default is `replace-me`. |
 | `SPARQL_AUTH` | `user/pass` for the Caddy proxy in front of Oxigraph. |
 | `CRAWLER_API_TOKEN`, `CRAWLER_GITHUB_TOKEN` | Required for `--profile crawler`. |
 | `EXTRACTOR_API_TOKEN`, `EXTRACTOR_GITHUB_TOKEN`, one LLM key | Required for `--profile extractor`. |
@@ -189,7 +188,8 @@ Read section 0 first on a host that already runs the stack. A step-by-step
 install for a fresh host (clone or release bundle, secrets, deploy, verify) is
 in `INSTALL.md` at the repo root, which also ships as a release asset.
 
-Profiles: `default` (Neo4j only), `crawler`, `extractor`, `sparql`, `hub`,
+Profiles: `default` (no profile: only overlay services), `crawler`, `extractor`,
+`sparql` (Oxigraph, which also holds the crawl graph), `hub`,
 `edge` (public TLS proxy), `grimoirelab`, `orchestration` (Portainer). `op deploy up` with no `--profile`
 opens an interactive picker — pass flags explicitly in scripts and agents.
 
@@ -213,10 +213,6 @@ Same commands; the differences are below. Treat every item as a checklist.
   can be rotated without stopping the rest.
 - Set `HUB_AUTH_READER` and give that to dashboards and cron jobs
   (e.g. `scripts/chaoss_warm.sh`); keep `HUB_AUTH` for operators.
-- Rotating `NEO4J_AUTH`: the env var only sets the password on first start of an
-  empty data dir. On an existing database change it with
-  `ALTER CURRENT USER SET PASSWORD` and then update `infra/.env` to match —
-  the healthcheck and every client read it from there.
 
 ### Network exposure
 
@@ -224,7 +220,6 @@ Compose publishes these on **all host interfaces** by default:
 
 | Service | Host port | Protection |
 |---|---|---|
-| Neo4j HTTP / Bolt | `NEO4J_HTTP_PORT` 7474 / `NEO4J_BOLT_PORT` 7687 | `NEO4J_AUTH`, no TLS |
 | Hub | `HUB_PORT` 9090 | `HUB_AUTH` (HTTP Basic → 12 h cookie), no TLS |
 | sparql-proxy | `SPARQL_PROXY_PORT` 7878 | `SPARQL_AUTH`, reads gated by default |
 | Crawler API | `CRAWLER_PORT` 8000 | bearer `CRAWLER_API_TOKEN` |
@@ -266,12 +261,6 @@ are reachable on the compose network alone. Keep it that way.
 - Keep `SPARQL_READ_AUTH_PATHS` at its default. `__off__` makes the whole
   SPARQL read surface anonymous, and a custom value that leaves out
   `/store /store/*` lets anyone download the whole dataset (`GET /store`).
-- Neo4j ≥ 2026 logs `X-Forward headers accepted from any source` at startup.
-  If its HTTP port is proxied, configure the allowed proxies/hosts; if it is
-  not proxied, do not expose 7474 beyond the host.
-- Neo4j ≥ 2026 also enables Fleet Manager discovery broadcasts and, like
-  earlier versions, anonymous usage reporting (`dbms.usage_report.enabled`).
-  Turn these off via `NEO4J_…` env vars if the site policy requires it.
 
 ### The docker socket
 
@@ -300,9 +289,8 @@ the socket is root on the host. Consequences:
 Every service has `mem_limit` / `cpus`, overridable in `infra/.env`
 (`<SERVICE>_MEM_LIMIT`, `<SERVICE>_CPUS`).
 
-- Neo4j: `NEO4J_HEAP` ≤ 50 % of `NEO4J_MEM_LIMIT`; heap + `NEO4J_PAGECACHE`
-  must leave ~1 g headroom under the limit. Defaults (1g / 512m / 2g) suit a
-  small graph only.
+- Oxigraph: the crawl graph and the extractor graphs share one store; raise
+  `OXIGRAPH_MEM_LIMIT` as the crawl graph grows.
 - Extractor: default `EXTRACTOR_MEM_LIMIT=4g`; use 6g for large repos, and run
   the metadata step with `max_workers: 1` — workers use
   2–5 GB each and get cgroup-OOM-killed otherwise.
@@ -312,28 +300,26 @@ Every service has `mem_limit` / `cpus`, overridable in `infra/.env`
 
 All state is under `OPEN_PULSE_DATA_DIR` (`data/<service>/`, grimoire under
 `data/grimoirelab/<service>/`). Several directories are owned by container
-uids (Neo4j is 7474), so copy with a throwaway container rather than `sudo`:
+uids, so copy with a throwaway container rather than `sudo`:
 
 ```bash
-docker stop neo4j-open-pulse
-docker run --rm -v "$DATA/neo4j:/s:ro" -v "$BACKUP/neo4j:/d" alpine sh -c 'cp -a /s/. /d/ && sync'
-docker start neo4j-open-pulse
+docker stop oxigraph-open-pulse
+docker run --rm -v "$DATA/oxigraph:/s:ro" -v "$BACKUP/oxigraph:/d" alpine sh -c 'cp -a /s/. /d/ && sync'
+docker start oxigraph-open-pulse
 ```
 
-- Stop the service first: Neo4j community has no online backup, and a copy of
-  a running store is not consistent. The copy itself is quick; the service is
-  back within a minute or so.
-- Same pattern for `oxigraph`, `grimoirelab/mariadb` and
-  `grimoirelab/opensearch-data`.
+- Stop the service first: a copy of a running store is not consistent. The
+  copy itself is quick; the service is back within a minute or so.
+- Same pattern for `grimoirelab/mariadb` and `grimoirelab/opensearch-data`.
 - Check free disk before copying (`df -h`), and store backups off the data disk.
 - `scripts/backup.sh` takes an encrypted online backup of Oxigraph, the hub
-  database and the configs without stopping anything; use the cold copy above
-  for Neo4j and before upgrades.
+  database and the configs without stopping anything (the Oxigraph dump
+  includes the crawl graph); use the cold copy above before upgrades.
 
 ## 4. Upgrading images safely
 
 Dependency PRs bump image pins in the compose files. Data-bearing services
-(Neo4j, Oxigraph, MariaDB, OpenSearch, Valkey) need a rehearsal; the procedure
+(Oxigraph, MariaDB, OpenSearch, Valkey) need a rehearsal; the procedure
 is the same for each.
 
 1. Record a baseline from the live service (counts, schema, indexes).
@@ -349,19 +335,10 @@ is the same for each.
 
 Things that bite:
 
-- **Store upgrades are one-way.** Neo4j rewrites the `system` database's kernel
-  version at first start on the new image and each user database on its first
-  write. The old image then refuses to open the store
-  (`UnsupportedLogVersionException`). The pre-upgrade copy is the only way back,
-  and a copy that the new image has already opened is no longer a backup.
-- **Neo4j plugins** are reinstalled by the entrypoint from the image on every
-  start (`NEO4J_PLUGINS`), overwriting `data/neo4j/plugins/*.jar`, so APOC and
-  GDS follow the server version automatically. GDS procedures only load if
-  `NEO4J_ALLOWLIST` / `NEO4J_UNRESTRICTED` include `gds.*`; the default is
-  `apoc.*` only.
-- **Calendar-versioned Neo4j** (2025.x → 2026.x) needs no `allow_upgrade`
-  setting and no config changes with the stack's current env, but check the
-  log for new security warnings (see Network exposure).
+- **Store upgrades are one-way.** A store that a newer image has opened may
+  have been rewritten in a format the old image refuses. The pre-upgrade copy
+  is the only way back, and a copy that the new image has already opened is no
+  longer a backup.
 - **Major-version jumps** of Oxigraph, MariaDB and OpenSearch may need an
   explicit dump/reload or an upgrade step — read the upstream release notes
   and rehearse; do not assume in-place works.
@@ -385,13 +362,13 @@ Things that bite:
 ```bash
 ./scripts/op deploy ps                       # every container Up / healthy
 ./scripts/op health                          # docker + endpoints + smoke tests
-docker inspect -f '{{.State.Health.Status}}' neo4j-open-pulse
+docker inspect -f '{{.State.Health.Status}}' sparql-proxy-open-pulse
 docker logs --since 10m <container> 2>&1 | grep -iE 'warn|error'
 ```
 
-A recurring `The client is unauthorized due to authentication failure` in the
-Neo4j log means some client still holds an old password — find and fix it
-rather than ignoring it; it also hides real intrusion attempts.
+A recurring run of `401` responses in the sparql-proxy log means some client
+still holds an old `SPARQL_AUTH` or reader credential — find and fix it rather
+than ignoring it; it also hides real intrusion attempts.
 
 ## Common failures
 

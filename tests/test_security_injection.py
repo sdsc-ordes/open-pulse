@@ -1,7 +1,7 @@
 """Injection / SSRF hardening tests for the hub's query builders.
 
 Pure-function tests for the validators and escapers that sit between
-request input (URL path params, crawled URLs) and the Cypher / SPARQL text
+request input (URL path params, crawled URLs) and the SPARQL text
 or the server-side page fetch, plus a route-level check that a malicious
 ``owner`` / ``repo`` never reaches a metric.
 """
@@ -9,7 +9,7 @@ or the server-side page fetch, plus a route-level check that a malicious
 from __future__ import annotations
 
 import socket
-from typing import Any, Self
+from typing import Any
 
 import pytest
 
@@ -254,7 +254,7 @@ def test_is_public_http_url(monkeypatch: pytest.MonkeyPatch) -> None:
             "internal.example": ["10.1.2.3"],
             "mixed.example": ["93.184.216.34", "127.0.0.1"],
             "127.0.0.1": ["127.0.0.1"],
-            "neo4j": ["172.18.0.4"],
+            "oxigraph": ["172.18.0.4"],
         },
     )
     assert base._is_public_http_url("https://example.org/page")
@@ -262,7 +262,7 @@ def test_is_public_http_url(monkeypatch: pytest.MonkeyPatch) -> None:
     # One private address among several is enough to refuse.
     assert not base._is_public_http_url("http://mixed.example/")
     assert not base._is_public_http_url("http://127.0.0.1:7474/")
-    assert not base._is_public_http_url("http://neo4j:7474/")
+    assert not base._is_public_http_url("http://oxigraph:7878/")
     assert not base._is_public_http_url("http://does-not-resolve.example/")
     # Only http(s).
     assert not base._is_public_http_url("file:///etc/passwd")
@@ -369,7 +369,7 @@ def test_cached_panel_is_keyed_by_token_scope(monkeypatch: pytest.MonkeyPatch) -
         stores._scope_graphs.reset(token)
 
 
-# ── owner/repo validation + Cypher parameterisation ──────────────────────
+# ── owner/repo validation + safe query terms ─────────────────────────────
 
 _BAD_FULLS = [
     "own'er/repo",
@@ -416,7 +416,6 @@ def test_every_metric_refuses_a_malicious_repo(monkeypatch: pytest.MonkeyPatch) 
     def _boom(*a: Any, **kw: Any) -> Any:
         raise AssertionError("store reached with an invalid repo")
 
-    monkeypatch.setattr(stores, "neo4j_run", _boom)
     monkeypatch.setattr(stores, "sparql_select", _boom)
     bad = "owner/repo'}) DETACH DELETE r //"
     assert metrics.REGISTRY
@@ -432,68 +431,28 @@ def test_metric_sources_introspection_survives_the_guard(
 
     monkeypatch.setattr(metrics, "_metric_sources_cache", None)
     sources = metrics.metric_sources()
-    assert "Neo4j" in sources["contributors"]
     assert "SPARQL" in sources["contributors"]
 
 
-def test_neo4j_repo_run_binds_repo_as_parameter(
+def test_metric_queries_carry_the_repo_as_safe_terms(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """End-to-end over a crawl-graph + metadata metric: the crawl-graph
+    query names the repository as an IRI, the metadata query as an escaped
+    literal, and the user-facing traces show the exact text that ran."""
     from open_pulse.gui.hub.chaoss import metrics
     from open_pulse.gui.hub.knowledge import stores
 
-    seen: list[tuple[str, dict[str, Any] | None]] = []
-
-    def _run(cypher: str, params: dict[str, Any] | None = None) -> list[dict]:
-        seen.append((cypher, params))
-        return [{"n": 1}]
-
-    monkeypatch.setattr(stores, "neo4j_run", _run)
-    url = "https://github.com/sdsc-ordes/gimie"
-    display = f"MATCH (r:Repo {{full_name: {metrics._cypher_str(url)}}}) RETURN r"
-    # The trace text stays a readable, copy-pasteable query …
-    assert display == f"MATCH (r:Repo {{full_name: '{url}'}}) RETURN r"
-
-    assert metrics._neo4j_repo_run(display, "sdsc-ordes/gimie") == [{"n": 1}]
-    # … but what reaches Neo4j carries the value only as a parameter.
-    assert seen == [("MATCH (r:Repo {full_name: $repo}) RETURN r", {"repo": url})]
-
-    with pytest.raises(ValueError):
-        metrics._neo4j_repo_run(display, "x'/y")
-    with pytest.raises(ValueError):
-        metrics._neo4j_repo_run("MATCH (n) DETACH DELETE n", "sdsc-ordes/gimie")
-    assert len(seen) == 1
-
-
-def test_metric_queries_are_parameterised_and_traces_readable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """End-to-end over a Neo4j + SPARQL metric: the executed Cypher uses
-    ``$repo``, the SPARQL carries an escaped literal, and the user-facing
-    trace keeps the literal query text."""
-    from open_pulse.gui.hub.chaoss import metrics
-    from open_pulse.gui.hub.knowledge import stores
-
-    cyphers: list[tuple[str, dict[str, Any] | None]] = []
     sparqls: list[str] = []
-    monkeypatch.setattr(
-        stores, "neo4j_run", lambda c, p=None: cyphers.append((c, p)) or []
-    )
     monkeypatch.setattr(stores, "sparql_select", lambda q: sparqls.append(q) or [])
 
     full = "sdsc-ordes/gimie"
     url = f"https://github.com/{full}"
     result = metrics.spec_for("technical_fork").compute(full, url, 365)
 
-    assert cyphers and all(url not in c and "$repo" in c for c, _ in cyphers)
-    assert all(p == {"repo": url} for _, p in cyphers)
-    assert sparqls and all(
-        f'pulse:githubRepositoryHandle "{full}"' in q for q in sparqls
-    )
-    cypher_traces = [t for t in result.queries if t.engine == "cypher"]
-    assert cypher_traces and all(
-        f"{{full_name: '{url}'}}" in t.query for t in cypher_traces
-    )
+    assert any(f"crawl:forkOf <{url}>" in q for q in sparqls)
+    assert any(f'pulse:githubRepositoryHandle "{full}"' in q for q in sparqls)
+    assert set(sparqls) <= {t.query for t in result.queries}
 
 
 def test_projects_to_full_rejects_unsafe_handles() -> None:
@@ -504,66 +463,6 @@ def test_projects_to_full_rejects_unsafe_handles() -> None:
     assert projects._to_full("https://github.com/a/b'}) DETACH DELETE r //") is None
     assert projects._to_full("https://github.com/a/b/tree/main") is None
     assert projects._to_full('https://github.com/a/b" . ?s ?p ?o') is None
-
-
-# ── neo4j_run runs read-only ─────────────────────────────────────────────
-
-
-def test_neo4j_run_uses_a_read_transaction(monkeypatch: pytest.MonkeyPatch) -> None:
-    neo4j = pytest.importorskip("neo4j")
-    from types import SimpleNamespace
-
-    from open_pulse.gui.hub.knowledge import stores
-
-    events: list[Any] = []
-
-    class _Tx:
-        def run(self, cypher: str, params: dict[str, Any]) -> list[dict]:
-            events.append(("tx.run", cypher, params))
-            return [{"n": 1}]
-
-    class _Session:
-        def __enter__(self) -> Self:
-            return self
-
-        def __exit__(self, *a: object) -> None:
-            return None
-
-        def run(self, *a: Any, **kw: Any) -> Any:
-            raise AssertionError("auto-commit session.run must not be used")
-
-        def execute_write(self, *a: Any, **kw: Any) -> Any:
-            raise AssertionError("neo4j_run must never open a write transaction")
-
-        def execute_read(self, fn: Any) -> Any:
-            events.append(("timeout", getattr(fn, "timeout", None)))
-            return fn(_Tx())
-
-    class _Driver:
-        def session(self, **kw: Any) -> _Session:
-            events.append(("session", kw))
-            return _Session()
-
-        def close(self) -> None:
-            events.append(("close",))
-
-    monkeypatch.setattr(
-        neo4j.GraphDatabase, "driver", staticmethod(lambda *a, **kw: _Driver())
-    )
-    monkeypatch.setattr(
-        stores,
-        "get_settings",
-        lambda: SimpleNamespace(
-            neo4j_url="bolt://unused:7687", neo4j_user="", neo4j_password=""
-        ),
-    )
-
-    rows = stores.neo4j_run("MATCH (n {x: $x}) RETURN 1 AS n", {"x": "v"})
-    assert rows == [{"n": 1}]
-    assert ("session", {"default_access_mode": neo4j.READ_ACCESS}) in events
-    assert ("timeout", stores._NEO4J_QUERY_TIMEOUT) in events
-    assert ("tx.run", "MATCH (n {x: $x}) RETURN 1 AS n", {"x": "v"}) in events
-    assert events[-1] == ("close",)
 
 
 # ── Route boundary ───────────────────────────────────────────────────────
@@ -582,7 +481,6 @@ def chaoss_client(monkeypatch: pytest.MonkeyPatch) -> Any:
     def _boom(*a: Any, **kw: Any) -> Any:
         raise AssertionError("store reached from a request with a bad repo")
 
-    monkeypatch.setattr(stores, "neo4j_run", _boom)
     monkeypatch.setattr(stores, "sparql_select", _boom)
     for spec in metrics.REGISTRY:
         monkeypatch.setattr(spec, "compute", _boom)

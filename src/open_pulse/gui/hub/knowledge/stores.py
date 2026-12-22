@@ -1,4 +1,4 @@
-"""Tiny SPARQL + Neo4j helpers used by every resolver.
+"""Tiny SPARQL helpers used by every resolver.
 
 We don't reach for a heavy abstraction here — each resolver builds its
 own query strings — but the network plumbing (timeouts, error
@@ -19,6 +19,8 @@ from typing import Any, TypeVar
 
 import httpx
 
+from open_pulse.services.crawl_rdf import CRAWL_GRAPH
+
 from ..auth import get_settings
 from . import sparql
 
@@ -26,7 +28,7 @@ log = logging.getLogger(__name__)
 
 # ── Backend-failure tracking ─────────────────────────────────────────────
 #
-# ``sparql_select`` / ``neo4j_run`` / the OpenSearch ``_post`` deliberately
+# ``sparql_select`` / the OpenSearch ``_post`` deliberately
 # never raise: a store that is down must not take the page with it, and dozens
 # of call sites rely on getting a plain list back. The price was that a 6 s
 # timeout looked exactly like "no data" — and got rendered (and cached) as a
@@ -101,7 +103,7 @@ class FailureLog:
         return list(dict.fromkeys(f.backend for f in self.snapshot()))
 
     def summary(self) -> str:
-        """Short de-duplicated description, e.g. ``"sparql timeout; neo4j
+        """Short de-duplicated description, e.g. ``"sparql timeout; opensearch
         unreachable"``. Empty string when nothing failed."""
         return "; ".join(dict.fromkeys(str(f) for f in self.snapshot()))
 
@@ -205,7 +207,12 @@ _active_graphs: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar
 # An RDF graph IRI we'll splice into ``GRAPH <...>`` — keep it to safe IRI
 # characters so the value (which originates in the browser) can't break out
 # of the angle brackets and inject SPARQL.
-_GRAPH_IRI_RE = re.compile(r"^https?://[^\s<>{}\"'`|^\\]+$")
+# ``urn:`` too: the crawl graph (``urn:pulse:graph:crawl``) and the
+# extractor's ``urn:pulse:output:*`` graphs are named that way.
+_GRAPH_IRI_RE = re.compile(r"^(?:https?://|urn:)[^\s<>{}\"'`|^\\]+$")
+
+# Matches no graph: the ceiling for a scope whose entries are all invalid.
+_NO_GRAPH = "urn:pulse:graph:none"
 
 
 # Characters that may never appear inside a SPARQL ``<IRI>`` reference
@@ -292,8 +299,16 @@ _scope_graphs: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
 
 def set_scope_graphs(graphs: tuple[str, ...] | list[str] | None) -> None:
     """Restrict every SPARQL read in this context to these named graphs
-    (endpoint-enforced). Empty/None clears the ceiling (full access)."""
-    _scope_graphs.set(tuple(g for g in (graphs or ()) if g and _GRAPH_IRI_RE.match(g)))
+    (endpoint-enforced). Empty/None clears the ceiling (full access).
+
+    Fails closed: a scope whose entries are all invalid restricts to a graph
+    that does not exist, never to full access."""
+    given = [g for g in (graphs or ()) if g]
+    valid = tuple(g for g in given if _GRAPH_IRI_RE.match(g))
+    if given and not valid:
+        log.warning("graph scope has no valid graph IRI; denying all graphs")
+        valid = (_NO_GRAPH,)
+    _scope_graphs.set(valid)
 
 
 def get_scope_graphs() -> tuple[str, ...]:
@@ -313,51 +328,8 @@ def _graph_scoped(inner: str) -> str:
     return f"GRAPH ?g {{ {inner} }} FILTER(?g IN ({vals}))"
 
 
-# Neo4j 5.x emits a notification for every property name in a WHERE
-# clause that no node in the database carries. Our defensive OR-filter
-# hits five of those per query, so the log fills up fast. The
-# notifications are informational only (the query still runs), so we
-# silence them at the logger level.
-logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
-logging.getLogger("neo4j").setLevel(logging.ERROR)
-
 _SPARQL_TIMEOUT = 6.0
-_NEO4J_TIMEOUT = 6.0
-# Server-side cap on a single read transaction (seconds).
-_NEO4J_QUERY_TIMEOUT = 30.0
-
-# Neo4j now stores GitHub identifiers as full URLs (``Repo.full_name`` /
-# ``User.login`` / ``Org.login`` all carry ``https://github.com/...``).
-# Callers of this module still hand around bare slugs (``"owner/repo"``,
-# ``"caviri"``) — that's the contract every resolver upstream expects —
-# so we normalise at the boundary: prefix on the way in (Cypher
-# parameters), strip on the way out (returned dicts). The pair below is
-# idempotent so calling it twice is safe.
-_GH_URL_PREFIX = "https://github.com/"
-
-
-def _to_gh_url(value: str | None) -> str:
-    """Prefix a bare GitHub slug/login with ``https://github.com/``.
-
-    Idempotent: a value that's already a URL passes through unchanged.
-    Empty / ``None`` returns the empty string.
-    """
-    if not value:
-        return ""
-    return value if value.startswith("https://") else _GH_URL_PREFIX + value
-
-
-def _from_gh_url(value: str | None) -> str:
-    """Strip the ``https://github.com/`` prefix to recover the bare slug.
-
-    Idempotent: a value that's already bare (or some other URL) passes
-    through unchanged. Empty / ``None`` returns the empty string.
-    """
-    if not value:
-        return ""
-    if value.startswith(_GH_URL_PREFIX):
-        return value[len(_GH_URL_PREFIX) :]
-    return value
+_CRAWL_GRAPH_REF = f"<{CRAWL_GRAPH}>"
 
 
 def sparql_select(query: str) -> list[dict[str, Any]]:
@@ -370,6 +342,13 @@ def sparql_select(query: str) -> list[dict[str, Any]]:
     also reported to the active :func:`track_failures` scope, which is how a
     caller tells "store down" from "no rows".
     """
+    scope = _scope_graphs.get()
+    if scope and CRAWL_GRAPH not in scope and _CRAWL_GRAPH_REF in query:
+        # The query reads the crawl graph, which this token may not: the store
+        # would answer "no rows". Say so instead, so a metric reads
+        # "unavailable" and no cache keeps the empty answer.
+        record_failure("sparql", "crawl graph outside this token's scope")
+        return []
     settings = get_settings()
     # The caller's named-graph ceiling restricts the queryable RDF dataset at
     # the endpoint: the query can only ever see these graphs (merged as the
@@ -422,78 +401,6 @@ def list_named_graphs() -> list[dict[str, Any]]:
     return out
 
 
-def neo4j_run(
-    cypher: str, params: dict[str, Any] | None = None
-) -> list[dict[str, Any]]:
-    """Run a Cypher query and return rows as dicts.
-
-    Importing the neo4j driver is deferred so the hub can boot without
-    the extra dep (mostly relevant in unit tests where the driver
-    isn't installed). Failures degrade to an empty result and are reported
-    to the active :func:`track_failures` scope; an unconfigured store
-    (no ``neo4j_url``) is not a failure.
-
-    Values must be passed through ``params`` (``$name`` placeholders), never
-    spliced into ``cypher``. The query runs in a read-only transaction with
-    a server-side timeout — this helper cannot write to the graph.
-    """
-    settings = get_settings()
-    if not settings.neo4j_url:
-        return []
-
-    try:
-        from neo4j import (  # type: ignore[import-untyped]
-            READ_ACCESS,
-            GraphDatabase,
-            unit_of_work,
-        )
-    except ImportError:
-        # A store is configured but we cannot talk to it: that is a failure,
-        # not an empty graph.
-        log.warning("neo4j driver not installed; skipping Cypher lookup")
-        record_failure("neo4j", "driver not installed")
-        return []
-
-    try:
-        driver = GraphDatabase.driver(
-            settings.neo4j_url,
-            auth=(
-                (settings.neo4j_user, settings.neo4j_password)
-                if settings.neo4j_user
-                else None
-            ),
-            connection_timeout=_NEO4J_TIMEOUT,
-            # ``execute_read`` retries transient failures; don't let that
-            # stretch a dead store into the driver's 30 s default.
-            max_transaction_retry_time=_NEO4J_TIMEOUT,
-        )
-    except Exception as exc:  # noqa: BLE001
-        log.warning("neo4j driver init failed: %s", exc)
-        record_failure("neo4j", failure_reason(exc))
-        return []
-
-    # Managed *read* transaction: every hub lookup through this helper is
-    # read-only, so run it in READ access mode — Neo4j refuses writes there,
-    # which keeps a query built from request input from ever mutating the
-    # graph. The transaction timeout bounds runaway queries server-side.
-    @unit_of_work(timeout=_NEO4J_QUERY_TIMEOUT)
-    def _read_tx(tx: Any) -> list[dict[str, Any]]:
-        return [dict(record) for record in tx.run(cypher, params or {})]
-
-    try:
-        with driver.session(default_access_mode=READ_ACCESS) as session:
-            return session.execute_read(_read_tx)
-    except Exception as exc:  # noqa: BLE001
-        log.warning("neo4j query failed: %s", exc)
-        record_failure("neo4j", failure_reason(exc))
-        return []
-    finally:
-        try:
-            driver.close()
-        except Exception:  # noqa: BLE001
-            pass
-
-
 def sparql_describe(
     subject_iri: str, limit: int = 200, *, scoped: bool = True
 ) -> list[dict[str, Any]]:
@@ -514,243 +421,3 @@ def sparql_describe(
     body = _graph_scoped(inner) if scoped else inner
     query = f"SELECT ?p ?o WHERE {{ {body} }} LIMIT {int(limit)}"
     return sparql_select(query)
-
-
-# ── Neo4j graph helpers ──────────────────────────────────────────────────
-
-# Pretty-print the relationship names from the crawler's schema.
-# Kept in sync with the upload-side edge types in
-# ``open_pulse/services/neo4j.py`` so the canvas expand modal renders
-# friendly group titles instead of raw uppercase Cypher edge names.
-_REL_LABELS: dict[str, str] = {
-    # Original crawler edges
-    "CONTRIBUTES_TO": "contributor",
-    "OWNS": "owner",
-    "FORK_OF": "fork of",
-    "MEMBER_OF": "member of",
-    "DEPENDS_ON": "depends on",
-    # PR-8 extra-edges crawler payload
-    "FOLLOWS": "follows",
-    "STARRED": "starred",
-    "WATCHES": "watches",
-    "OPENED_ISSUE": "opened issue in",
-    "OPENED_PR": "opened PR in",
-    "COMMENTED_ON": "commented on",
-    "REVIEWED_PR": "reviewed PR in",
-}
-
-
-def neo4j_repo_neighbours(slug: str, *, limit: int = 25) -> list[dict[str, Any]]:
-    """1-hop neighbours of a GitHub Repo node, identified by full_name.
-
-    Uses the actual crawler schema: nodes are ``Repo`` / ``User`` /
-    ``Org`` with identifiers ``full_name`` / ``login`` / ``login``
-    respectively. Returns the neighbour's label, login, relationship
-    type, and direction so the renderer can build a clean per-edge
-    link to another hub page.
-    """
-    if not slug or "/" not in slug:
-        return []
-    cypher = (
-        "MATCH (n:Repo {full_name: $slug}) "
-        "OPTIONAL MATCH (n)-[r]-(m) "
-        "WHERE m IS NOT NULL "
-        "RETURN type(r) AS rel, "
-        "       startNode(r) = n AS outgoing, "
-        "       labels(m)[0] AS kind, "
-        "       m.full_name AS full_name, "
-        "       m.login AS login, "
-        "       m.name AS name "
-        "LIMIT $limit"
-    )
-    rows = neo4j_run(cypher, {"slug": _to_gh_url(slug), "limit": limit})
-    # Strip the URL prefix so callers keep seeing bare slugs/logins —
-    # the prefix is internal to Neo4j storage, not part of this API.
-    for row in rows:
-        if row.get("full_name"):
-            row["full_name"] = _from_gh_url(row["full_name"])
-        if row.get("login"):
-            row["login"] = _from_gh_url(row["login"])
-    return rows
-
-
-def neo4j_user_or_org_neighbours(
-    login: str, *, limit: int = 25
-) -> list[dict[str, Any]]:
-    """1-hop neighbours of a User or Org node, identified by login.
-
-    GitHub logins are unique per account *type*, but the crawl graph can
-    hold a login as **both** an ``Org`` and a (spurious) ``User`` node — so
-    we pick a single node, preferring ``Org``, and return only that node's
-    edges (otherwise an org's repos/members get mixed with the stray user).
-    """
-    if not login:
-        return []
-    cypher = (
-        "MATCH (n) "
-        "WHERE (n:User OR n:Org) AND n.login = $login "
-        "WITH n ORDER BY (CASE WHEN n:Org THEN 0 ELSE 1 END) LIMIT 1 "
-        "OPTIONAL MATCH (n)-[r]-(m) "
-        "WHERE m IS NOT NULL "
-        "RETURN type(r) AS rel, "
-        "       startNode(r) = n AS outgoing, "
-        "       labels(m)[0] AS kind, "
-        "       m.full_name AS full_name, "
-        "       m.login AS login, "
-        "       m.name AS name "
-        "LIMIT $limit"
-    )
-    rows = neo4j_run(cypher, {"login": _to_gh_url(login), "limit": limit})
-    for row in rows:
-        if row.get("full_name"):
-            row["full_name"] = _from_gh_url(row["full_name"])
-        if row.get("login"):
-            row["login"] = _from_gh_url(row["login"])
-    return rows
-
-
-def neo4j_rel_label(rel: str) -> str:
-    return _REL_LABELS.get(rel, rel.lower().replace("_", " "))
-
-
-def neo4j_user_org_profile(login: str) -> dict[str, Any] | None:
-    """Aggregate stats for a Neo4j User or Org node.
-
-    Returns ``None`` when the login isn't indexed in the graph; that
-    lets the github resolver fall back to its bare slug fallback when
-    Neo4j has nothing on the visitor's target.
-    """
-    if not login:
-        return None
-    # Prefer the Org node when a login exists as both Org + User (see
-    # neo4j_user_or_org_neighbours) so an org page reports org stats, not
-    # the stray user node's.
-    cypher = (
-        "MATCH (n) WHERE (n:User OR n:Org) AND n.login = $login "
-        "WITH n ORDER BY (CASE WHEN n:Org THEN 0 ELSE 1 END) LIMIT 1 "
-        "OPTIONAL MATCH (n)-[:OWNS]->(r:Repo) "
-        "OPTIONAL MATCH (n)-[:MEMBER_OF]->(parent_org:Org) "
-        "OPTIONAL MATCH (n)<-[:MEMBER_OF]-(member:User) "
-        "OPTIONAL MATCH (n)-[:CONTRIBUTES_TO]->(cr:Repo) "
-        "RETURN labels(n)[0] AS kind, "
-        "       n.name AS name, "
-        "       n.login AS login, "
-        "       count(DISTINCT r) AS owned_repos, "
-        "       count(DISTINCT parent_org) AS org_memberships, "
-        "       count(DISTINCT member) AS members, "
-        "       count(DISTINCT cr) AS contributed_to "
-        "LIMIT 1"
-    )
-    rows = neo4j_run(cypher, {"login": _to_gh_url(login)})
-    if not rows:
-        return None
-    row = rows[0]
-    return {
-        "kind": row.get("kind") or "",
-        "name": (row.get("name") or "").strip(),
-        "login": _from_gh_url(row.get("login")) or login,
-        "owned_repos": int(row.get("owned_repos") or 0),
-        "org_memberships": int(row.get("org_memberships") or 0),
-        "members": int(row.get("members") or 0),
-        "contributed_to": int(row.get("contributed_to") or 0),
-    }
-
-
-def neo4j_repo_community(slugs: list[str], *, limit: int = 25) -> dict[str, Any]:
-    """Aggregate contributors + owning orgs across many Repo nodes.
-
-    Used by the Community panel on non-github entity pages: for a
-    publication that cites N github repos, this returns the union of
-    their contributors (ranked by how many of the cited repos they
-    touch) and the set of orgs/users that own any of them.
-
-    Two Cypher queries to keep each shape tight; total round-trip is
-    a few hundred ms even on the local Neo4j.
-    """
-    if not slugs:
-        return {"contributors": [], "owners": []}
-
-    contributors_cypher = (
-        "MATCH (r:Repo) WHERE r.full_name IN $slugs "
-        "MATCH (r)<-[:CONTRIBUTES_TO]-(u:User) "
-        "WITH u, count(DISTINCT r) AS n_repos, collect(DISTINCT r.full_name) AS repos "
-        "RETURN u.login AS login, u.name AS name, n_repos, repos "
-        "ORDER BY n_repos DESC, login "
-        "LIMIT $limit"
-    )
-    owner_cypher = (
-        "MATCH (r:Repo) WHERE r.full_name IN $slugs "
-        "MATCH (r)<-[:OWNS]-(o) "
-        "WITH o, count(DISTINCT r) AS n_repos, "
-        "     collect(DISTINCT r.full_name) AS repos, labels(o)[0] AS kind "
-        "RETURN o.login AS login, o.name AS name, n_repos, repos, kind "
-        "ORDER BY n_repos DESC, login "
-        "LIMIT $limit"
-    )
-    url_slugs = [_to_gh_url(s) for s in slugs]
-    c_rows = neo4j_run(contributors_cypher, {"slugs": url_slugs, "limit": limit})
-    o_rows = neo4j_run(owner_cypher, {"slugs": url_slugs, "limit": limit})
-    return {
-        "contributors": [
-            {
-                "login": _from_gh_url(r.get("login")),
-                "name": (r.get("name") or "").strip(),
-                "n_repos": int(r.get("n_repos") or 0),
-                "repos": [_from_gh_url(s) for s in (r.get("repos") or [])],
-            }
-            for r in c_rows
-            if r.get("login")
-        ],
-        "owners": [
-            {
-                "login": _from_gh_url(r.get("login")),
-                "name": (r.get("name") or "").strip(),
-                "kind": r.get("kind") or "",
-                "n_repos": int(r.get("n_repos") or 0),
-                "repos": [_from_gh_url(s) for s in (r.get("repos") or [])],
-            }
-            for r in o_rows
-            if r.get("login")
-        ],
-    }
-
-
-def neo4j_repo_stats(slugs: list[str]) -> dict[str, dict[str, Any]]:
-    """Batch lookup: for each ``owner/repo`` slug, return its community
-    stats (contributor count + owning org name).
-
-    Issued as one Cypher query with ``UNWIND $slugs`` so a list of 10
-    repos is a single round-trip to Neo4j instead of 10. Used by the
-    Connected-on-GitHub panel to decorate non-github entity pages
-    with "→ N contributors · org X" sublines per cited repo.
-    """
-    if not slugs:
-        return {}
-    cypher = (
-        "UNWIND $slugs AS slug "
-        "OPTIONAL MATCH (r:Repo {full_name: slug}) "
-        "OPTIONAL MATCH (r)<-[:CONTRIBUTES_TO]-(u:User) "
-        "WITH slug, r, count(DISTINCT u) AS contributors "
-        "OPTIONAL MATCH (r)<-[:OWNS]-(o) "
-        "RETURN slug, "
-        "       contributors, "
-        "       coalesce(o.login, '') AS owner_login, "
-        "       coalesce(o.name, '')  AS owner_name, "
-        "       CASE WHEN o:Org THEN 'Org' WHEN o:User THEN 'User' ELSE '' END AS owner_kind, "
-        "       r IS NOT NULL AS indexed"
-    )
-    # Neo4j stores ``full_name`` as a URL; preserve the caller's bare-slug
-    # keys in the output dict by passing URLs in and inverting back out.
-    url_slugs = [_to_gh_url(s) for s in slugs]
-    rows = neo4j_run(cypher, {"slugs": url_slugs})
-    out: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        bare_slug = _from_gh_url(row["slug"])
-        out[bare_slug] = {
-            "indexed": bool(row.get("indexed")),
-            "contributors": int(row.get("contributors") or 0),
-            "owner_login": _from_gh_url(row.get("owner_login")),
-            "owner_name": row.get("owner_name") or "",
-            "owner_kind": row.get("owner_kind") or "",
-        }
-    return out

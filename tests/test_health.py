@@ -13,8 +13,6 @@ from open_pulse.commands import health as health_mod
 from open_pulse.services import health as svc_health
 from open_pulse.services.config import (
     DEFAULT_CRAWLER_ENDPOINT,
-    DEFAULT_NEO4J_BOLT_ENDPOINT,
-    DEFAULT_NEO4J_HTTP_ENDPOINT,
     DEFAULT_SPARQL_ENDPOINT,
 )
 
@@ -41,16 +39,14 @@ def test_health_no_docker_reports_unreachable() -> None:
 def test_health_all_ok(tmp_path: Path) -> None:
     containers = [
         {
-            "Name": "neo4j-open-pulse",
-            "Service": "neo4j",
+            "Name": "oxigraph-open-pulse",
+            "Service": "oxigraph",
             "State": "running",
             "Status": "Up 5 minutes (healthy)",
-            "Ports": "7474/tcp, 7687/tcp",
+            "Ports": "7878/tcp",
         }
     ]
     endpoints = [
-        ("Neo4j (HTTP)", "http://localhost:7474", True, "HTTP 200"),
-        ("Neo4j (Bolt)", "bolt://localhost:7687", True, "connection established"),
         ("SPARQL store", "http://localhost:7878", True, "HTTP 200"),
         ("GrimoireLab DB", "localhost:5432", True, "connection established"),
         ("Crawler API", "http://localhost:8000/api/v1/health", True, "HTTP 200"),
@@ -75,9 +71,7 @@ def test_health_all_ok(tmp_path: Path) -> None:
 
 def test_health_failing_endpoint_exits_1(tmp_path: Path) -> None:
     endpoints = [
-        ("Neo4j (HTTP)", "http://localhost:7474", False, "Connection refused"),
-        ("Neo4j (Bolt)", "bolt://localhost:7687", True, "connection established"),
-        ("SPARQL store", "http://localhost:7878", True, "HTTP 200"),
+        ("SPARQL store", "http://localhost:7878", False, "Connection refused"),
         ("GrimoireLab DB", "localhost:5432", True, "connection established"),
         ("Crawler API", "http://localhost:8000/api/v1/health", True, "HTTP 200"),
     ]
@@ -98,8 +92,8 @@ def test_health_failing_endpoint_exits_1(tmp_path: Path) -> None:
 def test_health_stopped_container_exits_1(tmp_path: Path) -> None:
     containers = [
         {
-            "Name": "neo4j-open-pulse",
-            "Service": "neo4j",
+            "Name": "oxigraph-open-pulse",
+            "Service": "oxigraph",
             "State": "exited",
             "Status": "Exited (1) 2 minutes ago",
             "Ports": "",
@@ -130,10 +124,6 @@ def test_health_custom_endpoints() -> None:
             app,
             [
                 "health",
-                "--neo4j",
-                "http://db:7474",
-                "--neo4j-bolt",
-                "bolt://db:7687",
                 "--sparql",
                 "http://sparql:9000/sparql",
                 "--grimoirelab-db",
@@ -144,8 +134,6 @@ def test_health_custom_endpoints() -> None:
         )
 
     mock_probe.assert_called_once_with(
-        "http://db:7474",
-        "bolt://db:7687",
         "http://sparql:9000/sparql",
         "pghost:5433",
         "http://crawler-host:8000",
@@ -162,8 +150,6 @@ def test_health_default_endpoints_come_from_service_config() -> None:
         runner.invoke(app, ["health"])
 
     mock_probe.assert_called_once_with(
-        DEFAULT_NEO4J_HTTP_ENDPOINT,
-        DEFAULT_NEO4J_BOLT_ENDPOINT,
         DEFAULT_SPARQL_ENDPOINT,
         "localhost:5432",
         DEFAULT_CRAWLER_ENDPOINT,
@@ -186,11 +172,11 @@ def test_health_no_containers_shows_hint(tmp_path: Path) -> None:
 def test_health_multiple_containers_mixed_states(tmp_path: Path) -> None:
     containers = [
         {
-            "Name": "neo4j-open-pulse",
-            "Service": "neo4j",
+            "Name": "oxigraph-open-pulse",
+            "Service": "oxigraph",
             "State": "running",
             "Status": "Up 5 minutes",
-            "Ports": "7474/tcp",
+            "Ports": "7878/tcp",
         },
         {
             "Name": "sparql-store-open-pulse",
@@ -276,25 +262,20 @@ def test_probe_endpoints_uses_service_clients() -> None:
     with (
         patch("open_pulse.services.health.probe_http", return_value=(True, "HTTP 200")),
         patch("open_pulse.services.health.probe_tcp", return_value=(True, "connection established")),
-        patch("open_pulse.services.health.Neo4jService.check_bolt", return_value=(True, "connection established")),
         patch("open_pulse.services.health.SparqlStoreService.check_sparql", return_value=(True, "HTTP 200")),
         patch("open_pulse.services.health.CrawlerService.check_health", return_value=(True, "HTTP 200")),
     ):
         result = svc_health.probe_endpoints(
-            "http://localhost:7474",
-            "bolt://localhost:7687",
             "http://localhost:7878",
             "localhost:5432",
             "http://localhost:8000",
         )
 
-    assert len(result) == 5
-    assert result[0][0] == "Neo4j (HTTP)"
-    assert result[1][0] == "Neo4j (Bolt)"
-    assert result[2][0] == "SPARQL store"
-    assert result[3][0] == "GrimoireLab DB"
-    assert result[4][0] == "Crawler API"
-    assert result[4][1] == "http://localhost:8000/api/v1/health"
+    assert len(result) == 3
+    assert result[0][0] == "SPARQL store"
+    assert result[1][0] == "GrimoireLab DB"
+    assert result[2][0] == "Crawler API"
+    assert result[2][1] == "http://localhost:8000/api/v1/health"
 
 
 def test_smoke_tests_include_version() -> None:
@@ -316,11 +297,11 @@ def test_get_container_statuses_handles_empty(tmp_path: Path) -> None:
 
 def test_get_container_statuses_parses_json(tmp_path: Path) -> None:
     json_line = json.dumps(
-        {"Name": "neo4j-open-pulse", "Service": "neo4j", "State": "running"}
+        {"Name": "oxigraph-open-pulse", "Service": "oxigraph", "State": "running"}
     )
     with patch("subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0, stdout=json_line + "\n")
         result = health_mod._get_container_statuses(tmp_path)
 
     assert len(result) == 1
-    assert result[0]["Name"] == "neo4j-open-pulse"
+    assert result[0]["Name"] == "oxigraph-open-pulse"

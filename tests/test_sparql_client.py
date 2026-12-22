@@ -556,9 +556,11 @@ def hub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
     monkeypatch.setattr(tokens, "_SETTINGS", settings)
     monkeypatch.setattr(auth, "_SESSIONS", {})
     monkeypatch.setattr(auth, "_FAILURES", {})
-    # Only the SPARQL half of these endpoints is under test.
+    # Only the extractor-graph half of the schema probe is under test here
+    # (the crawl-graph half has its own test).
     monkeypatch.setattr(ai, "_SCHEMA_CACHE", {})
-    monkeypatch.setattr(ai, "_neo4j_schema", dict)
+    monkeypatch.setattr(ai, "_real_crawl_schema", ai._crawl_schema, raising=False)
+    monkeypatch.setattr(ai, "_crawl_schema", lambda scope=(): {})
     monkeypatch.setattr(
         projects,
         "_FACETS_CACHE",
@@ -572,7 +574,7 @@ def hub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
     async def _no_counts(*a: Any, **kw: Any) -> dict[str, Any]:
         return {}
 
-    monkeypatch.setattr(stats, "_neo4j_counts", _no_counts)
+    monkeypatch.setattr(stats, "_crawl_counts", _no_counts)
     monkeypatch.setattr(stats, "_opensearch_counts", _no_counts)
 
     app = FastAPI()
@@ -931,6 +933,34 @@ def test_ai_schema_probe(hub: Any, wire: Wire) -> None:
     }
     wire.answer(503, text="down")
     assert hub.ai._sparql_schema() == {}
+
+
+def test_ai_crawl_schema_probe(hub: Any, wire: Wire) -> None:
+    from open_pulse.services.crawl_rdf import CRAWL, CRAWL_GRAPH, USER_ACCOUNT
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        query = request.url.params["query"]
+        assert f"GRAPH <{CRAWL_GRAPH}>" in query
+        if "?s a ?t" in query:
+            row = {"t": {"type": "uri", "value": USER_ACCOUNT}, "n": {"value": "4"}}
+        else:
+            row = {
+                "p": {"type": "uri", "value": CRAWL + "contributesTo"},
+                "n": {"value": "6"},
+            }
+        return httpx.Response(200, json={"results": {"bindings": [row, {}]}})
+
+    wire.reply = reply
+    assert hub.ai._real_crawl_schema((G1,)) == {
+        "class_counts": [{"class": USER_ACCOUNT, "count": 4}],
+        "edge_counts": [{"property": CRAWL + "contributesTo", "count": 6}],
+    }
+    # The caller's ceiling restricts both probes at the endpoint.
+    assert all(
+        q.url.params.get_list("default-graph-uri") == [G1] for q in wire.requests[-2:]
+    )
+    wire.answer(503, text="down")
+    assert hub.ai._real_crawl_schema() == {}
 
 
 def test_stats_probes(hub: Any, wire: Wire) -> None:

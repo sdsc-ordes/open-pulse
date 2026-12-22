@@ -8,44 +8,6 @@ x-logging: &default-logging
     max-file: "5"
 
 services:
-  neo4j:
-    logging: *default-logging
-    image: neo4j:2026.11.0
-    container_name: neo4j-open-pulse
-    restart: unless-stopped
-    ports:
-      - "${NEO4J_HTTP_PORT:-7474}:7474"
-      - "${NEO4J_BOLT_PORT:-7687}:7687"
-    environment:
-      NEO4J_AUTH: "${NEO4J_AUTH:-neo4j/replace-me}"
-      NEO4J_PLUGINS: '${NEO4J_PLUGINS:-["graph-data-science","apoc"]}'
-      NEO4J_dbms_security_procedures_unrestricted: "${NEO4J_UNRESTRICTED:-apoc.*}"
-      NEO4J_dbms_security_procedures_allowlist: "${NEO4J_ALLOWLIST:-apoc.*}"
-      NEO4J_ACCEPT_LICENSE_AGREEMENT: "yes"
-      # JVM heap + page cache. Production guidance: heap ≤ 50% of mem_limit so
-      # the rest is available for off-heap (page cache, GC overhead, native).
-      # Defaults below pair with `mem_limit: 2g`.
-      NEO4J_server_memory_heap_initial__size: "${NEO4J_HEAP:-1g}"
-      NEO4J_server_memory_heap_max__size: "${NEO4J_HEAP:-1g}"
-      NEO4J_server_memory_pagecache_size: "${NEO4J_PAGECACHE:-512m}"
-    volumes:
-      - ${OPEN_PULSE_DATA_DIR:-./data}/neo4j/logs:/logs
-      - ${OPEN_PULSE_DATA_DIR:-./data}/neo4j/config:/config
-      - ${OPEN_PULSE_DATA_DIR:-./data}/neo4j/data:/data
-      - ${OPEN_PULSE_DATA_DIR:-./data}/neo4j/plugins:/plugins
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "cypher-shell -u neo4j -p $${NEO4J_AUTH#*/} 'RETURN 1' >/dev/null 2>&1 || exit 1",
-        ]
-      interval: 15s
-      timeout: 10s
-      retries: 10
-      start_period: 45s
-    mem_limit: ${NEO4J_MEM_LIMIT:-2g}
-    cpus: ${NEO4J_CPUS:-2.0}
-
   grimoirelab-db:
     logging: *default-logging
     image: postgres:16-alpine
@@ -229,6 +191,11 @@ services:
       # aren't shipped in the runtime image. Override to use real providers
       # (which call GitHub via GITHUB_TOKEN above).
       V2_USE_MOCK_PROVIDERS: "${EXTRACTOR_USE_MOCK_PROVIDERS:-false}"
+      # A repository's declared papers become articles with their OpenAlex
+      # citation counts, which the Hub's Software Paper Citations metric
+      # reads from the canonical graph. GME reuses an OpenAlex record for
+      # V2_OPENALEX_CACHE_TTL_DAYS (default 90).
+      V2_DESCRIBED_BY_ARTICLES_ENABLED: "${EXTRACTOR_DESCRIBED_BY_ARTICLES_ENABLED:-true}"
       # ── gimie sidecar (develop ≥ 2026-06 removed in-process gimie) ──
       # When set, repo extraction calls the gme-gimie-api sidecar at this
       # URL instead of in-process gimie. DEFAULT EMPTY on purpose: images
@@ -471,7 +438,6 @@ services:
       HUB_DATA_DIR: /data/hub
       HUB_APPLIER_URL: "${HUB_APPLIER_URL:-http://projects-applier:8000}"
       HUB_SPARQL_URL: "${HUB_SPARQL_URL:-http://sparql-proxy:7878}"
-      HUB_NEO4J_URL: "${HUB_NEO4J_URL:-bolt://neo4j:7687}"
       HUB_KIBITER_URL: "${HUB_KIBITER_URL:-http://${HUB_PUBLIC_HOST:-localhost}:7508}"
       # Single host knob the URL defaults below derive from. Override individual
       # HUB_*_BROWSER_URL / HUB_*_DOCS_URL values to bypass this.
@@ -497,12 +463,9 @@ services:
       # Read-only SPARQL creds — hub prefers these (config.py) so it can only
       # read Oxigraph; /update stays admin-only at the proxy.
       SPARQL_READER_AUTH: "${SPARQL_READER_AUTH:-}"
-      # Used by /api/projects/build-by-owner to query Neo4j directly.
-      NEO4J_AUTH: "${NEO4J_AUTH:-}"
       # User-facing dashboard URLs (host-published ports / external links).
       # Default to HUB_PUBLIC_HOST so an operator only has to set one var;
       # set an explicit URL here to override on a per-service basis.
-      HUB_NEO4J_BROWSER_URL: "${HUB_NEO4J_BROWSER_URL:-http://${HUB_PUBLIC_HOST:-localhost}:7503}"
       HUB_SPARQL_BROWSER_URL: "${HUB_SPARQL_BROWSER_URL:-http://${HUB_PUBLIC_HOST:-localhost}:7502}"
       HUB_OPENSEARCH_DASHBOARDS_URL: "${HUB_OPENSEARCH_DASHBOARDS_URL:-http://${HUB_PUBLIC_HOST:-localhost}:7508}"
       HUB_ONTOLOGY_URL: "${HUB_ONTOLOGY_URL:-https://sdsc-ordes.github.io/open-pulse-ontology/versions/v2.1.2/index.html}"

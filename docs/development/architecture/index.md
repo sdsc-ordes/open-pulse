@@ -7,8 +7,9 @@ slug: /architecture
 
 Open Pulse is built around a single unified Python package and a small
 set of cooperating services. The pipeline crawls software ecosystems
-from GitHub, stores the resulting graph in Neo4j, extracts richer
-metadata about each repository, lands that metadata in a SPARQL store,
+from GitHub, stores the resulting graph in a SPARQL store as the crawl
+graph, extracts richer metadata about each repository, lands that
+metadata in the same store,
 and feeds development-activity signals into a GrimoireLab + OpenSearch
 stack for CHAOSS-style time-series metrics. A FastAPI hub stitches
 operations together for humans.
@@ -18,9 +19,9 @@ flowchart LR
   CLI[open-pulse CLI] -->|quest run| Q[Quest pipeline]
   HUB[open-pulse-hub] -. docker socket .-> CLI
   Q --> CR[open-pulse-crawler]
-  CR --> N[(Neo4j)]
+  CR -->|crawl graph| S[(sparql_store<br/>Oxigraph)]
   Q --> GME[git-metadata-extractor]
-  GME -->|JSON-LD| S[(sparql_store<br/>Oxigraph)]
+  GME -->|JSON-LD| S
   Q -->|projects.json| GL[GrimoireLab<br/>Mordred + SortingHat]
   GL --> OS[(OpenSearch)]
 ```
@@ -28,7 +29,7 @@ flowchart LR
 Two query layers expose the data, each tuned for a different shape of
 question — see
 [Concepts → Graph & Semantic Data](../concepts/graph-and-semantic-data.md)
-for the Neo4j ↔ SPARQL split, and
+for the crawl graph and the extractor graphs (both in the SPARQL store), and
 [Concepts → Metrics & CHAOSS](../concepts/metrics-and-chaoss.md) for
 the GrimoireLab side.
 
@@ -43,8 +44,9 @@ the GrimoireLab side.
     `--with-grimoire`)
   - `grimoirelab/` — GrimoireLab supporting assets (applier source,
     sigils, scripts)
-- `infra/services/` — single-service deployment references (neo4j,
-  oxigraph, sparql-proxy, portainer, …).
+- `infra/services/` — single-service deployment references (oxigraph,
+  sparql-proxy, portainer, …; `neo4j/` is the legacy store, kept only as a
+  benchmark baseline).
 - `tools/images/Dockerfile-open-pulse` — the unified image.
 - `data/` — bind-mount root for all stateful service data.
 
@@ -101,7 +103,7 @@ configuration contract.
 2. Build run-scoped `ServiceContainer` from `quest.services`.
 3. Wrap enabled steps with `quest.retry` policy.
 4. Run sequentially in order: `crawler` → `frontier_extend` →
-   `neo4j_upload` → `metadata_extractor` → `sparql_upload` →
+   `crawl_graph_upload` → `metadata_extractor` → `sparql_upload` →
    `apply_grimoire_projects` → `archive_outputs`
    (`frontier_extend` and the last two are off by default).
 5. Pass shared context to each step, including `context["services"]`.

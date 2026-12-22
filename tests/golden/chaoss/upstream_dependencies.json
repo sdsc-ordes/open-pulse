@@ -2,38 +2,35 @@
  "backend_down": {
   "requests": [
    {
-    "backend": "neo4j",
-    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}"
    }
   ],
   "result": {
-   "error": "data source unavailable: neo4j unreachable",
+   "error": "data source unavailable: sparql timeout",
    "examples": [],
    "headline_tone": null,
    "label": "data source unavailable",
    "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
    "queries": [
     {
-     "engine": "cypher",
-     "error": "Neo4j unreachable",
+     "engine": "sparql",
+     "error": "SPARQL timeout",
      "index": null,
      "mode": null,
-     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}",
      "result_summary": "0 direct dependencies",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Direct upstream dependencies of acme-labs/widget.py"
     }
    ],
    "recipes": null,
-   "secondary": "neo4j unreachable — not a measured zero; retry shortly",
+   "secondary": "sparql timeout — not a measured zero; retry shortly",
    "series": [],
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": true,
-   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "unification": "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound ``crawl:dependsOn`` edges from the repo node in the crawl graph.",
    "value": "—",
    "visual": null
   }
@@ -41,18 +38,12 @@
  "data": {
   "requests": [
    {
-    "backend": "neo4j",
-    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}"
    },
    {
-    "backend": "neo4j",
-    "cypher": "MATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT DISTINCT ?dep WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}\nORDER BY ?dep\nLIMIT 12"
    }
   ],
   "result": {
@@ -62,43 +53,43 @@
      "dependency": "upstream/lib-a",
      "detail": "",
      "label": "upstream/lib-a",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-b",
      "detail": "",
      "label": "upstream/lib-b",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-c",
      "detail": "",
      "label": "upstream/lib-c",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-d",
      "detail": "",
      "label": "upstream/lib-d",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-e",
      "detail": "",
      "label": "upstream/lib-e",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-f",
      "detail": "",
      "label": "upstream/lib-f",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-g",
      "detail": "",
      "label": "upstream/lib-g",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     }
    ],
    "headline_tone": "info",
@@ -106,23 +97,23 @@
    "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
    "queries": [
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}",
      "result_summary": "7 direct dependencies",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Direct upstream dependencies of acme-labs/widget.py"
     },
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+     "query": "PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT DISTINCT ?dep WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}\nORDER BY ?dep\nLIMIT 12",
      "result_summary": "7 shown",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Sample upstream dependencies of acme-labs/widget.py"
     }
    ],
@@ -132,7 +123,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "unification": "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound ``crawl:dependsOn`` edges from the repo node in the crawl graph.",
    "value": "7",
    "visual": null
   }
@@ -140,18 +131,12 @@
  "data_long_window": {
   "requests": [
    {
-    "backend": "neo4j",
-    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}"
    },
    {
-    "backend": "neo4j",
-    "cypher": "MATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT DISTINCT ?dep WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}\nORDER BY ?dep\nLIMIT 12"
    }
   ],
   "result": {
@@ -161,43 +146,43 @@
      "dependency": "upstream/lib-a",
      "detail": "",
      "label": "upstream/lib-a",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-b",
      "detail": "",
      "label": "upstream/lib-b",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-c",
      "detail": "",
      "label": "upstream/lib-c",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-d",
      "detail": "",
      "label": "upstream/lib-d",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-e",
      "detail": "",
      "label": "upstream/lib-e",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-f",
      "detail": "",
      "label": "upstream/lib-f",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-g",
      "detail": "",
      "label": "upstream/lib-g",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     }
    ],
    "headline_tone": "info",
@@ -205,23 +190,23 @@
    "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
    "queries": [
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}",
      "result_summary": "7 direct dependencies",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Direct upstream dependencies of acme-labs/widget.py"
     },
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+     "query": "PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT DISTINCT ?dep WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}\nORDER BY ?dep\nLIMIT 12",
      "result_summary": "7 shown",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Sample upstream dependencies of acme-labs/widget.py"
     }
    ],
@@ -231,7 +216,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "unification": "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound ``crawl:dependsOn`` edges from the repo node in the crawl graph.",
    "value": "7",
    "visual": null
   }
@@ -239,11 +224,8 @@
  "empty": {
   "requests": [
    {
-    "backend": "neo4j",
-    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}"
    }
   ],
   "result": {
@@ -254,13 +236,13 @@
    "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
    "queries": [
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}",
      "result_summary": "0 direct dependencies",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Direct upstream dependencies of acme-labs/widget.py"
     }
    ],
@@ -270,7 +252,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "unification": "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound ``crawl:dependsOn`` edges from the repo node in the crawl graph.",
    "value": "0",
    "visual": null
   }
@@ -278,18 +260,12 @@
  "even": {
   "requests": [
    {
-    "backend": "neo4j",
-    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}"
    },
    {
-    "backend": "neo4j",
-    "cypher": "MATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT DISTINCT ?dep WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}\nORDER BY ?dep\nLIMIT 12"
    }
   ],
   "result": {
@@ -299,43 +275,43 @@
      "dependency": "upstream/lib-a",
      "detail": "",
      "label": "upstream/lib-a",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-b",
      "detail": "",
      "label": "upstream/lib-b",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-c",
      "detail": "",
      "label": "upstream/lib-c",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-d",
      "detail": "",
      "label": "upstream/lib-d",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-e",
      "detail": "",
      "label": "upstream/lib-e",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-f",
      "detail": "",
      "label": "upstream/lib-f",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-g",
      "detail": "",
      "label": "upstream/lib-g",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     }
    ],
    "headline_tone": "info",
@@ -343,23 +319,23 @@
    "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
    "queries": [
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}",
      "result_summary": "7 direct dependencies",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Direct upstream dependencies of acme-labs/widget.py"
     },
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+     "query": "PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT DISTINCT ?dep WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}\nORDER BY ?dep\nLIMIT 12",
      "result_summary": "7 shown",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Sample upstream dependencies of acme-labs/widget.py"
     }
    ],
@@ -369,7 +345,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "unification": "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound ``crawl:dependsOn`` edges from the repo node in the crawl graph.",
    "value": "7",
    "visual": null
   }
@@ -377,18 +353,12 @@
  "no_index": {
   "requests": [
    {
-    "backend": "neo4j",
-    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}"
    },
    {
-    "backend": "neo4j",
-    "cypher": "MATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT DISTINCT ?dep WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}\nORDER BY ?dep\nLIMIT 12"
    }
   ],
   "result": {
@@ -398,43 +368,43 @@
      "dependency": "upstream/lib-a",
      "detail": "",
      "label": "upstream/lib-a",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-b",
      "detail": "",
      "label": "upstream/lib-b",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-c",
      "detail": "",
      "label": "upstream/lib-c",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-d",
      "detail": "",
      "label": "upstream/lib-d",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-e",
      "detail": "",
      "label": "upstream/lib-e",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-f",
      "detail": "",
      "label": "upstream/lib-f",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     },
     {
      "dependency": "upstream/lib-g",
      "detail": "",
      "label": "upstream/lib-g",
-     "source": "Neo4j"
+     "source": "Crawl graph"
     }
    ],
    "headline_tone": "info",
@@ -442,23 +412,23 @@
    "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
    "queries": [
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}",
      "result_summary": "7 direct dependencies",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Direct upstream dependencies of acme-labs/widget.py"
     },
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "MATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12",
+     "query": "PREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT DISTINCT ?dep WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}\nORDER BY ?dep\nLIMIT 12",
      "result_summary": "7 shown",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Sample upstream dependencies of acme-labs/widget.py"
     }
    ],
@@ -468,7 +438,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "unification": "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound ``crawl:dependsOn`` edges from the repo node in the crawl graph.",
    "value": "7",
    "visual": null
   }
@@ -476,11 +446,8 @@
  "nothing_answers": {
   "requests": [
    {
-    "backend": "neo4j",
-    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}"
    }
   ],
   "result": {
@@ -491,13 +458,13 @@
    "notes": "No resolved upstream dependencies in the graph for this repo.",
    "queries": [
     {
-     "engine": "cypher",
-     "error": "neo4j exploded",
+     "engine": "sparql",
+     "error": "sparql exploded",
      "index": null,
      "mode": null,
-     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}",
      "result_summary": "error",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Direct upstream dependencies of acme-labs/widget.py"
     }
    ],
@@ -507,7 +474,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "unification": "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound ``crawl:dependsOn`` edges from the repo node in the crawl graph.",
    "value": "—",
    "visual": null
   }
@@ -515,11 +482,8 @@
  "sparse": {
   "requests": [
    {
-    "backend": "neo4j",
-    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}"
    }
   ],
   "result": {
@@ -530,13 +494,13 @@
    "notes": "Counts distinct outbound ``DEPENDS_ON`` edges resolved to concrete upstream repositories. Reflects what the crawler resolved from dependency manifests — unresolved / private packages aren't edges, so this is a floor, not the full lock-file count. Edge data carries no version, so an 'outdated' breakdown isn't available.",
    "queries": [
     {
-     "engine": "cypher",
+     "engine": "sparql",
      "error": null,
      "index": null,
      "mode": null,
-     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}",
      "result_summary": "0 direct dependencies",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Direct upstream dependencies of acme-labs/widget.py"
     }
    ],
@@ -546,7 +510,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "unification": "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound ``crawl:dependsOn`` edges from the repo node in the crawl graph.",
    "value": "0",
    "visual": null
   }
@@ -554,11 +518,8 @@
  "stores_raise": {
   "requests": [
    {
-    "backend": "neo4j",
-    "cypher": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: $repo})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
-    "params": {
-     "repo": "https://github.com/acme-labs/widget.py"
-    }
+    "backend": "sparql",
+    "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}"
    }
   ],
   "result": {
@@ -569,13 +530,13 @@
    "notes": "No resolved upstream dependencies in the graph for this repo.",
    "queries": [
     {
-     "engine": "cypher",
-     "error": "neo4j exploded",
+     "engine": "sparql",
+     "error": "sparql exploded",
      "index": null,
      "mode": null,
-     "query": "// Outbound DEPENDS_ON edges — the upstream repositories this\n// project resolves to from its dependency manifests. DISTINCT\n// so a package pinned twice isn't double-counted.\nMATCH (r:Repo {full_name: 'https://github.com/acme-labs/widget.py'})-[:DEPENDS_ON]->(dep:Repo)\nRETURN count(DISTINCT dep) AS direct_dependencies",
+     "query": "# Outbound crawl:dependsOn edges — the upstream repositories this\n# project resolves to from its dependency manifests. DISTINCT\n# so a package pinned twice isn't double-counted.\nPREFIX crawl: <https://open-pulse.epfl.ch/ontology/crawl#>\nSELECT (COUNT(DISTINCT ?dep) AS ?direct_dependencies) WHERE {\n  GRAPH <urn:pulse:graph:crawl> { <https://github.com/acme-labs/widget.py> crawl:dependsOn ?dep . }\n}",
      "result_summary": "error",
-     "store": "Neo4j",
+     "store": "SPARQL",
      "title": "Direct upstream dependencies of acme-labs/widget.py"
     }
    ],
@@ -585,7 +546,7 @@
    "series_unit": "events",
    "slug": "upstream_dependencies",
    "unavailable": false,
-   "unification": "Single Cypher ``count(DISTINCT dep)`` over outbound ``DEPENDS_ON`` edges from the repo node.",
+   "unification": "Single SPARQL ``COUNT(DISTINCT ?dep)`` over outbound ``crawl:dependsOn`` edges from the repo node in the crawl graph.",
    "value": "—",
    "visual": null
   }

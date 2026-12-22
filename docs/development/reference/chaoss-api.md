@@ -5,7 +5,7 @@ slug: /reference/chaoss-api
 
 # CHAOSS Metrics API
 
-The [Hub](../hub/index.md) exposes its 35 CHAOSS community-health
+The [Hub](../hub/index.md) exposes its 36 CHAOSS community-health
 metrics as a JSON REST API — the same computations the dashboard runs,
 scriptable from notebooks and external services. Metrics are grouped in
 three buckets: **Community**, **Popularity** and **Quality**.
@@ -74,6 +74,32 @@ trace rather than failing the whole request.
 curl -su "reader:$HUB_AUTH_READER" \
   "https://openpulse.epfl.ch/api/v1/metrics/chaoss/repositories/github.com/sdsc-ordes/gimie/metrics/contributors?include=series"
 ```
+
+## Citation data
+
+`software_citations` (*Software Paper Citations*) counts the works that
+cite the paper a repository names as its own (`pulse:describedBy`), as
+reported by [OpenAlex](https://openalex.org). The extractor records the
+count and its date when it extracts the repository, reusing an OpenAlex
+record for up to 90 days. The Hub reads the count from the canonical
+graph and never calls OpenAlex, so the value is as fresh as the last
+extraction. `secondary` gives the count's date, `series` the citing works
+per year, and `examples` each paper's own count.
+
+Limits:
+
+- It counts citations of the paper, not use of the software.
+- Only declared papers count: a `CITATION.cff` `preferred-citation`, a
+  `CITATION.bib` or a README "How to cite" section. No declared paper
+  means no data.
+- Software DOIs (Zenodo) are not counted yet.
+- Informal mentions, such as a GitHub URL in a footnote, are missed.
+- Several papers are summed. A preprint and its journal version count as
+  two papers.
+- A project counts each distinct paper once.
+
+`academic_impact` is different: papers written by the repository's
+contributors.
 
 Per-project results are cached (default TTL 8 days, disk-persisted) and
 warmed weekly — see

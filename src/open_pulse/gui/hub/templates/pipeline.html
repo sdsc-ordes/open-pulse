@@ -130,16 +130,16 @@
       <!-- Per-step progress sub-cards. Each renders only when the runner
            has logged enough for the parser to extract counters. Mirrors
            the Crawler card so all steps share one visual language. -->
-      <div x-show="hasStepStats('neo4j_upload')" x-cloak class="card"
+      <div x-show="hasStepStats('crawl_graph_upload')" x-cloak class="card"
            style="margin-top: 10px; padding: 10px; background: var(--surface-soft);">
         <div class="flex items-baseline gap-2">
-          <span class="card-title" style="font-size: 13px;">Neo4j upload</span>
-          <span class="pill" :class="stepStatPillClass('neo4j_upload')" x-text="stepStatPillLabel('neo4j_upload')"></span>
+          <span class="card-title" style="font-size: 13px;">Crawl graph upload</span>
+          <span class="pill" :class="stepStatPillClass('crawl_graph_upload')" x-text="stepStatPillLabel('crawl_graph_upload')"></span>
         </div>
         <div style="display: grid; grid-template-columns: auto 1fr auto 1fr auto 1fr; gap: 4px 16px; margin-top: 8px; font-size: 12px;">
-          <span class="card-meta">users</span>   <span x-text="stepStat('neo4j_upload', 'users') || 0"></span>
-          <span class="card-meta">orgs</span>    <span x-text="stepStat('neo4j_upload', 'orgs') || 0"></span>
-          <span class="card-meta">repos</span>   <span x-text="stepStat('neo4j_upload', 'repos') || 0"></span>
+          <span class="card-meta">users</span>   <span x-text="stepStat('crawl_graph_upload', 'users') || 0"></span>
+          <span class="card-meta">orgs</span>    <span x-text="stepStat('crawl_graph_upload', 'orgs') || 0"></span>
+          <span class="card-meta">repos</span>   <span x-text="stepStat('crawl_graph_upload', 'repos') || 0"></span>
         </div>
       </div>
 
@@ -710,7 +710,7 @@ function pipelineRunner() {
     copyStatus: '',
 
     // Detached-run state. activeRun is the most recent run-status payload.
-    pipelineSteps: ['crawler', 'frontier_extend', 'neo4j_upload', 'metadata_extractor', 'sparql_upload', 'apply_grimoire_projects', 'archive_outputs'],
+    pipelineSteps: ['crawler', 'frontier_extend', 'crawl_graph_upload', 'metadata_extractor', 'sparql_upload', 'apply_grimoire_projects', 'archive_outputs'],
     activeRun: null,
     autoRefresh: true,
     stopping: false,
@@ -720,7 +720,7 @@ function pipelineRunner() {
     showCreate: false,
     creating: false,
     createStatus: '',
-    stepIds: ['crawler', 'frontier_extend', 'neo4j_upload', 'metadata_extractor', 'sparql_upload', 'apply_grimoire_projects', 'archive_outputs'],
+    stepIds: ['crawler', 'frontier_extend', 'crawl_graph_upload', 'metadata_extractor', 'sparql_upload', 'apply_grimoire_projects', 'archive_outputs'],
     newQuest: {
       name: '',
       description: '',
@@ -739,7 +739,7 @@ function pipelineRunner() {
       // send so they're not flying blind.
       frontierMaxRounds: 1,
       frontierMaxSeeds: 0,     // 0 = no cap
-      steps: { crawler: true, frontier_extend: false, neo4j_upload: true, metadata_extractor: true, sparql_upload: true, apply_grimoire_projects: false },
+      steps: { crawler: true, frontier_extend: false, crawl_graph_upload: true, metadata_extractor: true, sparql_upload: true, apply_grimoire_projects: false },
     },
     frontierPreview: null,
     frontierPreviewBusy: false,

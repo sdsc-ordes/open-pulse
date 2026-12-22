@@ -6,8 +6,8 @@ Reuses the existing data plane wholesale:
   snapshots) supplies the rows for the **browse grid**.
 * ``routes.hub`` collection labels + ``_logo_for_host`` supply card chrome
   (lazy-imported to avoid an import cycle).
-* The curated Cypher (most-starred / EPFL-flagship repos) supplies the
-  **featured** row, run through the agent's ``run_cypher`` tool.
+* :func:`featured` supplies the **featured** row: SDSC software, datasets
+  and models from the search index (``_SDSC_FEATURED_PLAN``).
 
 Every entity, whatever store it lives in, is normalised to one ``CatalogItem``
 so a single card component renders them all. Each source declares which columns

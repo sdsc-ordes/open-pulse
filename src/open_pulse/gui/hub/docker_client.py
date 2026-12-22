@@ -45,7 +45,6 @@ def _client() -> docker.DockerClient:
 # prefix or substring; everything else is hidden by default.
 _NAME_HINTS = (
     "open-pulse",
-    "neo4j-open-pulse",
     "oxigraph-open-pulse",
     "sparql-proxy",
     "applier-live",

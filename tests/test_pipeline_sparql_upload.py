@@ -14,7 +14,6 @@ from open_pulse.pipeline.sparql_upload import run_sparql_upload
 from open_pulse.services.container import ServiceContainer
 from open_pulse.services.crawler import CrawlerService
 from open_pulse.services.metadata_extractor import MetadataExtractorService
-from open_pulse.services.neo4j import Neo4jService
 from open_pulse.services.sparql_store import (
     SparqlStoreService,
     _jsonld_to_ntriples,
@@ -31,7 +30,6 @@ def _service(transport: httpx.MockTransport) -> SparqlStoreService:
 
 def _make_container(sparql_store: SparqlStoreService) -> ServiceContainer:
     return ServiceContainer(
-        neo4j=Neo4jService(endpoint="bolt://localhost:7687"),
         sparql_store=sparql_store,
         crawler=CrawlerService(
             endpoint="http://localhost:8000",

@@ -1,7 +1,7 @@
 """Where-it-lives presence — which stores hold a given entity.
 
 Probes each data-plane store cheaply for the entity's URL so the page can
-show a "Present in" panel: RDF named graphs (Oxigraph), the Neo4j graph,
+show a "Present in" panel: the extractor's RDF named graphs, the crawl graph,
 the GrimoireLab OpenSearch indices, and the GME Qdrant collections. Every
 check degrades to "absent" on error — nothing here ever blocks the page,
 and it runs as a lazy panel off the critical render path.
@@ -14,7 +14,8 @@ from typing import Any
 
 from . import opensearch as os_mod
 from .normalize import HubRef
-from .stores import neo4j_run, sparql_select
+from . import crawl_graph
+from .stores import sparql_select
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ def _rdf(ref: HubRef) -> dict[str, Any]:
     try:
         rows = sparql_select(
             f"SELECT DISTINCT ?g WHERE {{ GRAPH ?g {{ ?s ?p ?o }} "
-            f"VALUES ?s {{ {vals} }} }} LIMIT 25"
+            f"VALUES ?s {{ {vals} }} FILTER(?g != {crawl_graph.GRAPH}) }} LIMIT 25"
         )
         graphs = [r["g"]["value"] for r in rows if r.get("g", {}).get("value")]
         if graphs:
@@ -70,26 +71,20 @@ def _rdf(ref: HubRef) -> dict[str, Any]:
     }
 
 
-def _neo4j(ref: HubRef) -> dict[str, Any]:
-    url = ref.canonical_url
-    present, summary = False, "not a node in the graph"
+def _crawl(ref: HubRef) -> dict[str, Any]:
+    present, summary = False, "not a node in the crawl graph"
     try:
-        rows = neo4j_run(
-            "MATCH (n) WHERE n.full_name = $u OR n.login = $u "
-            "WITH n LIMIT 1 OPTIONAL MATCH (n)-[r]-() "
-            "RETURN head(labels(n)) AS label, count(r) AS degree",
-            {"u": url},
-        )
-        if rows:
-            label = rows[0].get("label") or "node"
-            degree = int(rows[0].get("degree") or 0)
+        found = crawl_graph.presence(ref.canonical_url)
+        if found:
+            label = found["kind"] or "node"
+            degree = found["degree"]
             present = True
             summary = f"{label} node · {degree} edge" + ("" if degree == 1 else "s")
     except Exception as exc:  # noqa: BLE001
-        log.info("presence neo4j failed: %s", exc)
+        log.info("presence crawl graph failed: %s", exc)
     return {
-        "key": "neo4j",
-        "label": "Neo4j graph",
+        "key": "crawl",
+        "label": "Crawl graph",
         "present": present,
         "summary": summary,
         "items": [],
@@ -145,7 +140,7 @@ def _duckdb(ref: HubRef) -> dict[str, Any]:
 
 
 def gather(ref: HubRef) -> list[dict[str, Any]]:
-    """A presence row per store: RDF, Neo4j, OpenSearch, DuckDB catalog.
+    """A presence row per store: RDF, crawl graph, OpenSearch, DuckDB catalog.
 
     Each row is ``{key, label, present, summary, items}``. Returns ``[]``
     only for an unknown host — otherwise always four rows, so the panel can
@@ -158,4 +153,4 @@ def gather(ref: HubRef) -> list[dict[str, Any]]:
     already answers "is this entity indexed at all"."""
     if not ref.is_known_host:
         return []
-    return [_rdf(ref), _neo4j(ref), _opensearch(ref), _duckdb(ref)]
+    return [_rdf(ref), _crawl(ref), _opensearch(ref), _duckdb(ref)]

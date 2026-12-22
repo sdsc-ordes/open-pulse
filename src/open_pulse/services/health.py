@@ -8,7 +8,6 @@ from urllib.request import Request, urlopen
 
 from open_pulse.services.config import DEFAULT_CRAWLER_API_TOKEN_ENV
 from open_pulse.services.crawler import CrawlerService
-from open_pulse.services.neo4j import Neo4jService
 from open_pulse.services.sparql_store import SparqlStoreService
 
 _CONNECT_TIMEOUT = 5
@@ -47,21 +46,12 @@ def parse_host_port(address: str, default_port: int) -> tuple[str, int]:
 
 
 def probe_endpoints(
-    neo4j_http: str,
-    neo4j_bolt: str,
     sparql: str,
     grimoirelab_db: str,
     crawler: str,
 ) -> list[tuple[str, str, bool, str]]:
     """Probe all known service endpoints and return results."""
     results: list[tuple[str, str, bool, str]] = []
-
-    ok, detail = probe_http(neo4j_http)
-    results.append(("Neo4j (HTTP)", neo4j_http, ok, detail))
-
-    neo4j_service = Neo4jService(neo4j_bolt)
-    ok, detail = neo4j_service.check_bolt()
-    results.append(("Neo4j (Bolt)", neo4j_bolt, ok, detail))
 
     sparql_service = SparqlStoreService(sparql)
     ok, detail = sparql_service.check_sparql()

@@ -75,12 +75,13 @@ it once a day and rotates its log.
 ## Sending the GME/SPARQL data (separate from GrimoireLab)
 
 GrimoireLab (OpenSearch) and the GME→Oxigraph path are independent stores. The
-hub's CHAOSS metrics read **both**: Neo4j + Oxigraph (SPARQL) + OpenSearch
+hub's CHAOSS metrics read **both**: Oxigraph (SPARQL: the crawl graph and the
+extractor graphs) + OpenSearch
 (`git_*_enriched`, `github_*_enriched`, `github-pull_enriched`). To get a
 project's SPARQL signals, run the GME + `sparql_upload`
 ([extracting-metadata-gme](../extracting-metadata-gme/SKILL.md)); to get its
 commit/issue/PR activity, wire the GrimoireLab backends above. (Never use
-RAG/Qdrant for CHAOSS metrics — only Neo4j / SPARQL / OpenSearch.)
+RAG/Qdrant for CHAOSS metrics — only SPARQL / OpenSearch.)
 
 ## Verify
 

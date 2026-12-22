@@ -51,7 +51,6 @@ def main() -> None:
     )
 
     st.subheader("1. Data source")
-    neo4j_endpoint = st.text_input("Neo4j endpoint", value="bolt://localhost:7687")
     sparql_endpoint = st.text_input("SPARQL endpoint", value="http://localhost:7878")
 
     st.subheader("2. Repository selection")
@@ -64,7 +63,6 @@ def main() -> None:
         from open_pulse.utils.grimoire.sparql_config import generate_config
 
         path = generate_config(
-            neo4j_endpoint=neo4j_endpoint,
             sparql_endpoint=sparql_endpoint,
         )
         st.success(f"Configuration written to `{path}`.")

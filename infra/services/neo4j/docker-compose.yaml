@@ -1,3 +1,7 @@
+# Legacy Neo4j store, NOT part of the Open Pulse stack. The crawler graph
+# lives in the SPARQL store (urn:pulse:graph:crawl). Kept to benchmark the
+# crawl graph against the old store and to migrate an existing database.
+# Run as its own project: docker compose -p open-pulse-legacy up -d
 services:
   neo4j:
     image: neo4j:2026.11.0

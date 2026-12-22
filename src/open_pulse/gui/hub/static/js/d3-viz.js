@@ -7,11 +7,10 @@
  *
  * It only ever reads the SHARED result arrays the tree-table already owns
  * (this.columns + this.sortedRows()), so the same chart layer works for
- * every engine — cypher, sparql, opensearch — with zero per-engine code.
+ * every engine — duckdb, sparql, opensearch — with zero per-engine code.
  *
  * All keys are namespaced (viewMode, axis*, _col*, _viz*, _d3*) so they
- * never shadow tree-table state or the Cypher graph-modal state
- * (graphOpen / graphMapping / openGraph / …).
+ * never shadow tree-table state.
  *
  * D3 itself is loaded page-locally from a CDN (see databases.html), the
  * same way overview.html loads Chart.js. The table view never needs D3,

@@ -13,7 +13,7 @@
 {% set rest  = entity.facts | rejectattr('label','in', headline) | list %}
 
 {# Provenance tags — which store(s) a fact / edge came from. Accepts both the
-   fact vocabulary (rdf/index/graph) and the neighbour vocabulary (RDF/Neo4j),
+   fact vocabulary (rdf/index/graph) and the neighbour vocabulary (RDF/Crawl),
    normalising each to one styled chip. A row carrying more than one source is
    corroborated by every store listed. #}
 {% set SRC_MAP = {
@@ -21,8 +21,9 @@
   'RDF':   ('RDF',   'rdf'),
   'index': ('Index', 'index'),
   'Index': ('Index', 'index'),
-  'graph': ('Neo4j', 'graph'),
-  'Neo4j': ('Neo4j', 'graph'),
+  'graph': ('Crawl', 'graph'),
+  'Crawl': ('Crawl', 'graph'),
+  'Neo4j': ('Crawl', 'graph'),
 } %}
 {% macro prov_chips(sources) -%}
   {%- for s in sources if s in SRC_MAP -%}
@@ -33,13 +34,13 @@
    else the single ``source``). #}
 {% macro fact_prov(f) -%}{{ prov_chips(f.sources if f.sources else ([f.source] if f.source else [])) }}{%- endmacro %}
 
-{# Provenance chips for a graph edge, with a per-store tooltip: the Neo4j chip
+{# Provenance chips for a graph edge, with a per-store tooltip: the crawl chip
    names the raw relationship type, the RDF chip names the property. #}
 {% macro edge_prov(n) -%}
   {%- set srcs = n.sources if n.sources else ([n.source_type] if n.source_type else []) -%}
   {%- for s in srcs if s in SRC_MAP -%}
     {%- set nm = SRC_MAP[s][0] -%}
-    {%- set tip = n.neo4j_rel if nm == 'Neo4j' else (n.rdf_predicate if nm == 'RDF' else '') -%}
+    {%- set tip = n.crawl_rel if nm == 'Crawl' else (n.rdf_predicate if nm == 'RDF' else '') -%}
     <span class="src-tag src-{{ SRC_MAP[s][1] }}" title="{{ nm }} relation{% if tip %} · {{ tip }}{% endif %}">{{ nm }}</span>
   {%- endfor -%}
 {%- endmacro %}
@@ -360,9 +361,9 @@
 
       {% if entity.neighbours %}
         {# Each relation category becomes its own card. Verbs use the RDF
-           wording when available; the Neo4j / RDF chips carry the raw
+           wording when available; the crawl / RDF chips carry the raw
            relationship type / property in their tooltip. Contributors &
-           authors unify Neo4j "contributed by" with RDF "authored by"; orgs
+           authors unify crawl-graph "contributed by" with RDF "authored by"; orgs
            include github orgs surfaced from RDF. #}
         {% set REL_SECTIONS = [
           ('people', '👤 Contributors &amp; authors'),

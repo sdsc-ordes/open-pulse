@@ -401,8 +401,8 @@
   /* Kind tint when the source has produced anything (done/cached). */
   .cmdk-source-chip[data-status="done"][data-kind="people"],
   .cmdk-source-chip[data-status="cached"][data-kind="people"]     { background: color-mix(in srgb, #a3be8c 22%, transparent); color: #a3be8c; border-color: #a3be8c44; }
-  .cmdk-source-chip[data-status="done"][data-kind="neo4j"],
-  .cmdk-source-chip[data-status="cached"][data-kind="neo4j"]      { background: color-mix(in srgb, #ebcb8b 22%, transparent); color: #ebcb8b; border-color: #ebcb8b44; }
+  .cmdk-source-chip[data-status="done"][data-kind="crawl"],
+  .cmdk-source-chip[data-status="cached"][data-kind="crawl"]      { background: color-mix(in srgb, #ebcb8b 22%, transparent); color: #ebcb8b; border-color: #ebcb8b44; }
   .cmdk-source-chip[data-status="done"][data-kind="sparql"],
   .cmdk-source-chip[data-status="cached"][data-kind="sparql"]     { background: color-mix(in srgb, #88c0d0 22%, transparent); color: #88c0d0; border-color: #88c0d044; }
   .cmdk-source-chip[data-status="done"][data-kind="opensearch"],
@@ -469,7 +469,7 @@
   .cmdk-expand-groupkind[data-kind="people"]     { background: color-mix(in srgb, #a3be8c 22%, transparent); color: #a3be8c; }
   .cmdk-expand-groupkind[data-kind="related"]    { background: color-mix(in srgb, #5294e2 22%, transparent); color: #5294e2; }
   .cmdk-expand-groupkind[data-kind="backlink"]   { background: color-mix(in srgb, #b48ead 22%, transparent); color: #b48ead; }
-  .cmdk-expand-groupkind[data-kind="neo4j"]      { background: color-mix(in srgb, #ebcb8b 22%, transparent); color: #ebcb8b; }
+  .cmdk-expand-groupkind[data-kind="crawl"]      { background: color-mix(in srgb, #ebcb8b 22%, transparent); color: #ebcb8b; }
   .cmdk-expand-groupkind[data-kind="sparql"]     { background: color-mix(in srgb, #88c0d0 22%, transparent); color: #88c0d0; }
   .cmdk-expand-groupkind[data-kind="opensearch"] { background: color-mix(in srgb, #d08770 22%, transparent); color: #d08770; }
   .cmdk-expand-groupcount {
@@ -593,8 +593,8 @@
   // selects an entire group on first click). Centralising here keeps
   // search-mode and expand-mode visually identical.
   //
-  // ``via`` is an array of source-store keys (``['neo4j','sparql']``)
-  // surfaced as a small right-aligned "via NEO4J · SPARQL" line at
+  // ``via`` is an array of source-store keys (``['crawl','sparql']``)
+  // surfaced as a small right-aligned "via CRAWL · SPARQL" line at
   // the bottom of the card so the user can see at a glance which
   // hub backend supplied the node.
   function _buildEntityCard(entity, x, y, style, via) {
@@ -673,7 +673,7 @@
         groupIds: [groupId],
       });
     }
-    // "via NEO4J · SPARQL" — bottom-right, very faded so it sits
+    // "via CRAWL · SPARQL" — bottom-right, very faded so it sits
     // behind the title hierarchically but is still findable.
     if (viaLabel) {
       specs.push({
@@ -714,7 +714,7 @@
   // each other when the user expands multiple kinds at once.
   const KIND_STYLE = {
     people:     { stroke: '#a3be8c', background: '#a3be8c14', side: 'top'    },  // green   ↑ people
-    neo4j:      { stroke: '#ebcb8b', background: '#ebcb8b14', side: 'top'    },  // yellow  ↑ graph
+    crawl:      { stroke: '#ebcb8b', background: '#ebcb8b14', side: 'top'    },  // yellow  ↑ crawl graph
     sparql:     { stroke: '#88c0d0', background: '#88c0d014', side: 'bottom' },  // cyan    ↓ triples
     opensearch: { stroke: '#d08770', background: '#d0877014', side: 'bottom' },  // orange  ↓ commits
     related:    { stroke: '#5294e2', background: '#5294e210', side: 'right'  },  // blue    → siblings
@@ -742,7 +742,7 @@
   //   [{ entity, relations: [{kind, title}, ...] }, ...]
   //
   // Each unique entity becomes ONE card (so the same repo surfacing
-  // as both a Neo4j neighbour AND a Qdrant sibling renders once),
+  // as both a crawl-graph neighbour AND a Qdrant sibling renders once),
   // with one arrow per relation drawn from the parent. Each arrow
   // carries its own kind colour + group-title label so the user can
   // tell at a glance which store / why the connection exists.
@@ -779,7 +779,7 @@
       fresh.push(...card.els);
 
       // One arrow per relation, each with its own colour + label so
-      // the user can still tell apart "this is via Neo4j" from "this
+      // the user can still tell apart "this is via the crawl graph" from "this
       // is via SPARQL". Arrows fan out from the parent at slightly
       // different angles via an automatic vertical offset on the
       // start point — easier to tell apart than overlapping lines.
@@ -988,7 +988,7 @@ function canvasPage() {
     // ── Expand mode ──────────────────────────────────────────────
     // Fetch each backend in parallel and stream their groups into the
     // modal as soon as each one resolves — the user can start picking
-    // (typically people / neo4j arrive first) without waiting for the
+    // (typically people / crawl arrive first) without waiting for the
     // slowest source (usually Qdrant backlinks across collections).
     // A short browser-tab cache mirrors the server's ``cached_panel``
     // TTL so re-opening the same node is instant within the session.
@@ -996,7 +996,7 @@ function canvasPage() {
       // path is the endpoint segment under /api/hub/expand/
       // kind is the colour bucket reused by the canvas palette.
       { id: 'people',     path: 'people',     kind: 'people'     },
-      { id: 'neo4j',      path: 'neo4j',      kind: 'neo4j'      },
+      { id: 'crawl',      path: 'crawl',      kind: 'crawl'      },
       { id: 'sparql',     path: 'sparql',     kind: 'sparql'     },
       { id: 'opensearch', path: 'opensearch', kind: 'opensearch' },
       { id: 'related',    path: 'related',    kind: 'related'    },
@@ -1094,7 +1094,7 @@ function canvasPage() {
       const parent = this.expandFor;
       if (!parent || !window.canvasExpandFrom) { this.closeCmdk(); return; }
       // Deduplicate by canonical hub_url so a single entity that
-      // appears in multiple relation groups (Neo4j "owner of" +
+      // appears in multiple relation groups (crawl graph "owner of" +
       // Qdrant "More from sdsc-ordes" + SPARQL "codeRepository")
       // becomes ONE card on the canvas with N arrows — one per
       // relation, each carrying its own colour + label.

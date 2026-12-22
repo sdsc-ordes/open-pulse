@@ -45,6 +45,7 @@ from ..knowledge import facets as facets_mod
 from ..knowledge import duckdb_browser
 from ..knowledge import enrich as enrich_mod
 from ..knowledge import (
+    crawl_graph,
     manifest,
     normalize,
     opensearch,
@@ -496,7 +497,7 @@ def hub_top_stats(request: Request, topic: str) -> HTMLResponse:
     """Render one Top-N leaderboard for the hub home.
 
     Results are DuckDB-cached for an hour, so even though the
-    underlying Cypher / Qdrant scrolls aren't free, repeated hits
+    underlying SPARQL / Qdrant queries aren't free, repeated hits
     are sub-100 ms.
     """
     data = stats.fetch_top(get_settings().data_dir, topic, limit=10)
@@ -850,7 +851,7 @@ async def resolve_stream(
 ) -> StreamingResponse:
     """Stream resolution progress as Server-Sent Events.
 
-    The resolver itself is synchronous (calls into SPARQL / Neo4j /
+    The resolver itself is synchronous (calls into SPARQL /
     Qdrant clients with their own blocking I/O), so we run it in a
     worker thread and bridge status callbacks back to the asyncio
     event loop via :func:`loop.call_soon_threadsafe`.
@@ -1206,14 +1207,14 @@ def hub_expand_backlinks(ref: str) -> dict[str, Any]:
 
 
 @router.get(
-    "/api/hub/expand/neo4j",
+    "/api/hub/expand/crawl",
     dependencies=[Depends(maybe_require_auth)],
 )
-def hub_expand_neo4j(ref: str) -> dict[str, Any]:
-    """1-hop neighbours from the Neo4j graph, bucketed by edge type."""
+def hub_expand_crawl(ref: str) -> dict[str, Any]:
+    """1-hop neighbours from the crawl graph, bucketed by relation."""
     parsed = _expand_parse(ref)
     groups = qdrant.cached_panel(
-        "neo4j", parsed.canonical_url, lambda: relations.from_neo4j(parsed)
+        "crawl", parsed.canonical_url, lambda: relations.from_crawl_graph(parsed)
     )
     return {"groups": [_expand_grp(g) for g in groups if g.items]}
 
@@ -1279,8 +1280,8 @@ def hub_expand_json(ref: str) -> dict[str, Any]:
     # The three additional graph stores. Each helper is best-effort:
     # if a store is unreachable the helper just returns [] so the
     # canvas still gets whatever the others surfaced.
-    neo4j_groups = qdrant.cached_panel(
-        "neo4j", parsed.canonical_url, lambda: relations.from_neo4j(parsed)
+    crawl_groups = qdrant.cached_panel(
+        "crawl", parsed.canonical_url, lambda: relations.from_crawl_graph(parsed)
     )
     sparql_groups = qdrant.cached_panel(
         "sparql", parsed.canonical_url, lambda: relations.from_sparql(parsed)
@@ -1304,7 +1305,7 @@ def hub_expand_json(ref: str) -> dict[str, Any]:
     return {
         "ref": parsed.canonical_url,
         "people": [_grp(g) for g in people if g.items],
-        "neo4j": [_grp(g) for g in neo4j_groups if g.items],
+        "crawl": [_grp(g) for g in crawl_groups if g.items],
         "sparql": [_grp(g) for g in sparql_groups if g.items],
         "opensearch": [_grp(g) for g in os_groups if g.items],
         "related": [_grp(g) for g in related if g.items],
@@ -1435,7 +1436,7 @@ def hub_community(request: Request, ref: str) -> HTMLResponse:
 
     Empty for github URLs (their own Graph-neighbours panel already
     surfaces the community) and when none of the connected repos
-    are indexed in Neo4j.
+    are indexed in the crawl graph.
     """
     parsed = normalize.parse_ref(ref)
     if not parsed.is_known_host or parsed.host == "github.com":
@@ -1450,7 +1451,7 @@ def hub_community(request: Request, ref: str) -> HTMLResponse:
         slugs = [it.label for it in items if "/" in it.label]
         if not slugs:
             return {"contributors": [], "owners": []}
-        return stores.neo4j_repo_community(slugs, limit=20)
+        return crawl_graph.repo_community(slugs, limit=20)
 
     data = qdrant.cached_panel("community", parsed.canonical_url, _compute)
     return templates.TemplateResponse(
@@ -1470,7 +1471,7 @@ def hub_connected(request: Request, ref: str) -> HTMLResponse:
     referenced from a non-github entity's Qdrant payload.
 
     Empty body for github.com URLs (they already show their own
-    Neo4j neighbours / Qdrant siblings) and when no github links
+    crawl-graph neighbours / Qdrant siblings) and when no github links
     appear in the payload.
     """
     parsed = normalize.parse_ref(ref)
@@ -1656,7 +1657,7 @@ def hub_graphs() -> dict[str, Any]:
 )
 def hub_presence(request: Request, ref: str) -> HTMLResponse:
     """Render the "Present in" panel — which data-plane stores hold this
-    URL (RDF named graphs, Neo4j, OpenSearch, Qdrant). Mounts even when the
+    URL (RDF named graphs, crawl graph, OpenSearch, Qdrant). Mounts even when the
     entity didn't resolve, so a not-yet-ingested URL gets a clear answer."""
     parsed = normalize.parse_ref(ref)
     if not parsed.is_known_host:

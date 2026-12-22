@@ -69,25 +69,3 @@ def _sparql_error(title: str, query: str, exc: BaseException) -> QueryTrace:
         result_summary="error",
         error=str(exc),
     )
-
-
-def _cypher_trace(title: str, query: str, result_summary: str) -> QueryTrace:
-    return QueryTrace(
-        store="Neo4j",
-        engine="cypher",
-        title=title,
-        query=query,
-        result_summary=result_summary,
-    )
-
-
-def _cypher_error(title: str, query: str, exc: BaseException) -> QueryTrace:
-    """A Neo4j step that raised (running the query or reading its rows)."""
-    return QueryTrace(
-        store="Neo4j",
-        engine="cypher",
-        title=title,
-        query=query,
-        result_summary="error",
-        error=str(exc),
-    )

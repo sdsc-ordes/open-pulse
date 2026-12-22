@@ -148,50 +148,50 @@ def test_owner_grouping_min_repos_and_case_merge() -> None:
     assert total == 2
 
 
-def test_build_owner_grouped_projects_reads_neo4j(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import neo4j
-
+def test_build_owner_grouped_projects_reads_the_crawl_graph() -> None:
     seen: dict[str, Any] = {}
 
-    class _Session:
-        def __enter__(self):
-            return self
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["query"] = request.url.params["query"]
+        seen["auth"] = request.headers.get("authorization")
+        return httpx.Response(
+            200,
+            json={
+                "head": {"vars": ["owner", "repo"]},
+                "results": {
+                    "bindings": [
+                        {
+                            "owner": {"type": "literal", "value": "a"},
+                            "repo": {"type": "uri", "value": "https://github.com/a/b"},
+                        },
+                        {
+                            "owner": {"type": "literal", "value": "hf"},
+                            "repo": {
+                                "type": "uri",
+                                "value": "https://huggingface.co/hf/model",
+                            },
+                        },
+                    ]
+                },
+            },
+        )
 
-        def __exit__(self, *exc: object) -> None:
-            return None
-
-        def run(self, cypher: str):
-            seen["cypher"] = cypher
-            return [
-                {"owner": "a", "repos": ["https://github.com/a/b"]},
-                {"owner": "hf", "repos": ["https://huggingface.co/hf/model"]},
-            ]
-
-    class _Driver:
-        def session(self) -> _Session:
-            return _Session()
-
-        def close(self) -> None:
-            seen["closed"] = True
-
-    def fake_driver(endpoint: str, auth: tuple[str, str]) -> _Driver:
-        seen["endpoint"], seen["auth"] = endpoint, auth
-        return _Driver()
-
-    monkeypatch.setattr(neo4j.GraphDatabase, "driver", fake_driver)
-
-    projects, total = ac.build_owner_grouped_projects(
-        neo4j_endpoint="bolt://neo4j:7687", neo4j_auth=("neo4j", "pw")
-    )
+    with _mock_client(handler) as client:
+        projects, total = ac.build_owner_grouped_projects(
+            sparql_endpoint="http://store:7878", auth=("r", "pw"), client=client
+        )
     assert projects == {
         "a": {"meta": {"title": "a"}, "git": ["https://github.com/a/b"]}
     }
     assert total == 1
-    assert "is_explored = true" in seen["cypher"]
-    assert seen["auth"] == ("neo4j", "pw")
-    assert seen["closed"] is True
+    assert "GRAPH <urn:pulse:graph:crawl>" in seen["query"]
+    assert "crawl:exploredAt" in seen["query"]
+    assert seen["auth"] == _basic("r", "pw")
+
+
+def test_owner_grouped_query_can_include_unexplored_resources() -> None:
+    assert "exploredAt" not in ac.owner_grouped_query(include_unexplored=True)
+    assert "exploredAt" in ac.owner_grouped_query(include_unexplored=False)
 
 
 # -- repos_from_bindings -----------------------------------------------------
@@ -430,7 +430,7 @@ def test_step_single_group_requires_a_source(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_step_owner_grouped_replaces_projects(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("NEO4J_AUTH", "neo4j/pw")
+    monkeypatch.setenv("SPARQL_READER_AUTH", "reader/pw")
     monkeypatch.setenv("APPLIER_AUTH", "TOK")
     built: dict[str, Any] = {}
     posted: dict[str, Any] = {}
@@ -458,7 +458,8 @@ def test_step_owner_grouped_replaces_projects(monkeypatch: pytest.MonkeyPatch) -
         )
     )
 
-    assert built["neo4j_auth"] == ("neo4j", "pw")
+    assert built["auth"] == ("reader", "pw")
+    assert built["sparql_endpoint"] == ServicesConfig().sparql_store.endpoint
     assert built["include_unexplored"] is True
     assert built["min_repos_per_owner"] == 3
     assert built["title_prefix"] == "c4dt: "
@@ -470,7 +471,6 @@ def test_step_owner_grouped_replaces_projects(monkeypatch: pytest.MonkeyPatch) -
 def test_step_owner_grouped_needs_applier_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("NEO4J_AUTH", "neo4j/pw")
     monkeypatch.delenv("APPLIER_AUTH", raising=False)
     monkeypatch.setattr(
         step,

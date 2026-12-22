@@ -105,7 +105,7 @@ def _confine(path: str, roots: tuple[str, ...], *, base: str) -> str:
 PIPELINE_STEPS = (
     "crawler",
     "frontier_extend",
-    "neo4j_upload",
+    "crawl_graph_upload",
     "metadata_extractor",
     "sparql_upload",
     "apply_grimoire_projects",
@@ -158,7 +158,9 @@ _STEP_DONE_HINTS: dict[str, tuple[str, ...]] = {
         "frontier_extend: graph is closed",
         "frontier_extend: input graph",  # missing-input → step returned cleanly
     ),
-    "neo4j_upload": ("neo4j_upload: ingested ",),
+    # ``neo4j_upload: ingested`` is what runs logged before the crawl graph
+    # moved into the SPARQL store; old run logs still parse.
+    "crawl_graph_upload": ("crawl_graph_upload: loaded ", "neo4j_upload: ingested "),
     "metadata_extractor": (
         "metadata_extractor: success=",
         "metadata_extractor: hit max_repos",
@@ -178,8 +180,9 @@ _STEP_DONE_HINTS: dict[str, tuple[str, ...]] = {
 # still in flight, then prefer the authoritative final-summary line once it
 # lands.
 
-_RE_NEO4J_DONE = re.compile(
-    r"neo4j_upload: ingested users=(\d+) orgs=(\d+) repos=(\d+)"
+_RE_CRAWL_GRAPH_DONE = re.compile(
+    r"(?:crawl_graph_upload: loaded|neo4j_upload: ingested) "
+    r"users=(\d+) orgs=(\d+) repos=(\d+)"
 )
 _RE_METADATA_DONE = re.compile(
     r"metadata_extractor: success=(\d+) skipped=(\d+) failed=(\d+)"
@@ -201,9 +204,9 @@ def _parse_step_stats(text: str) -> dict[str, dict[str, Any]]:
     """Extract per-step progress counters from the runner log."""
     out: dict[str, dict[str, Any]] = {}
 
-    m = _RE_NEO4J_DONE.search(text)
+    m = _RE_CRAWL_GRAPH_DONE.search(text)
     if m:
-        out["neo4j_upload"] = {
+        out["crawl_graph_upload"] = {
             "users": int(m.group(1)),
             "orgs": int(m.group(2)),
             "repos": int(m.group(3)),
@@ -961,7 +964,13 @@ def _build_quest_yaml(payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         steps["frontier_extend"] = frontier_step
     else:
         steps["frontier_extend"] = {"enabled": False}
-    steps["neo4j_upload"] = {"enabled": bool(enabled_steps.get("neo4j_upload", True))}
+    steps["crawl_graph_upload"] = {
+        "enabled": bool(
+            enabled_steps.get(
+                "crawl_graph_upload", enabled_steps.get("neo4j_upload", True)
+            )
+        )
+    }
     if enabled_steps.get("metadata_extractor", True):
         steps["metadata_extractor"] = {
             "enabled": True,
@@ -995,7 +1004,7 @@ def create_quest(
           "seeds": ["sdsc-ordes"],
           "max_rounds": 2, "max_repos": 8, "force_refresh": false,
           "max_attempts": 1, "backoff_seconds": 0,
-          "steps": {"crawler": true, "neo4j_upload": true, ...},
+          "steps": {"crawler": true, "crawl_graph_upload": true, ...},
           "overwrite": false        # default: 409 if file exists
         }
 

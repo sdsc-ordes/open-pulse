@@ -218,7 +218,6 @@ def match_token(password: str) -> int | None:
 _KIND_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("chaoss", ("/chaoss", "/metrics/chaoss")),
     ("sparql", ("/databases/sparql", "/sparql")),
-    ("cypher", ("/databases/cypher",)),
     ("opensearch", ("/databases/opensearch",)),
     ("duckdb", ("/databases/duckdb",)),
     ("agent", ("/api/ai", "/agent")),
@@ -360,7 +359,7 @@ def token_activity(token_id: int, limit: int = 60) -> dict[str, Any]:
                 (token_id,),
             ).fetchall()
         ]
-        # Raw console queries this token ran (SPARQL/Cypher/OpenSearch/DuckDB),
+        # Raw console queries this token ran (SPARQL/OpenSearch/DuckDB),
         # tagged by the databases router. The table comes with that router's
         # schema, so tolerate its absence when the module isn't loaded.
         try:

@@ -37,6 +37,8 @@ from fastapi import (
 )
 from fastapi.responses import StreamingResponse
 
+from open_pulse.services.crawl_rdf import CRAWL, CRAWL_GRAPH, CYPHER_REL_FOR
+
 from .. import tokens
 from ..auth import get_settings, require_auth, require_writable
 from ..knowledge import sparql, stores
@@ -175,10 +177,10 @@ def list_models(
 # The static system prompt describes the v3 schema in prose. That's
 # the right baseline (it doesn't change with the data) but it can drift
 # from reality when the extractor adds predicates, a new month creates
-# a snapshot graph, etc. This block introspects the live SPARQL +
-# Neo4j stores so the assistant's first turn always sees today's
-# actual shape — predicates that exist, type counts, named graphs,
-# labels, relationship types, property keys.
+# a snapshot graph, etc. This block introspects the live SPARQL store
+# (the extractor's graphs and the crawl graph) so the assistant's first
+# turn always sees today's actual shape — predicates that exist, type
+# counts, named graphs, crawl classes and relations.
 
 
 def _sparql_run_query(
@@ -265,64 +267,50 @@ def _sparql_schema(scope: tuple[str, ...] = ()) -> dict[str, Any]:
     return out
 
 
-def _neo4j_schema() -> dict[str, Any]:
-    """Snapshot Neo4j's labels + rel types + property keys + per-label counts.
-
-    Three SHOW commands give us the names; one ``MATCH`` per label
-    gives the histogram. Same fail-soft contract: any failure short-
-    circuits the section.
-    """
-    settings = get_settings()
-    if not settings.neo4j_password:
-        return {}
-    try:
-        from neo4j import GraphDatabase
-    except ImportError:
-        return {}
+def _crawl_schema(scope: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Snapshot the crawl graph: accounts / resources per class and edges
+    per relation. Same fail-soft contract as :func:`_sparql_schema`; a
+    scoped caller whose ceiling leaves out the crawl graph gets empty
+    sections."""
     out: dict[str, Any] = {}
-    try:
-        driver = GraphDatabase.driver(
-            settings.neo4j_url,
-            auth=(settings.neo4j_user or "neo4j", settings.neo4j_password),
-        )
-        try:
-            with driver.session() as session:
-                # Counts per label in one round-trip.
-                rows = list(
-                    session.run(
-                        "MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n "
-                        "ORDER BY n DESC"
-                    )
-                )
-                out["label_counts"] = [
-                    {"label": r["label"], "count": int(r["n"])}
-                    for r in rows
-                    if r["label"] is not None
-                ]
-                rel_rows = list(
-                    session.run(
-                        "MATCH ()-[r]->() RETURN type(r) AS rel, count(*) AS n "
-                        "ORDER BY n DESC"
-                    )
-                )
-                out["relationship_counts"] = [
-                    {"type": r["rel"], "count": int(r["n"])} for r in rel_rows
-                ]
-                prop_rows = list(
-                    session.run("CALL db.propertyKeys() YIELD propertyKey")
-                )
-                out["property_keys"] = sorted(r["propertyKey"] for r in prop_rows)
-        finally:
-            driver.close()
-    except Exception as exc:  # noqa: BLE001 — fail-soft schema probe
-        log.info("schema neo4j probe: %s", exc)
-        return {}
+    classes = _sparql_run_query(
+        "SELECT ?t (COUNT(DISTINCT ?s) AS ?n) "
+        f"WHERE {{ GRAPH <{CRAWL_GRAPH}> {{ ?s a ?t }} }} "
+        "GROUP BY ?t ORDER BY DESC(?n)",
+        graphs=scope,
+    )
+    if classes is not None:
+        out["class_counts"] = [
+            {
+                "class": (t.get("t") or {}).get("value"),
+                "count": int((t.get("n") or {}).get("value", 0) or 0),
+            }
+            for t in classes
+            if (t.get("t") or {}).get("value")
+        ]
+    edge_values = " ".join(f"<{p}>" for p in CYPHER_REL_FOR)
+    edges = _sparql_run_query(
+        "SELECT ?p (COUNT(*) AS ?n) "
+        f"WHERE {{ VALUES ?p {{ {edge_values} }} "
+        f"GRAPH <{CRAWL_GRAPH}> {{ ?s ?p ?o }} }} "
+        "GROUP BY ?p ORDER BY DESC(?n)",
+        graphs=scope,
+    )
+    if edges is not None:
+        out["edge_counts"] = [
+            {
+                "property": (e.get("p") or {}).get("value"),
+                "count": int((e.get("n") or {}).get("value", 0) or 0),
+            }
+            for e in edges
+            if (e.get("p") or {}).get("value")
+        ]
     return out
 
 
 @router.get("/schema-context", dependencies=[Depends(require_auth)])
 def schema_context() -> dict[str, Any]:
-    """Return live introspection of the SPARQL + Neo4j stores.
+    """Return live introspection of the SPARQL store and its crawl graph.
 
     Cached for ``_SCHEMA_CACHE_TTL`` seconds so opening the chat panel
     isn't gated on a fresh round-trip every time. The cache is keyed by the
@@ -338,7 +326,7 @@ def schema_context() -> dict[str, Any]:
         return cached[1]
     payload: dict[str, Any] = {
         "sparql": _sparql_schema(graphs),
-        "neo4j": _neo4j_schema(),
+        "crawl": _crawl_schema(graphs),
         "generated_at": time.time(),
     }
     for stale in [
@@ -351,14 +339,26 @@ def schema_context() -> dict[str, Any]:
 
 _SYSTEM_PROMPT = (
     "You are the open-pulse Databases assistant. The user is composing "
-    "queries against three back-ends: SPARQL (Oxigraph, default graph "
+    "queries against two back-ends: SPARQL (Oxigraph, default graph "
     "mirrors the latest hybrid extraction at "
-    "``https://open-pulse.epfl.ch/graph/{YYYY-MM}/hybrid``), Cypher (Neo4j: "
-    "``Repo`` / ``User`` / ``Org`` nodes with ``CONTRIBUTES_TO``, ``OWNS``, "
-    "``MEMBER_OF``, ``FORK_OF``, ``DEPENDS_ON`` plus optional PR-8 edges "
-    "``FOLLOWS`` / ``STARRED`` / ``WATCHES`` / ``OPENED_ISSUE`` / "
-    "``OPENED_PR`` / ``COMMENTED_ON`` / ``REVIEWED_PR``), and OpenSearch "
+    "``https://open-pulse.epfl.ch/graph/{YYYY-MM}/hybrid``) and OpenSearch "
     "(GrimoireLab git_*_enriched / github_*_enriched indices). "
+    "The crawler's graph of accounts and repositories lives in the SPARQL "
+    f"store too, in the named graph ``<{CRAWL_GRAPH}>`` (query it with "
+    f"``GRAPH <{CRAWL_GRAPH}> {{ … }}``, no FROM clause), prefix "
+    f"``crawl: <{CRAWL}>``: classes ``crawl:UserAccount`` / "
+    "``crawl:OrganizationAccount`` / ``crawl:Resource``; relations "
+    "``crawl:contributesTo``, ``crawl:owns``, ``crawl:memberOf``, "
+    "``crawl:forkOf``, ``crawl:dependsOn``, ``crawl:follows``, "
+    "``crawl:starred``, ``crawl:watches``, ``crawl:openedIssueIn``, "
+    "``crawl:openedPullRequestIn``, ``crawl:commentedIn``, "
+    "``crawl:reviewedPullRequestIn``; values ``schema:name``, "
+    "``crawl:ownerHandle``, ``crawl:exploredAt`` (present = the crawl "
+    "visited the node). Node IRIs are platform URLs "
+    "(``https://github.com/<login>``, ``https://github.com/<owner>/<repo>``), "
+    "the same IRIs the extractor uses for repositories; a crawled account "
+    "joins the extractor's people through "
+    "``?profile schema:url <https://github.com/<login>> ; pulse:profileOf ?person``. "
     "Key SPARQL predicates: ``schema:SoftwareSourceCode`` for repos; "
     "``schema:Person`` for users; ``org:Organization`` for orgs; "
     "``pulse:ownedBy`` (Repo → Org @id ``https://github.com/<handle>``); "
@@ -369,13 +369,13 @@ _SYSTEM_PROMPT = (
     "internals live under ``gme-internal:`` (``bio``, ``location``, "
     "``company``, ``pushed_at``, ``keywords``, ``license_name``, ``archived``, "
     "etc.). When the user asks for a query, return a single fenced code "
-    "block tagged with the engine (``sparql`` / ``cypher`` / ``opensearch``) "
+    "block tagged with the engine (``sparql`` / ``opensearch``) "
     "and put a 1-2 sentence rationale outside the block. Prefer the "
     "canonical predicates above over guessing schema.org variants — they "
     "matter, the v3 extractor doesn't emit many older shorthand fields.\n\n"
     "Formatting requirements (strict — the UI relies on these):\n"
     "* ALWAYS open a code fence with the language tag matching the engine: "
-    "```sparql``` for SPARQL, ```cypher``` for Cypher, ```json``` for "
+    "```sparql``` for SPARQL, ```json``` for "
     "OpenSearch DSL, ```sql``` for OpenSearch SQL. Untagged ``` blocks "
     "won't get syntax highlighting in the chat panel.\n"
     "* Use GitHub-flavoured Markdown for prose: tables with ``|`` for "
@@ -395,7 +395,7 @@ _SYSTEM_PROMPT = (
     "* Keep responses tight: 1-2 sentence preamble, the code block, "
     "then a 1-2 sentence follow-up if useful. The chat panel is "
     "420px wide so very long paragraphs hurt readability.\n\n"
-    "Agentic mode: when tools (``run_sparql`` / ``run_cypher`` / "
+    "Agentic mode: when tools (``run_sparql`` / "
     "``run_opensearch`` / ``run_duckdb``) are "
     "exposed in this turn, prefer calling them to verify your answer "
     "before quoting numbers. Use the result rows to refine the query "
@@ -403,7 +403,7 @@ _SYSTEM_PROMPT = (
     "writing the final reply. Always summarise the findings in prose "
     "after the last tool call, citing the actual counts you observed. "
     "Stay read-only: any attempt at a write keyword (INSERT / DELETE / "
-    "CREATE / MERGE / SET / …) is rejected by the guardrail before "
+    "CREATE / …) is rejected by the guardrail before "
     "reaching the store, so don't try."
 )
 
@@ -592,24 +592,21 @@ def _format_schema_block(schema: dict[str, Any]) -> str:
             out.append("Top RDF types (by distinct subject count):")
             for t in types[:15]:
                 out.append(f"- `{t['type']}` ({t['count']})")
-    neo = schema.get("neo4j") or {}
-    if neo:
-        out.append("### Neo4j store")
-        labels = neo.get("label_counts") or []
-        if labels:
+    crawl = schema.get("crawl") or {}
+    if crawl:
+        out.append(f"### Crawl graph (`<{CRAWL_GRAPH}>`)")
+        classes = crawl.get("class_counts") or []
+        if classes:
             out.append(
-                "Node labels: "
-                + ", ".join(f"`{lbl['label']}` ({lbl['count']})" for lbl in labels[:12])
+                "Classes: "
+                + ", ".join(f"`{c['class']}` ({c['count']})" for c in classes[:12])
             )
-        rels = neo.get("relationship_counts") or []
-        if rels:
+        edges = crawl.get("edge_counts") or []
+        if edges:
             out.append(
-                "Relationship types: "
-                + ", ".join(f"`{r['type']}` ({r['count']})" for r in rels[:20])
+                "Relations: "
+                + ", ".join(f"`{e['property']}` ({e['count']})" for e in edges[:20])
             )
-        keys = neo.get("property_keys") or []
-        if keys:
-            out.append("Property keys: " + ", ".join(f"`{k}`" for k in keys[:40]))
     return "\n".join(out)
 
 
@@ -795,7 +792,7 @@ async def chat(
                         }
                     )
                     for tc in accumulated_tool_calls:
-                        # Tools make blocking DB/HTTP calls (Neo4j, SPARQL,
+                        # Tools make blocking DB/HTTP calls (SPARQL,
                         # OpenSearch, DuckDB, GME). Run them off the event
                         # loop so a single-worker hub stays responsive — a
                         # synchronous call here freezes every other request

@@ -152,6 +152,7 @@ _SLUG_CATEGORY: dict[str, str] = {
     # Popularity — who sees / uses / reuses the work.
     "technical_fork": "Popularity",
     "academic_impact": "Popularity",
+    "software_citations": "Popularity",
     "project_popularity": "Popularity",
     # Quality — can others understand, review and legally reuse it.
     "licenses_declared": "Quality",
@@ -207,6 +208,7 @@ _FEATURED_SLUGS = {
     "closure_ratio",
     # Popularity
     "academic_impact",
+    "software_citations",
     "project_popularity",
     "technical_fork",
     # Quality
@@ -251,10 +253,9 @@ def _engine_to_databases_tab(engine: str) -> str:
     so we can build a 'Run query' deep link into the /databases page.
     """
     return {
-        "cypher": "cypher",
         "sparql": "sparql",
         "opensearch": "opensearch",
-    }.get(engine, "cypher")
+    }.get(engine, "sparql")
 
 
 def _open_in_databases(engine: str, query: str, mode: str | None = None) -> str:
@@ -274,7 +275,7 @@ def _open_in_databases(engine: str, query: str, mode: str | None = None) -> str:
 # Engines the /databases console can actually run. Index reads (DuckDB)
 # are transparent in the trace but have no console tab, so they get no
 # "Run query" deep link.
-_CONSOLE_ENGINES = {"cypher", "sparql", "opensearch"}
+_CONSOLE_ENGINES = {"sparql", "opensearch"}
 
 
 def _deep_link(
@@ -328,7 +329,7 @@ def chaoss_landing(request: Request) -> HTMLResponse:
 )
 def chaoss_docs(request: Request) -> HTMLResponse:
     """Documentation — what each metric measures and which data sources
-    (Neo4j / SPARQL / GrimoireLab / GitHub index) it can be computed from."""
+    (SPARQL / GrimoireLab / GitHub index) it can be computed from."""
     return templates.TemplateResponse(
         request,
         "chaoss/docs.html",

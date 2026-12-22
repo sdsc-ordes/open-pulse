@@ -1,6 +1,6 @@
 """Pre-computed top-N statistics, cached in DuckDB.
 
-Hits the data plane (Neo4j + Qdrant + OpenSearch) periodically and
+Hits the data plane (crawl graph + Qdrant + OpenSearch) periodically and
 stores the resulting leaderboards so the home page can show
 "top organizations / contributors / languages / countries" without
 re-running the heavy queries on every render.
@@ -101,102 +101,90 @@ def put_cached(data_dir: Path, key: str, value: Any) -> None:
 def cached_compute(data_dir: Path, key: str, compute_fn: Callable[[], Any]) -> Any:
     """Memoised computation. First hit triggers ``compute_fn``; the
     result is JSON-cached in DuckDB with a 1-hour TTL."""
+    from . import stores
+
     v = get_cached(data_dir, key)
     if v is not None:
         return v
     try:
-        v = compute_fn()
+        with stores.track_failures() as failures:
+            v = compute_fn()
     except Exception as exc:  # noqa: BLE001
         log.warning("stats compute %s failed: %s", key, exc)
         return None
     if v is None:
         return None
+    if failures:
+        # Built on missing data (a store timed out, or the crawl graph is
+        # outside the caller's scope): serve it, but do not keep it for an
+        # hour for everyone.
+        log.info(
+            "stats compute %s incomplete (%s); not cached", key, failures.summary()
+        )
+        return v
     put_cached(data_dir, key, v)
     return v
+
+
+def _scope_suffix() -> str:
+    """Cache-key part for the caller's graph scope: a top list computed for
+    a full reader must never be served to a scoped token, nor the reverse."""
+    from . import stores
+
+    scope = sorted(stores.get_scope_graphs())
+    if not scope:
+        return ""
+    import hashlib
+
+    return ":scope:" + hashlib.sha256("\n".join(scope).encode()).hexdigest()[:16]
 
 
 # ── Compute functions ────────────────────────────────────────────────────
 
 
-def compute_top_github_orgs(limit: int = 10) -> list[dict[str, Any]]:
-    """Orgs ranked by how many Repos they own (Neo4j OWNS edges)."""
-    from .stores import _from_gh_url, neo4j_run
+def _account_rows(rows: list[dict[str, str]]) -> list[dict[str, Any]]:
+    from .crawl_graph import from_gh_url
 
-    cypher = (
-        "MATCH (o:Org)-[:OWNS]->(r:Repo) "
-        "RETURN o.login AS login, "
-        "       coalesce(o.name, '') AS name, "
-        "       count(r) AS n_repos "
-        "ORDER BY n_repos DESC, login "
-        "LIMIT $limit"
-    )
-    rows = neo4j_run(cypher, {"limit": limit})
-    # Neo4j stores login as ``https://github.com/<slug>``; strip the
-    # prefix so the bare slug fits the ``/hub/github.com/<slug>`` URL
-    # we build and the display column stays human-friendly.
+    # Accounts come back as ``https://github.com/<login>``; the bare login
+    # fits the ``/hub/github.com/<login>`` URL and reads better.
     return [
         {
-            "login": _from_gh_url(r["login"]),
+            "login": from_gh_url(r["a"]),
             "name": (r.get("name") or "").strip(),
-            "count": int(r["n_repos"]),
-            "hub_url": f"/hub/github.com/{_from_gh_url(r['login'])}",
+            "count": int(r.get("n") or 0),
+            "hub_url": f"/hub/github.com/{from_gh_url(r['a'])}",
         }
         for r in rows
-        if r.get("login")
+        if r.get("a")
     ]
+
+
+def compute_top_github_orgs(limit: int = 10) -> list[dict[str, Any]]:
+    """Organisations ranked by how many resources they own (crawl graph)."""
+    from .crawl_graph import top_orgs
+
+    return _account_rows(top_orgs(limit))
 
 
 def compute_top_contributors(limit: int = 10) -> list[dict[str, Any]]:
-    """Users ranked by repo-count they CONTRIBUTE_TO."""
-    from .stores import _from_gh_url, neo4j_run
+    """User accounts ranked by how many resources they contribute to."""
+    from .crawl_graph import top_contributors
 
-    cypher = (
-        "MATCH (u:User)-[:CONTRIBUTES_TO]->(r:Repo) "
-        "RETURN u.login AS login, "
-        "       coalesce(u.name, '') AS name, "
-        "       count(DISTINCT r) AS n_repos "
-        "ORDER BY n_repos DESC, login "
-        "LIMIT $limit"
-    )
-    rows = neo4j_run(cypher, {"limit": limit})
-    # Neo4j stores login as ``https://github.com/<slug>``; strip the
-    # prefix so the bare slug fits the ``/hub/github.com/<slug>`` URL
-    # we build and the display column stays human-friendly.
-    return [
-        {
-            "login": _from_gh_url(r["login"]),
-            "name": (r.get("name") or "").strip(),
-            "count": int(r["n_repos"]),
-            "hub_url": f"/hub/github.com/{_from_gh_url(r['login'])}",
-        }
-        for r in rows
-        if r.get("login")
-    ]
+    return _account_rows(top_contributors(limit))
 
 
 def compute_top_repos_by_contributors(limit: int = 10) -> list[dict[str, Any]]:
     """Repos with the most distinct contributors (community signal)."""
-    from .stores import _from_gh_url, neo4j_run
+    from .crawl_graph import from_gh_url, top_repos_by_contributors
 
-    cypher = (
-        "MATCH (r:Repo)<-[:CONTRIBUTES_TO]-(u:User) "
-        "WITH r, count(DISTINCT u) AS n_contributors "
-        "WHERE n_contributors > 1 "
-        "RETURN r.full_name AS slug, n_contributors "
-        "ORDER BY n_contributors DESC, slug "
-        "LIMIT $limit"
-    )
-    rows = neo4j_run(cypher, {"limit": limit})
-    # ``slug`` arrives as ``https://github.com/<owner>/<repo>``; strip the
-    # prefix so the hub URL and display column show the bare slug.
     return [
         {
-            "slug": _from_gh_url(r["slug"]),
-            "count": int(r["n_contributors"]),
-            "hub_url": f"/hub/github.com/{_from_gh_url(r['slug'])}",
+            "slug": from_gh_url(r["r"]),
+            "count": int(r.get("n") or 0),
+            "hub_url": f"/hub/github.com/{from_gh_url(r['r'])}",
         }
-        for r in rows
-        if r.get("slug")
+        for r in top_repos_by_contributors(limit)
+        if r.get("r")
     ]
 
 
@@ -335,7 +323,7 @@ def fetch_top(data_dir: Path, topic: str, *, limit: int = 10) -> dict[str, Any] 
     if entry is None:
         return None
     label, description, fn = entry
-    key = f"top:{topic}:{limit}"
+    key = f"top:{topic}:{limit}{_scope_suffix()}"
     items = cached_compute(data_dir, key, lambda: fn(limit))
     if items is None:
         return None

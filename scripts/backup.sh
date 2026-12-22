@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Back up the stateful stores of the Open Pulse stack — safe to run against
-# a RUNNING stack (cron-able). Nothing is stopped unless you ask for it.
+# a RUNNING stack (cron-able). Nothing is stopped.
 #
 # Archives land in BACKUP_DIR as <store>-YYYY-MM-DD.<ext>[.gpg]:
 #
@@ -19,16 +19,9 @@
 #   grimoirelab-conf grimoirelab-conf-DATE.tar.zst  projects-conf/ (live
 #                                              projects.json + rendered
 #                                              setup.cfg — contains secrets).
-#   neo4j           neo4j-DATE.tar.zst         ONLY with --stop-neo4j, see below.
 #
-# Neo4j: a tar of the live data directory is NOT a backup — the store files
-# are written concurrently and the copy is usually unrecoverable. Community
-# edition has no online backup; a consistent one needs
-# `neo4j-admin database dump` with the database STOPPED. So Neo4j is skipped
-# (with a warning) unless you pass --stop-neo4j, which stops the container,
-# dumps the `neo4j` and `system` databases with a throw-away container of
-# the same image, and starts the container again (also on failure).
-# Expect a few minutes of graph downtime.
+# The crawl graph is a named graph in Oxigraph (urn:pulse:graph:crawl), so
+# the oxigraph dump covers it.
 #
 # Not covered: OpenSearch / MariaDB (GrimoireLab can re-collect them),
 # the extractor caches and Qdrant (rebuildable caches).
@@ -37,7 +30,7 @@
 #   BACKUP_PASSPHRASE_FILE=<file>   gpg symmetric (AES256); file mode 600/400
 #   BACKUP_GPG_RECIPIENT=<key> or --recipient <key>   gpg public-key
 #
-# Usage: scripts/backup.sh [--dry-run] [--stop-neo4j] [--no-encrypt]
+# Usage: scripts/backup.sh [--dry-run] [--no-encrypt]
 #                          [--recipient KEY] [--stores a,b,...] [--help]
 #
 # Environment (all optional; unset values are looked up — by name, the file
@@ -53,7 +46,6 @@
 #   OPEN_PULSE_DATA_DIR    default <repo>/data
 #   GRIMOIRE_DATA_DIR      default $OPEN_PULSE_DATA_DIR/grimoirelab
 #   OPEN_PULSE_QUEST_DIR   default $OPEN_PULSE_DATA_DIR/quests
-#   NEO4J_CONTAINER        default neo4j-open-pulse
 #
 # Crontab example (daily 01:30, symmetric encryption):
 #   30 1 * * * BACKUP_PASSPHRASE_FILE=$HOME/.config/open-pulse/backup.pass /path/to/repo/scripts/backup.sh >> /var/log/open-pulse-backup.log 2>&1
@@ -64,10 +56,9 @@ set -euo pipefail
 umask 077
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ALL_STORES="oxigraph hub quest-configs grimoirelab-conf neo4j"
+ALL_STORES="oxigraph hub quest-configs grimoirelab-conf"
 
 DRY_RUN=0
-STOP_NEO4J=0
 ENCRYPT=1
 STORES="$ALL_STORES"
 RECIPIENT="${BACKUP_GPG_RECIPIENT:-}"
@@ -83,7 +74,6 @@ usage() { sed -n '2,/^set -euo pipefail$/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# 
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
-    --stop-neo4j) STOP_NEO4J=1 ;;
     --no-encrypt) ENCRYPT=0 ;;
     --recipient)
       [ $# -ge 2 ] || die "--recipient needs a key id / e-mail"
@@ -161,7 +151,6 @@ QUEST_DIR="$(abs_path "$(setting OPEN_PULSE_QUEST_DIR "$DATA_DIR/quests")")"
 SPARQL_URL="${BACKUP_SPARQL_URL:-http://localhost:$(setting SPARQL_PROXY_PORT 7878)}"
 SPARQL_URL="${SPARQL_URL%/}"
 SPARQL_AUTH_VALUE="$(setting SPARQL_AUTH "")"
-NEO4J_CONTAINER="${NEO4J_CONTAINER:-neo4j-open-pulse}"
 HUB_DB="$DATA_DIR/hub/app.db"
 
 DATE="$(date +%Y-%m-%d)"
@@ -192,12 +181,7 @@ command -v zstd >/dev/null || die "zstd is required"
 
 # ── plumbing ───────────────────────────────────────────────────────────────
 STAGING=""
-NEO4J_NEEDS_START=0
 cleanup() {
-  if [ "$NEO4J_NEEDS_START" -eq 1 ]; then
-    warn "starting $NEO4J_CONTAINER again after an interrupted backup"
-    docker start "$NEO4J_CONTAINER" >/dev/null || warn "could not start $NEO4J_CONTAINER — START IT BY HAND"
-  fi
   if [ -n "$STAGING" ] && [ -d "$STAGING" ]; then
     rm -rf -- "$STAGING"
   fi
@@ -373,67 +357,6 @@ backup_grimoirelab_conf() {
   tar_store grimoirelab-conf "$GRIMOIRE_DIR" projects-conf
 }
 
-backup_neo4j() {
-  local out image owner dump_dir db
-  out="$(archive_path neo4j tar.zst)"
-  if [ "$STOP_NEO4J" -ne 1 ]; then
-    mark_skipped neo4j "a consistent Neo4j (community) backup needs the database stopped; re-run with --stop-neo4j in a maintenance window. The live data dir is deliberately NOT tarred"
-    return 0
-  fi
-  if [ ! -d "$DATA_DIR/neo4j/data" ]; then
-    mark_skipped neo4j "$DATA_DIR/neo4j/data does not exist"
-    return 0
-  fi
-  if [ "$DRY_RUN" -eq 1 ]; then
-    log "[dry-run] neo4j: docker stop $NEO4J_CONTAINER → neo4j-admin database dump (neo4j, system) in a throw-away container of the same image, data dir $DATA_DIR/neo4j/data → docker start $NEO4J_CONTAINER → tar | zstd | ${ENC_MODE} → $out"
-    return 0
-  fi
-  command -v docker >/dev/null || {
-    mark_skipped neo4j "docker is not installed"
-    return 0
-  }
-  image="$(docker inspect --format '{{.Config.Image}}' "$NEO4J_CONTAINER" 2>/dev/null)" || {
-    mark_skipped neo4j "container $NEO4J_CONTAINER not found"
-    return 0
-  }
-  # Run the dump as whoever owns the store files, so nothing in the data
-  # dir changes owner. The dump target is a scratch dir only that container
-  # can reach (its parent, $STAGING, is 0700).
-  owner="$(stat -c '%u:%g' "$DATA_DIR/neo4j/data/databases" 2>/dev/null || stat -c '%u:%g' "$DATA_DIR/neo4j/data")"
-  dump_dir="$STAGING/neo4j"
-  mkdir -p "$dump_dir"
-  chmod 0777 "$dump_dir"
-
-  log "neo4j: stopping $NEO4J_CONTAINER"
-  NEO4J_NEEDS_START=1
-  docker stop --time 120 "$NEO4J_CONTAINER" >/dev/null || {
-    mark_failed neo4j "could not stop $NEO4J_CONTAINER"
-    return 0
-  }
-  local ok=1
-  for db in neo4j system; do
-    docker run --rm --network none --user "$owner" --entrypoint neo4j-admin \
-      -v "$DATA_DIR/neo4j/data:/data" -v "$dump_dir:/dumps" \
-      "$image" database dump "$db" --to-path=/dumps --overwrite-destination=true || ok=0
-  done
-  log "neo4j: starting $NEO4J_CONTAINER"
-  if docker start "$NEO4J_CONTAINER" >/dev/null; then
-    NEO4J_NEEDS_START=0
-  else
-    warn "could not start $NEO4J_CONTAINER — START IT BY HAND"
-  fi
-  if [ "$ok" -ne 1 ] || [ ! -s "$dump_dir/neo4j.dump" ]; then
-    mark_failed neo4j "neo4j-admin database dump failed"
-    return 0
-  fi
-  if tar -C "$dump_dir" -cf - . | seal "$out"; then
-    mark_done neo4j "$out"
-  else
-    mark_failed neo4j "tar/compress/encrypt pipeline failed"
-  fi
-  rm -rf -- "$dump_dir"
-}
-
 # prune STORE — delete this script's archives of STORE older than the
 # retention. Strict name match: <store>-YYYY-MM-DD.(tar|nq).zst[.gpg].
 prune() {
@@ -465,7 +388,6 @@ for s in $STORES; do
     hub) backup_hub ;;
     quest-configs) backup_quest_configs ;;
     grimoirelab-conf) backup_grimoirelab_conf ;;
-    neo4j) backup_neo4j ;;
   esac
 done
 

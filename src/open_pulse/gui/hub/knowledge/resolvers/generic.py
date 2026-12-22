@@ -1,6 +1,6 @@
 """Fallback resolver for any host without a dedicated module.
 
-Probes SPARQL, Neo4j, and every gme-qdrant collection the deployment
+Probes SPARQL (the extractor's graphs and the crawl graph) and every gme-qdrant collection the deployment
 exposes using the canonical URL as the identity key. The collection
 list mirrors the v1 host roster so unknown hosts can still surface
 cross-collection backlinks (e.g. a ``doi.org`` URL referenced by a

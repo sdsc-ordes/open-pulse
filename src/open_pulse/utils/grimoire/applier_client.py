@@ -1,4 +1,4 @@
-"""Shared GrimoireLab projects client: SPARQL/Neo4j → projects.json → applier.
+"""Shared GrimoireLab projects client: SPARQL → projects.json → applier.
 
 This is the single implementation of the "select repos → build a GrimoireLab
 ``projects.json`` → hand it to the projects-applier sidecar" flow. Callers:
@@ -31,6 +31,7 @@ from typing import Any
 
 import httpx
 
+from open_pulse.services import crawl_rdf
 from open_pulse.services.config import (
     DEFAULT_SPARQL_AUTH_ENV,
     DEFAULT_SPARQL_READER_AUTH_ENV,
@@ -327,37 +328,63 @@ def group_repos_by_owner(
     return projects, total
 
 
+def owner_grouped_query(*, include_unexplored: bool = False) -> str:
+    """SPARQL over the crawl graph: ``(owner, repo)`` per resource.
+
+    ``include_unexplored=False`` keeps resources the crawl actually visited
+    (those with a ``crawl:exploredAt``).
+    """
+    explored = "" if include_unexplored else " ?repo crawl:exploredAt ?explored ."
+    return (
+        f"PREFIX crawl: <{crawl_rdf.CRAWL}>\n"
+        "SELECT ?owner ?repo WHERE {\n"
+        f"  GRAPH <{crawl_rdf.CRAWL_GRAPH}> {{\n"
+        "    ?repo a crawl:Resource ; crawl:ownerHandle ?owner ."
+        f"{explored}\n"
+        "  }\n"
+        "}"
+    )
+
+
+def owner_rows_from_bindings(
+    body: Mapping[str, Any],
+) -> list[tuple[str | None, list[str]]]:
+    """``(owner, [repo, …])`` rows from :func:`owner_grouped_query` results,
+    in the shape :func:`group_repos_by_owner` takes."""
+    by_owner: dict[str, list[str]] = {}
+    for row in (body.get("results") or {}).get("bindings") or []:
+        owner = (row.get("owner") or {}).get("value")
+        repo = (row.get("repo") or {}).get("value")
+        if owner and repo:
+            by_owner.setdefault(owner, []).append(repo)
+    return list(by_owner.items())
+
+
 def build_owner_grouped_projects(
     *,
-    neo4j_endpoint: str,
-    neo4j_auth: tuple[str, str],
+    sparql_endpoint: str,
+    auth: tuple[str, str] | None = None,
     include_unexplored: bool = False,
     min_repos_per_owner: int = 1,
     title_prefix: str = "",
+    timeout: float = 60.0,
+    client: httpx.Client | None = None,
 ) -> tuple[dict[str, Any], int]:
-    """Query Neo4j for ``Repo`` nodes and group them by ``owner``.
+    """Read the crawl graph's resources and group them by owner handle.
 
-    ``include_unexplored=False`` filters to repos the crawl actually visited
-    (``r.is_explored = true``). ``min_repos_per_owner`` drops owners too
-    small to be interesting; the default 1 keeps everyone. Returns
-    ``(projects_json, repo_count)``.
+    ``include_unexplored=False`` keeps resources the crawl actually visited.
+    ``min_repos_per_owner`` drops owners too small to be interesting; the
+    default 1 keeps everyone. Returns ``(projects_json, repo_count)``.
     """
-    from neo4j import GraphDatabase
-
-    where = "" if include_unexplored else "WHERE r.is_explored = true"
-    cypher = (
-        f"MATCH (r:Repo) {where} RETURN r.owner AS owner, collect(r.full_name) AS repos"
+    body = sparql_select(
+        sparql_endpoint,
+        owner_grouped_query(include_unexplored=include_unexplored),
+        auth=auth,
+        timeout=timeout,
+        client=client,
     )
-
-    driver = GraphDatabase.driver(neo4j_endpoint, auth=neo4j_auth)
-    try:
-        with driver.session() as session:
-            rows = [(r["owner"], list(r["repos"] or [])) for r in session.run(cypher)]
-    finally:
-        driver.close()
-
     return group_repos_by_owner(
-        rows,
+        owner_rows_from_bindings(body),
         min_repos_per_owner=min_repos_per_owner,
         title_prefix=title_prefix,
     )

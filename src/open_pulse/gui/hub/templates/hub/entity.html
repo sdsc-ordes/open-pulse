@@ -105,7 +105,7 @@
   </template>
 
   {# Non-github entities — surface the GitHub repos they reference.
-     Each item navigates to the github.com hub page, where Neo4j
+     Each item navigates to the github.com hub page, where crawl-graph
      neighbours + OpenSearch activity show up. #}
   <template x-if="done && found">
     <div x-data='hubPanel({{ ref_payload | tojson }}, "connected", "🔗 Connected on GitHub")' x-init="load()"
@@ -123,7 +123,7 @@
 
   {# Community behind the cited code — union of contributors / owners
      across all connected GitHub repos. Lights up only when at least
-     one of those repos is indexed in Neo4j. #}
+     one of those repos is in the crawl graph. #}
   <template x-if="done && found">
     <div x-data='hubPanel({{ ref_payload | tojson }}, "community", "👥 Main developers")' x-init="load()"
          x-show="loading || html.length > 0">

@@ -73,7 +73,6 @@ full `--with-grimoire` stack is running and indexing repos.
 | Service                | Approx. RSS | Notes                                 |
 | ---------------------- | ----------: | ------------------------------------- |
 | OpenSearch             |       1.5 G | `-Xms1g -Xmx1g` + Lucene off-heap     |
-| Neo4j                  |       2.0 G | 1 G heap + 512 M page cache + native  |
 | git-metadata-extractor |       1.5 G | LLM clients + RAG indices             |
 | Mordred                |       1.5 G | Perceval workers + sirmordred         |
 | Qdrant                 |     ~ 700 M | Per-collection memory grows with data |
@@ -95,7 +94,7 @@ Recommended host:
 | Swap     | 30+ GiB   | 30+ GiB     | Safety net for the JVMs under burst load.            |
 
 :::warning Provision swap
-Several services (OpenSearch, Neo4j, the extractor) will briefly burst
+Several services (OpenSearch, Mordred, the extractor) will briefly burst
 above their `mem_limit` during startup. Without swap, the kernel OOM
 killer will reap them on a 8 GiB host. Provision **at least 30 GiB**
 of swap on the host as a safety net.
@@ -124,8 +123,6 @@ layout:
 | **80**    | `openpulse-edge-proxy`  | 80            | hard-coded (Caddy)   |
 | **443**   | `openpulse-edge-proxy`  | 443           | hard-coded (Caddy)   |
 | **7502**  | `sparql-proxy`          | 7878          | `SPARQL_PROXY_PORT`  |
-| **7503**  | `neo4j` (Browser/HTTP)  | 7474          | `NEO4J_HTTP_PORT`    |
-| **7504**  | `neo4j` (Bolt)          | 7687          | `NEO4J_BOLT_PORT`    |
 | **7507**  | `open-pulse-hub`        | 8000          | `HUB_PORT`           |
 | **7508**  | `grimoirelab nginx`     | 8000          | hard-coded in compose|
 | **7509**  | `portainer`             | 9000          | `PORTAINER_PORT`     |
@@ -141,8 +138,6 @@ To pick different ports, edit the corresponding env var in
 
 ```bash
 # infra/.env
-NEO4J_HTTP_PORT=7503
-NEO4J_BOLT_PORT=7504
 SPARQL_PROXY_PORT=7502
 HUB_PORT=7507
 PORTAINER_PORT=7509
@@ -155,12 +150,11 @@ auto-follow `*_PORT` changes — you must update them by hand:
 
 ```bash
 # infra/.env  (use the host's public hostname or IP)
-HUB_NEO4J_BROWSER_URL=http://<host>:7503
 HUB_SPARQL_BROWSER_URL=http://<host>:7502
 ```
 
 Without these the hub's quick-link tiles point at the default
-`localhost:7474` / `localhost:7878`, which fail from any browser other
+`localhost:7878`, which fails from any browser other
 than one running on the deploy host.
 :::
 
@@ -188,9 +182,9 @@ Contents:
 
 - Image references (`OPEN_PULSE_IMAGE`, `CRAWLER_IMAGE`,
   `EXTRACTOR_IMAGE`, `OPEN_PULSE_APPLIER_IMAGE`)
-- Host-published port maps (`NEO4J_HTTP_PORT`, `HUB_PORT`, …)
-- Resource limits (`NEO4J_MEM_LIMIT`, `OPENSEARCH_JAVA_OPTS`, …)
-- Container-internal passwords (`NEO4J_AUTH`, `OPENSEARCH_PASSWORD`,
+- Host-published port maps (`SPARQL_PROXY_PORT`, `HUB_PORT`, …)
+- Resource limits (`OXIGRAPH_MEM_LIMIT`, `OPENSEARCH_JAVA_OPTS`, …)
+- Container-internal passwords (`SPARQL_AUTH`, `OPENSEARCH_PASSWORD`,
   `MYSQL_ROOT_PASSWORD`, …)
 - Service tokens (`CRAWLER_API_TOKEN`, `EXTRACTOR_API_TOKEN`,
   `EXTRACTOR_GITHUB_TOKEN`, `EXTRACTOR_OPENAI_API_KEY`, …)
@@ -198,8 +192,8 @@ Contents:
 ### `<repo>/.env` — the tool/client env
 
 This is for the open-pulse Python CLI / hub when running on the host as
-a **client** against external infrastructure (someone else's Neo4j,
-SPARQL store, crawler). **Compose never loads it.** If you are bringing
+a **client** against external infrastructure (someone else's SPARQL
+store, crawler). **Compose never loads it.** If you are bringing
 infra up locally, this file is irrelevant — ignore it.
 
 ### Seeding from the example
@@ -404,10 +398,10 @@ docker compose \
 
 This starts:
 
-- `neo4j` (default profile, always included)
 - `open-pulse-crawler` (`--profile crawler`)
 - `git-metadata-extractor` + `gme-qdrant` + `selenium` (`--profile extractor`)
-- `oxigraph` + `sparql-proxy` (`--profile sparql`)
+- `oxigraph` + `sparql-proxy` (`--profile sparql`; holds the crawl graph and
+  the extractor output)
 - `open-pulse-hub` (`--profile hub`)
 - `open-pulse-cli` (always included via the `cli.yml` overlay)
 
@@ -481,7 +475,6 @@ and a `restarting (1)` loop.
 | Mordred                | `grimoirelab/grimoirelab:1.20.3`     | `grimoire` (1000:1000) |
 | MariaDB                | `mariadb:11.8`                       | `mysql` (999:999)      |
 | Valkey                 | `valkey/valkey:8`                    | `valkey` (999:999)     |
-| Neo4j                  | `neo4j:2025.05.1`                    | `neo4j` (7474:7474)    |
 | Extractor              | `git-metadata-extractor:develop`     | `non-root-user` (1000:1000 in published image)|
 | Qdrant                 | `qdrant/qdrant:v1.18.0`              | `qdrant` (1000:1000)   |
 | GrimoireLab Postgres   | `postgres:16-alpine`                 | `postgres` (999:999)   |
@@ -634,8 +627,8 @@ the role onto the session cookie. API clients sending
 challenge (no UI redirect), so existing curl / SDK automation is unaffected.
 
 The home page should show green tiles for every running service plus a
-marquee at the top with live SPARQL repo / Neo4j node / Neo4j relation
-counts.
+marquee at the top with live SPARQL repository and crawl graph node /
+relation counts.
 
 #### Production knobs
 
@@ -682,15 +675,19 @@ curl -s -u openpulse:<SPARQL_PASS> -X POST \
   http://<host>:7502/update
 ```
 
-### 9.5 Neo4j
+### 9.5 The crawl graph
+
+After a quest has run `crawl_graph_upload`, the crawl graph
+(`urn:pulse:graph:crawl`) holds the crawled accounts and resources. Count
+them by class:
 
 ```bash
-# Bolt port (via cypher-shell, if installed)
-cypher-shell -a bolt://<host>:7504 -u neo4j -p <NEO4J_PASS> 'RETURN 1'
-
-# HTTP Browser
-xdg-open http://<host>:7503
+curl -s -u openpulse:<SPARQL_PASS> -H 'Accept: text/csv' \
+  --data-urlencode 'query=SELECT ?class (COUNT(?s) AS ?n) WHERE { GRAPH <urn:pulse:graph:crawl> { ?s a ?class } } GROUP BY ?class' \
+  http://<host>:7502/query
 ```
+
+See [Crawl graph](../concepts/crawl-graph.md) for the vocabulary.
 
 ---
 
@@ -777,10 +774,9 @@ sudo systemctl start docker
 
 For online backups, OpenSearch supports
 [snapshots](https://opensearch.org/docs/latest/tuning-your-cluster/availability-and-recovery/snapshots/),
-and Neo4j supports
-[`neo4j-admin backup`](https://neo4j.com/docs/operations-manual/current/backup/). Both
-are out of scope for this guide — use them on hosts where the cost of
-a full stop is too high.
+and `scripts/backup.sh` dumps Oxigraph (crawl graph included) over HTTP
+without stopping it. Snapshots are out of scope for this guide — use them
+on hosts where the cost of a full stop is too high.
 
 ---
 

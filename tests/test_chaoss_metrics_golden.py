@@ -1,6 +1,6 @@
 """Characterization ("golden") tests for every CHAOSS metric body.
 
-``chaoss/metrics`` computes 35 metrics, each a hand-written pipeline: build a
+``chaoss/metrics`` computes 36 metrics, each a hand-written pipeline: build a
 query, run it, turn the answer into a ``MetricResult`` with query traces and
 copy-pasteable reproduce recipes. These tests pin the *complete observable
 output* of every metric so the module can be restructured without changing a
@@ -30,8 +30,8 @@ Scenarios
                       error, return empty, record a failure → "unavailable"
 ``even``              like ``data``, but twelve equally active authors and a
                       perfectly regular commit cadence (other regimes)
-``stores_raise``      SPARQL / Neo4j raise (pins the ``except`` branches)
-``nothing_answers``   SPARQL / Neo4j raise *and* OpenSearch has no answer
+``stores_raise``      SPARQL raises (pins the ``except`` branches)
+``nothing_answers``   SPARQL raises *and* OpenSearch has no answer
 
 Regenerating
 ------------
@@ -214,6 +214,14 @@ _TERMS = {
     "sparse": {"state": [("open", 2)], "author_name": []},
 }
 
+# Keys of the software_citations queries (the text between SELECT and WHERE).
+_CITES_TOTAL = (
+    "(SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n"
+    "       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest)"
+)
+_CITES_PAPERS = "DISTINCT ?paper ?title ?count ?date"
+_CITES_YEARS = "?year (SUM(?count) AS ?citing)"
+
 # Days (after the window start) that had commits — irregular on purpose.
 _ACTIVE_DAY_OFFSETS = [0, 1, 2, 5, 6, 13, 14, 15, 29, 30, 45, 60, 61, 75, 200, 410]
 
@@ -278,6 +286,37 @@ _SPARQL_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
                 "latest": _lit("2026-04-10T00:00:00Z"),
             }
         ],
+        # Two papers, counted on different days.
+        _CITES_TOTAL: [
+            {
+                "total": _lit("412"),
+                "papers": _lit("2"),
+                "earliest": _lit("2026-03-02"),
+                "latest": _lit("2026-06-14"),
+            }
+        ],
+        _CITES_PAPERS: [
+            {
+                "paper": _uri("https://doi.org/10.1000/widget.2019"),
+                "title": _lit("Widget: a toolkit for reproducible widgets"),
+                "count": _lit("400"),
+                "date": _lit("2026-06-14"),
+            },
+            {
+                "paper": _uri("https://doi.org/10.48550/arxiv.1901.00001"),
+                "count": _lit("12"),
+                "date": _lit("2026-03-02"),
+            },
+        ],
+        # 2021 is missing (no citing work that year); one row is malformed.
+        _CITES_YEARS: [
+            {"year": _lit("2019"), "citing": _lit("12")},
+            {"year": _lit("2020"), "citing": _lit("40")},
+            {"year": _lit("2022"), "citing": _lit("150")},
+            {"year": _lit("2023"), "citing": _lit("120")},
+            {"year": _lit("2024"), "citing": _lit("90")},
+            {"year": _lit("n/a"), "citing": _lit("1")},
+        ],
     },
     "sparse": {
         "(COUNT(DISTINCT ?person) AS ?n)": [{"n": _lit("0")}],
@@ -303,35 +342,58 @@ _SPARQL_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
                 "latest": _lit("2025-01-10T00:00:00Z"),
             }
         ],
+        # A paper OpenAlex knows that nothing cites yet: 0 is a count.
+        _CITES_TOTAL: [
+            {
+                "total": _lit("0"),
+                "papers": _lit("1"),
+                "earliest": _lit("2026-06-14"),
+                "latest": _lit("2026-06-14"),
+            }
+        ],
+        _CITES_PAPERS: [
+            {
+                "paper": _uri("https://doi.org/10.1000/widget"),
+                "count": _lit("0"),
+                "date": _lit("2026-06-14"),
+            }
+        ],
+        _CITES_YEARS: [],
     },
 }
 
 _GH = "https://github.com/"
-_NEO4J_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
+# The crawl graph's answers (the metrics query it through SPARQL too).
+_CRAWL_ROWS: dict[str, dict[str, list[dict[str, Any]]]] = {
     "data": {
-        "count(DISTINCT u) AS contributors": [{"contributors": 58}],
-        "count(DISTINCT fork) AS observed_forks": [{"observed_forks": 9}],
-        "dep.full_name AS dependent": [
-            {"dependent": _GH + "acme-labs/app"},
-            {"dependent": _GH + "other-org/consumer"},
-            {"dependent": None},
-            {"dependent": _GH + "zeta/plugin"},
+        "(COUNT(DISTINCT ?user) AS ?contributors)": [{"contributors": _lit("58")}],
+        "(COUNT(DISTINCT ?fork) AS ?observed_forks)": [{"observed_forks": _lit("9")}],
+        "DISTINCT ?dependent": [
+            {"dependent": _uri(_GH + "acme-labs/app")},
+            {"dependent": _uri(_GH + "other-org/consumer")},
+            {},
+            {"dependent": _uri(_GH + "zeta/plugin")},
         ],
-        "count(DISTINCT dep) AS n": [{"n": 3}],
-        "count(DISTINCT dep) AS direct_dependencies": [{"direct_dependencies": 7}],
-        "DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12": [
-            {"dep": _GH + f"upstream/lib-{c}"} for c in "abcdefg"
+        "(COUNT(DISTINCT ?dependent) AS ?n)": [{"n": _lit("3")}],
+        "(COUNT(DISTINCT ?dep) AS ?direct_dependencies)": [
+            {"direct_dependencies": _lit("7")}
         ],
+        "DISTINCT ?dep": [{"dep": _uri(_GH + f"upstream/lib-{c}")} for c in "abcdefg"],
     },
     "sparse": {
-        "count(DISTINCT u) AS contributors": [{"contributors": 0}],
-        "count(DISTINCT fork) AS observed_forks": [{"observed_forks": 2}],
-        "dep.full_name AS dependent": [],
-        "count(DISTINCT dep) AS n": [{"n": 0}],
-        "count(DISTINCT dep) AS direct_dependencies": [{"direct_dependencies": 0}],
-        "DISTINCT dep.full_name AS dep ORDER BY dep LIMIT 12": [],
+        "(COUNT(DISTINCT ?user) AS ?contributors)": [{"contributors": _lit("0")}],
+        "(COUNT(DISTINCT ?fork) AS ?observed_forks)": [{"observed_forks": _lit("2")}],
+        "DISTINCT ?dependent": [],
+        "(COUNT(DISTINCT ?dependent) AS ?n)": [{"n": _lit("0")}],
+        "(COUNT(DISTINCT ?dep) AS ?direct_dependencies)": [
+            {"direct_dependencies": _lit("0")}
+        ],
+        "DISTINCT ?dep": [],
     },
 }
+for _mode, _rows in _CRAWL_ROWS.items():
+    assert not set(_rows) & set(_SPARQL_ROWS[_mode]), "SELECT keys must not collide"
+    _SPARQL_ROWS[_mode].update(_rows)
 
 # (homepage, license_spdx, readme_path, primary_language, raw)
 _INDEX_ROW = {
@@ -351,12 +413,13 @@ _README_CARD = (
 
 
 class FakeBackends:
-    """Stands in for OpenSearch, SPARQL, Neo4j and the DuckDB repo index.
+    """Stands in for OpenSearch, SPARQL (metadata and crawl graph) and the
+    DuckDB repo index.
 
     Every request is recorded in :attr:`requests`. ``mode`` selects the
     canned behaviour — see the module docstring. A query shape the fake does
     not know is a test bug, never a silent empty: OpenSearch aggregations
-    raise, SPARQL / Cypher land in :attr:`unmatched` (asserted empty).
+    raise, SPARQL lands in :attr:`unmatched` (asserted empty).
     """
 
     def __init__(self, mode: str, data_root: Path) -> None:
@@ -376,7 +439,6 @@ class FakeBackends:
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(os_mod, "_post", self.os_post)
         monkeypatch.setattr(stores, "sparql_select", self.sparql_select)
-        monkeypatch.setattr(stores, "neo4j_run", self.neo4j_run)
         monkeypatch.setattr(duckdb_browser, "_connect", self.duckdb_connect)
         monkeypatch.setattr(duckdb_browser, "_DATA_ROOT", self.data_root)
         if self.mode in ("sparse", "raise"):
@@ -559,27 +621,6 @@ class FakeBackends:
             return []
         return copy.deepcopy(rows)
 
-    # ── Neo4j ─────────────────────────────────────────────────────────
-
-    def neo4j_run(
-        self, cypher: str, params: dict[str, Any] | None = None
-    ) -> list[dict[str, Any]]:
-        self.requests.append({"backend": "neo4j", "cypher": cypher, "params": params})
-        if self.mode == "down":
-            stores.record_failure("neo4j", "unreachable")
-            return []
-        if self.raises:
-            raise RuntimeError("neo4j exploded")
-        if self.graph == "empty":
-            return []
-        m = re.search(r"^RETURN\s+(.*)$", cypher, re.M)
-        key = m.group(1) if m else ""
-        rows = _NEO4J_ROWS[self.graph].get(key)
-        if rows is None:
-            self.unmatched.append(f"neo4j: {key!r}")
-            return []
-        return copy.deepcopy(rows)
-
     # ── DuckDB ``github_repos`` index ─────────────────────────────────
 
     def duckdb_connect(self, db_path: Path) -> Any:
@@ -743,7 +784,7 @@ def test_scenarios_exercise_the_intended_paths(
     assert data["result"]["value"] == "14"
     assert data["result"]["recipes"]
     backends = {r["backend"] for r in data["requests"]}
-    assert backends == {"opensearch", "sparql", "neo4j"}
+    assert backends == {"opensearch", "sparql"}
 
     down = _compute("contributors", "backend_down", monkeypatch, tmp_path / "down")
     assert down["result"]["unavailable"] is True
@@ -755,6 +796,6 @@ def test_scenarios_exercise_the_intended_paths(
 
     raised = _compute("technical_fork", "stores_raise", monkeypatch, tmp_path / "r")
     assert [q["error"] for q in raised["result"]["queries"]] == [
-        "neo4j exploded",
+        "sparql exploded",
         "sparql exploded",
     ]

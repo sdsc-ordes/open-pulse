@@ -1,6 +1,6 @@
 ---
 name: crawling-repos
-description: Use when crawling GitHub repos/users/orgs with the Open Pulse crawler — seeds, BFS depth, dependencies/dependents/issues/PRs, and the issue_max/pr_max cap. Produces a crawler-graph.json for neo4j_upload and the GME.
+description: Use when crawling GitHub repos/users/orgs with the Open Pulse crawler — seeds, BFS depth, dependencies/dependents/issues/PRs, and the issue_max/pr_max cap. Produces a crawler-graph.json for crawl_graph_upload and the GME.
 ---
 
 # Crawling repos
@@ -58,5 +58,5 @@ print({k: len(d.get(k, {})) for k in ("repos","users","orgs","teams")})
 PY
 ```
 
-Next: [uploading-to-neo4j](../uploading-to-neo4j/SKILL.md) and
+Next: [uploading-crawl-graph](../uploading-crawl-graph/SKILL.md) and
 [extracting-metadata-gme](../extracting-metadata-gme/SKILL.md) both consume this file.

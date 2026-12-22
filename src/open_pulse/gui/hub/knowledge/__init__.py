@@ -6,7 +6,7 @@ org, …) by stitching together:
 
 * SPARQL facts from Oxigraph (schema.org-typed metadata extracted by
   the GME service).
-* 1-hop graph neighbours from Neo4j (the crawl graph).
+* 1-hop graph neighbours from the crawl graph (``urn:pulse:graph:crawl``).
 * Pre-computed semantic chunks from the gme-qdrant collections that
   the GME V2 RAG path already maintains
   (``github_repos``, ``zenodo_records``, ``hf_*``, ``ror_*``,

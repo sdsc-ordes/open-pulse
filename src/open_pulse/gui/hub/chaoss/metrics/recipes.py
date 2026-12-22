@@ -10,7 +10,6 @@ from .backends import _AUTHOR_BUCKET_CAP, _AUTHOR_PAGE_SIZE, _TTFA_FIELDS
 from .model import QueryTrace
 
 _API_PATH_BY_ENGINE = {
-    "cypher": "/api/databases/cypher/query",
     "sparql": "/api/databases/sparql/query",
     "opensearch": "/api/databases/opensearch/query",
 }
@@ -113,7 +112,7 @@ def _build_recipes(
         "",
     ]
     for i, (t, ex) in enumerate(zip(traces, extracts), start=1):
-        path = _API_PATH_BY_ENGINE.get(t.engine, "/api/databases/cypher/query")
+        path = _API_PATH_BY_ENGINE.get(t.engine, "/api/databases/sparql/query")
         py.append(f"# ── trace {i}: {t.title} ──")
         if t.engine == "opensearch":
             body, _ = _os_request(t)
@@ -146,7 +145,7 @@ def _build_recipes(
         "",
     ]
     for i, (t, ex) in enumerate(zip(traces, extracts), start=1):
-        path = _API_PATH_BY_ENGINE.get(t.engine, "/api/databases/cypher/query")
+        path = _API_PATH_BY_ENGINE.get(t.engine, "/api/databases/sparql/query")
         if t.engine == "opensearch":
             body, parsed = _os_request(t)
             body_json = json.dumps(body, indent=2 if parsed else None)
@@ -193,7 +192,7 @@ def _build_recipes(
         "(async () => {",
     ]
     for i, (t, ex) in enumerate(zip(traces, extracts), start=1):
-        path = _API_PATH_BY_ENGINE.get(t.engine, "/api/databases/cypher/query")
+        path = _API_PATH_BY_ENGINE.get(t.engine, "/api/databases/sparql/query")
         js.append(f"  // ── trace {i}: {t.title} ──")
         if t.engine == "opensearch":
             body_str = _js_pretty_object(_os_request(t)[0], indent=2)
@@ -317,7 +316,7 @@ def _whole_response(n: int = 1) -> dict[str, str]:
 
 
 def _first_column(n: int = 1) -> dict[str, str]:
-    """First column of every row of a SPARQL / Cypher result, as a list."""
+    """First column of every row of a SPARQL result, as a list."""
     return {
         "python": f"[row[0] for row in r{n}.get('rows', [])]",
         "bash": "[.rows[][0]]",
@@ -326,20 +325,11 @@ def _first_column(n: int = 1) -> dict[str, str]:
 
 
 def _row_count(n: int = 1) -> dict[str, str]:
-    """Number of rows of a SPARQL / Cypher result."""
+    """Number of rows of a SPARQL result."""
     return {
         "python": f"len(r{n}.get('rows', []))",
         "bash": "[.rows[]] | length",
         "js": f"(r{n}.rows || []).length",
-    }
-
-
-def _cypher_scalar(n: int = 1) -> dict[str, str]:
-    """The single number a Cypher ``RETURN count(…)`` yields (0 if no row)."""
-    return {
-        "python": f"r{n}['rows'][0][0] if r{n}.get('rows') else 0",
-        "bash": ".rows[0][0] // 0",
-        "js": f"(r{n}.rows && r{n}.rows[0]) ? r{n}.rows[0][0] : 0",
     }
 
 

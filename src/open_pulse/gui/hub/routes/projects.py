@@ -442,30 +442,14 @@ def build_by_owner(
     """Build (and optionally apply) an owner-grouped projects.json.
 
     Body (all optional):
-      include_unexplored: bool          — include unvisited Repo nodes too
+      include_unexplored: bool          — include resources the crawl did not visit
       min_repos_per_owner: int          — drop owners with < N repos
       title_prefix: str                 — prepend to each group's display title
       apply: bool                       — also POST to the applier
-      neo4j_password: str               — override server-side NEO4J_AUTH
 
     Returns ``{owners, repos, projects_json, applied, applier_response?}``.
     """
-    import os
-
     settings = get_settings()
-
-    pw = (payload.get("neo4j_password") or "").strip()
-    if not pw:
-        # Match the runner's parsing — NEO4J_AUTH is "user/password".
-        raw = os.environ.get("NEO4J_AUTH", "")
-        if "/" in raw:
-            pw = raw.split("/", 1)[1]
-    if not pw:
-        raise HTTPException(
-            status_code=400,
-            detail="No Neo4j password available. Set NEO4J_AUTH in .env or "
-            "include neo4j_password in the request body.",
-        )
 
     include_unexplored = bool(payload.get("include_unexplored", False))
     min_repos = int(payload.get("min_repos_per_owner", 1) or 1)
@@ -474,15 +458,15 @@ def build_by_owner(
 
     try:
         projects, total = ac.build_owner_grouped_projects(
-            neo4j_endpoint=settings.neo4j_url,
-            neo4j_auth=("neo4j", pw),
+            sparql_endpoint=settings.sparql_url,
+            auth=sparql.store_auth(settings),
             include_unexplored=include_unexplored,
             min_repos_per_owner=min_repos,
             title_prefix=title_prefix,
         )
     except Exception as exc:
         raise HTTPException(
-            status_code=502, detail=f"Neo4j query failed: {exc}"
+            status_code=502, detail=f"Crawl graph query failed: {exc}"
         ) from exc
 
     response: dict[str, Any] = {

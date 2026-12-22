@@ -33,14 +33,14 @@
     </div>
 
     <div class="card tone-info">
-      <div class="card-title">Neo4j</div>
+      <div class="card-title">Crawl graph</div>
       <div class="flex items-baseline gap-3 mt-1">
         <div>
-          <div class="stat-value" :class="stats.neo4j.nodes === null ? 'muted' : ''" x-text="stats.neo4j.nodes === null ? '—' : stats.neo4j.nodes"></div>
+          <div class="stat-value" :class="stats.crawl.nodes === null ? 'muted' : ''" x-text="stats.crawl.nodes === null ? '—' : stats.crawl.nodes"></div>
           <div class="card-meta">nodes</div>
         </div>
         <div>
-          <div class="stat-value" :class="stats.neo4j.rels === null ? 'muted' : ''" x-text="stats.neo4j.rels === null ? '—' : stats.neo4j.rels"></div>
+          <div class="stat-value" :class="stats.crawl.rels === null ? 'muted' : ''" x-text="stats.crawl.rels === null ? '—' : stats.crawl.rels"></div>
           <div class="card-meta">relationships</div>
         </div>
       </div>
@@ -90,7 +90,6 @@
          No hostname literal lives here so the same template works on a
          laptop, a staging box, or the openpulse.epfl.ch deployment. #}
       {% set links = [
-        ('Neo4j Browser', neo4j_browser_url,        'graph database',                'tone-info'),
         ('SPARQL store',  sparql_browser_url,       'oxigraph + caddy',              'tone-info'),
         ('Crawler API',   crawler_docs_url,         'github crawler swagger',        'tone-info'),
         ('GME extractor', extractor_docs_url,       'metadata extractor swagger',    'tone-info'),
@@ -118,7 +117,7 @@ function dashHome() {
     stats: {
       services: { total: 0, running: 0, healthy: 0, uptime_max_human: '—' },
       sparql:   { repos: null },
-      neo4j:    { nodes: null, rels: null },
+      crawl:    { nodes: null, rels: null },
     },
     lastRefreshed: '',
     async refresh() {

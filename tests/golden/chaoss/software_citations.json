@@ -1,0 +1,645 @@
+{
+ "backend_down": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}"
+   }
+  ],
+  "result": {
+   "error": "data source unavailable: sparql timeout",
+   "examples": [],
+   "headline_tone": null,
+   "label": "data source unavailable",
+   "notes": "No citation count is stored for this repository. Either it names no paper of its own (no CITATION.cff preferred-citation, CITATION.bib or 'How to cite' section), OpenAlex does not know that paper, or the repository has not been extracted and unified since GME began recording counts.\n\nCounts the works that cite the paper describing the software (`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or README asks to be cited), as OpenAlex reported them. GME reads the count when it extracts the repository and records it on the paper with its date, like the stars on a repository; it reuses an OpenAlex record for up to 90 days. The count shown is the latest the canonical graph holds, so it is as old as the last unification.\n\nLimits:\n\n- It counts citations of the paper, not use of the software: a paper can be cited for its method by people who never ran the code.\n- A repository with several papers shows their sum. A preprint and its journal version that OpenAlex keeps apart are two papers, so a work citing both counts twice; when OpenAlex has merged them, they are one.\n- Software DOIs (Zenodo) are not counted yet. Even once they are, they are rarely cited formally, and OpenAlex covers them thinly.\n- Mentions without a formal reference, such as a GitHub URL in a footnote or a methods section, are missed.\n- Papers linked from the README as related work never count: only the paper the repository asks to be cited for.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "SPARQL timeout",
+     "index": null,
+     "mode": null,
+     "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}",
+     "result_summary": "0 rows",
+     "store": "SPARQL",
+     "title": "Citations of acme-labs/widget.py's papers"
+    }
+   ],
+   "recipes": null,
+   "secondary": "sparql timeout — not a measured zero; retry shortly",
+   "series": [],
+   "series_unit": "events",
+   "slug": "software_citations",
+   "unavailable": true,
+   "unification": "Sum of `pulse:citationCount` over the distinct papers this repository declares (`pulse:describedBy`) in `<urn:pulse:graph:canonical>`, each read from the paper's `pulse:hasCitationCount` as OpenAlex reported it on its `pulse:citationCountDate`. The yearly series sums the counts' `pulse:hasYearlyCitationCount`.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "data": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}"
+   },
+   {
+    "backend": "sparql",
+    "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper"
+   },
+   {
+    "backend": "sparql",
+    "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "count": "400",
+     "detail": "https://doi.org/10.1000/widget.2019",
+     "label": "Widget: a toolkit for reproducible widgets",
+     "source": "OpenAlex"
+    },
+    {
+     "count": "12",
+     "detail": "https://doi.org/10.48550/arxiv.1901.00001",
+     "label": "https://doi.org/10.48550/arxiv.1901.00001",
+     "source": "OpenAlex"
+    }
+   ],
+   "headline_tone": null,
+   "label": "works citing its papers",
+   "notes": "Counts the works that cite the paper describing the software (`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or README asks to be cited), as OpenAlex reported them. GME reads the count when it extracts the repository and records it on the paper with its date, like the stars on a repository; it reuses an OpenAlex record for up to 90 days. The count shown is the latest the canonical graph holds, so it is as old as the last unification.\n\nLimits:\n\n- It counts citations of the paper, not use of the software: a paper can be cited for its method by people who never ran the code.\n- A repository with several papers shows their sum. A preprint and its journal version that OpenAlex keeps apart are two papers, so a work citing both counts twice; when OpenAlex has merged them, they are one.\n- Software DOIs (Zenodo) are not counted yet. Even once they are, they are rarely cited formally, and OpenAlex covers them thinly.\n- Mentions without a formal reference, such as a GitHub URL in a footnote or a methods section, are missed.\n- Papers linked from the README as related work never count: only the paper the repository asks to be cited for.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}",
+     "result_summary": "1 row",
+     "store": "SPARQL",
+     "title": "Citations of acme-labs/widget.py's papers"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper",
+     "result_summary": "2 papers",
+     "store": "SPARQL",
+     "title": "Papers describing acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year",
+     "result_summary": "6 years",
+     "store": "SPARQL",
+     "title": "Citing works per year, acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'software_citations' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# The latest citation counts of the papers this repository\\n# declares as its own, summed. Each paper counts once.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\\n  SELECT DISTINCT ?paper ?count ?date WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:citationCount ?count ;\\n             pulse:citationCountDate ?date .\\n    }\\n  }\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# The papers this repository declares, with their counts.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\\n  GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    OPTIONAL { ?paper schema:name ?title }\\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\\n               ?counted pulse:citationCount ?count ;\\n                        pulse:citationCountDate ?date }\\n  }\\n}\\nORDER BY DESC(?count) ?paper\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '[.rows[][0]]')\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nbody3=$(cat <<'__BODY__'\n{\n  \"query\": \"# Citing works per publication year, summed over the papers.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\\n  SELECT DISTINCT ?paper ?year ?count WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:hasYearlyCitationCount ?yearly .\\n    ?yearly pulse:citationYear ?year ;\\n            pulse:citationCount ?count .\\n    }\\n  }\\n}\\nGROUP BY ?year\\nORDER BY ?year\"\n}\n__BODY__\n)\nr3=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body3\")\nv3=$(echo \"$r3\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$v1\necho \"software_citations = $headline\"",
+    "js": "// Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Citations of acme-labs/widget.py's papers ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}`,\n  });\n  const v1 = r1.rows?.[0]?.[0] != null ? Number(r1.rows[0][0]) : null;\n\n  // ── trace 2: Papers describing acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper`,\n  });\n  const v2 = (r2.rows || []).map(row => row[0]);\n\n  // ── trace 3: Citing works per year, acme-labs/widget.py ──\n  const r3 = await post(\"/api/databases/sparql/query\", {\n    query: `# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year`,\n  });\n  const v3 = (r3.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`software_citations = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nquery1 = \"\"\"# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = int(r1['rows'][0][0]) if r1.get('rows') and r1['rows'][0][0] is not None else None\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nquery2 = \"\"\"# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = [row[0] for row in r2.get('rows', [])]\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nquery3 = \"\"\"# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year\"\"\"\nr3 = post('/api/databases/sparql/query', {\"query\": query3})\nv3 = [row[0] for row in r3.get('rows', [])]\n\n# ── unification ──\nheadline = v1\nprint(f\"software_citations = {headline}\")"
+   },
+   "secondary": "counted 2026-03-02 to 2026-06-14 by OpenAlex, over 2 papers",
+   "series": [
+    {
+     "date": "2019",
+     "value": 12
+    },
+    {
+     "date": "2020",
+     "value": 40
+    },
+    {
+     "date": "2021",
+     "value": 0
+    },
+    {
+     "date": "2022",
+     "value": 150
+    },
+    {
+     "date": "2023",
+     "value": 120
+    },
+    {
+     "date": "2024",
+     "value": 90
+    }
+   ],
+   "series_unit": "citing works",
+   "slug": "software_citations",
+   "unavailable": false,
+   "unification": "Sum of `pulse:citationCount` over the distinct papers this repository declares (`pulse:describedBy`) in `<urn:pulse:graph:canonical>`, each read from the paper's `pulse:hasCitationCount` as OpenAlex reported it on its `pulse:citationCountDate`. The yearly series sums the counts' `pulse:hasYearlyCitationCount`.",
+   "value": "412",
+   "visual": null
+  }
+ },
+ "data_long_window": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}"
+   },
+   {
+    "backend": "sparql",
+    "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper"
+   },
+   {
+    "backend": "sparql",
+    "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "count": "400",
+     "detail": "https://doi.org/10.1000/widget.2019",
+     "label": "Widget: a toolkit for reproducible widgets",
+     "source": "OpenAlex"
+    },
+    {
+     "count": "12",
+     "detail": "https://doi.org/10.48550/arxiv.1901.00001",
+     "label": "https://doi.org/10.48550/arxiv.1901.00001",
+     "source": "OpenAlex"
+    }
+   ],
+   "headline_tone": null,
+   "label": "works citing its papers",
+   "notes": "Counts the works that cite the paper describing the software (`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or README asks to be cited), as OpenAlex reported them. GME reads the count when it extracts the repository and records it on the paper with its date, like the stars on a repository; it reuses an OpenAlex record for up to 90 days. The count shown is the latest the canonical graph holds, so it is as old as the last unification.\n\nLimits:\n\n- It counts citations of the paper, not use of the software: a paper can be cited for its method by people who never ran the code.\n- A repository with several papers shows their sum. A preprint and its journal version that OpenAlex keeps apart are two papers, so a work citing both counts twice; when OpenAlex has merged them, they are one.\n- Software DOIs (Zenodo) are not counted yet. Even once they are, they are rarely cited formally, and OpenAlex covers them thinly.\n- Mentions without a formal reference, such as a GitHub URL in a footnote or a methods section, are missed.\n- Papers linked from the README as related work never count: only the paper the repository asks to be cited for.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}",
+     "result_summary": "1 row",
+     "store": "SPARQL",
+     "title": "Citations of acme-labs/widget.py's papers"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper",
+     "result_summary": "2 papers",
+     "store": "SPARQL",
+     "title": "Papers describing acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year",
+     "result_summary": "6 years",
+     "store": "SPARQL",
+     "title": "Citing works per year, acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'software_citations' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# The latest citation counts of the papers this repository\\n# declares as its own, summed. Each paper counts once.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\\n  SELECT DISTINCT ?paper ?count ?date WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:citationCount ?count ;\\n             pulse:citationCountDate ?date .\\n    }\\n  }\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# The papers this repository declares, with their counts.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\\n  GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    OPTIONAL { ?paper schema:name ?title }\\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\\n               ?counted pulse:citationCount ?count ;\\n                        pulse:citationCountDate ?date }\\n  }\\n}\\nORDER BY DESC(?count) ?paper\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '[.rows[][0]]')\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nbody3=$(cat <<'__BODY__'\n{\n  \"query\": \"# Citing works per publication year, summed over the papers.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\\n  SELECT DISTINCT ?paper ?year ?count WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:hasYearlyCitationCount ?yearly .\\n    ?yearly pulse:citationYear ?year ;\\n            pulse:citationCount ?count .\\n    }\\n  }\\n}\\nGROUP BY ?year\\nORDER BY ?year\"\n}\n__BODY__\n)\nr3=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body3\")\nv3=$(echo \"$r3\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$v1\necho \"software_citations = $headline\"",
+    "js": "// Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Citations of acme-labs/widget.py's papers ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}`,\n  });\n  const v1 = r1.rows?.[0]?.[0] != null ? Number(r1.rows[0][0]) : null;\n\n  // ── trace 2: Papers describing acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper`,\n  });\n  const v2 = (r2.rows || []).map(row => row[0]);\n\n  // ── trace 3: Citing works per year, acme-labs/widget.py ──\n  const r3 = await post(\"/api/databases/sparql/query\", {\n    query: `# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year`,\n  });\n  const v3 = (r3.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`software_citations = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nquery1 = \"\"\"# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = int(r1['rows'][0][0]) if r1.get('rows') and r1['rows'][0][0] is not None else None\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nquery2 = \"\"\"# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = [row[0] for row in r2.get('rows', [])]\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nquery3 = \"\"\"# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year\"\"\"\nr3 = post('/api/databases/sparql/query', {\"query\": query3})\nv3 = [row[0] for row in r3.get('rows', [])]\n\n# ── unification ──\nheadline = v1\nprint(f\"software_citations = {headline}\")"
+   },
+   "secondary": "counted 2026-03-02 to 2026-06-14 by OpenAlex, over 2 papers",
+   "series": [
+    {
+     "date": "2019",
+     "value": 12
+    },
+    {
+     "date": "2020",
+     "value": 40
+    },
+    {
+     "date": "2021",
+     "value": 0
+    },
+    {
+     "date": "2022",
+     "value": 150
+    },
+    {
+     "date": "2023",
+     "value": 120
+    },
+    {
+     "date": "2024",
+     "value": 90
+    }
+   ],
+   "series_unit": "citing works",
+   "slug": "software_citations",
+   "unavailable": false,
+   "unification": "Sum of `pulse:citationCount` over the distinct papers this repository declares (`pulse:describedBy`) in `<urn:pulse:graph:canonical>`, each read from the paper's `pulse:hasCitationCount` as OpenAlex reported it on its `pulse:citationCountDate`. The yearly series sums the counts' `pulse:hasYearlyCitationCount`.",
+   "value": "412",
+   "visual": null
+  }
+ },
+ "empty": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no describing paper counted",
+   "notes": "No citation count is stored for this repository. Either it names no paper of its own (no CITATION.cff preferred-citation, CITATION.bib or 'How to cite' section), OpenAlex does not know that paper, or the repository has not been extracted and unified since GME began recording counts.\n\nCounts the works that cite the paper describing the software (`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or README asks to be cited), as OpenAlex reported them. GME reads the count when it extracts the repository and records it on the paper with its date, like the stars on a repository; it reuses an OpenAlex record for up to 90 days. The count shown is the latest the canonical graph holds, so it is as old as the last unification.\n\nLimits:\n\n- It counts citations of the paper, not use of the software: a paper can be cited for its method by people who never ran the code.\n- A repository with several papers shows their sum. A preprint and its journal version that OpenAlex keeps apart are two papers, so a work citing both counts twice; when OpenAlex has merged them, they are one.\n- Software DOIs (Zenodo) are not counted yet. Even once they are, they are rarely cited formally, and OpenAlex covers them thinly.\n- Mentions without a formal reference, such as a GitHub URL in a footnote or a methods section, are missed.\n- Papers linked from the README as related work never count: only the paper the repository asks to be cited for.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}",
+     "result_summary": "0 rows",
+     "store": "SPARQL",
+     "title": "Citations of acme-labs/widget.py's papers"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "software_citations",
+   "unavailable": false,
+   "unification": "Sum of `pulse:citationCount` over the distinct papers this repository declares (`pulse:describedBy`) in `<urn:pulse:graph:canonical>`, each read from the paper's `pulse:hasCitationCount` as OpenAlex reported it on its `pulse:citationCountDate`. The yearly series sums the counts' `pulse:hasYearlyCitationCount`.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "even": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}"
+   },
+   {
+    "backend": "sparql",
+    "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper"
+   },
+   {
+    "backend": "sparql",
+    "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "count": "400",
+     "detail": "https://doi.org/10.1000/widget.2019",
+     "label": "Widget: a toolkit for reproducible widgets",
+     "source": "OpenAlex"
+    },
+    {
+     "count": "12",
+     "detail": "https://doi.org/10.48550/arxiv.1901.00001",
+     "label": "https://doi.org/10.48550/arxiv.1901.00001",
+     "source": "OpenAlex"
+    }
+   ],
+   "headline_tone": null,
+   "label": "works citing its papers",
+   "notes": "Counts the works that cite the paper describing the software (`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or README asks to be cited), as OpenAlex reported them. GME reads the count when it extracts the repository and records it on the paper with its date, like the stars on a repository; it reuses an OpenAlex record for up to 90 days. The count shown is the latest the canonical graph holds, so it is as old as the last unification.\n\nLimits:\n\n- It counts citations of the paper, not use of the software: a paper can be cited for its method by people who never ran the code.\n- A repository with several papers shows their sum. A preprint and its journal version that OpenAlex keeps apart are two papers, so a work citing both counts twice; when OpenAlex has merged them, they are one.\n- Software DOIs (Zenodo) are not counted yet. Even once they are, they are rarely cited formally, and OpenAlex covers them thinly.\n- Mentions without a formal reference, such as a GitHub URL in a footnote or a methods section, are missed.\n- Papers linked from the README as related work never count: only the paper the repository asks to be cited for.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}",
+     "result_summary": "1 row",
+     "store": "SPARQL",
+     "title": "Citations of acme-labs/widget.py's papers"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper",
+     "result_summary": "2 papers",
+     "store": "SPARQL",
+     "title": "Papers describing acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year",
+     "result_summary": "6 years",
+     "store": "SPARQL",
+     "title": "Citing works per year, acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'software_citations' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# The latest citation counts of the papers this repository\\n# declares as its own, summed. Each paper counts once.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\\n  SELECT DISTINCT ?paper ?count ?date WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:citationCount ?count ;\\n             pulse:citationCountDate ?date .\\n    }\\n  }\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# The papers this repository declares, with their counts.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\\n  GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    OPTIONAL { ?paper schema:name ?title }\\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\\n               ?counted pulse:citationCount ?count ;\\n                        pulse:citationCountDate ?date }\\n  }\\n}\\nORDER BY DESC(?count) ?paper\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '[.rows[][0]]')\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nbody3=$(cat <<'__BODY__'\n{\n  \"query\": \"# Citing works per publication year, summed over the papers.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\\n  SELECT DISTINCT ?paper ?year ?count WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:hasYearlyCitationCount ?yearly .\\n    ?yearly pulse:citationYear ?year ;\\n            pulse:citationCount ?count .\\n    }\\n  }\\n}\\nGROUP BY ?year\\nORDER BY ?year\"\n}\n__BODY__\n)\nr3=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body3\")\nv3=$(echo \"$r3\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$v1\necho \"software_citations = $headline\"",
+    "js": "// Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Citations of acme-labs/widget.py's papers ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}`,\n  });\n  const v1 = r1.rows?.[0]?.[0] != null ? Number(r1.rows[0][0]) : null;\n\n  // ── trace 2: Papers describing acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper`,\n  });\n  const v2 = (r2.rows || []).map(row => row[0]);\n\n  // ── trace 3: Citing works per year, acme-labs/widget.py ──\n  const r3 = await post(\"/api/databases/sparql/query\", {\n    query: `# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year`,\n  });\n  const v3 = (r3.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`software_citations = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nquery1 = \"\"\"# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = int(r1['rows'][0][0]) if r1.get('rows') and r1['rows'][0][0] is not None else None\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nquery2 = \"\"\"# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = [row[0] for row in r2.get('rows', [])]\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nquery3 = \"\"\"# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year\"\"\"\nr3 = post('/api/databases/sparql/query', {\"query\": query3})\nv3 = [row[0] for row in r3.get('rows', [])]\n\n# ── unification ──\nheadline = v1\nprint(f\"software_citations = {headline}\")"
+   },
+   "secondary": "counted 2026-03-02 to 2026-06-14 by OpenAlex, over 2 papers",
+   "series": [
+    {
+     "date": "2019",
+     "value": 12
+    },
+    {
+     "date": "2020",
+     "value": 40
+    },
+    {
+     "date": "2021",
+     "value": 0
+    },
+    {
+     "date": "2022",
+     "value": 150
+    },
+    {
+     "date": "2023",
+     "value": 120
+    },
+    {
+     "date": "2024",
+     "value": 90
+    }
+   ],
+   "series_unit": "citing works",
+   "slug": "software_citations",
+   "unavailable": false,
+   "unification": "Sum of `pulse:citationCount` over the distinct papers this repository declares (`pulse:describedBy`) in `<urn:pulse:graph:canonical>`, each read from the paper's `pulse:hasCitationCount` as OpenAlex reported it on its `pulse:citationCountDate`. The yearly series sums the counts' `pulse:hasYearlyCitationCount`.",
+   "value": "412",
+   "visual": null
+  }
+ },
+ "no_index": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}"
+   },
+   {
+    "backend": "sparql",
+    "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper"
+   },
+   {
+    "backend": "sparql",
+    "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "count": "400",
+     "detail": "https://doi.org/10.1000/widget.2019",
+     "label": "Widget: a toolkit for reproducible widgets",
+     "source": "OpenAlex"
+    },
+    {
+     "count": "12",
+     "detail": "https://doi.org/10.48550/arxiv.1901.00001",
+     "label": "https://doi.org/10.48550/arxiv.1901.00001",
+     "source": "OpenAlex"
+    }
+   ],
+   "headline_tone": null,
+   "label": "works citing its papers",
+   "notes": "Counts the works that cite the paper describing the software (`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or README asks to be cited), as OpenAlex reported them. GME reads the count when it extracts the repository and records it on the paper with its date, like the stars on a repository; it reuses an OpenAlex record for up to 90 days. The count shown is the latest the canonical graph holds, so it is as old as the last unification.\n\nLimits:\n\n- It counts citations of the paper, not use of the software: a paper can be cited for its method by people who never ran the code.\n- A repository with several papers shows their sum. A preprint and its journal version that OpenAlex keeps apart are two papers, so a work citing both counts twice; when OpenAlex has merged them, they are one.\n- Software DOIs (Zenodo) are not counted yet. Even once they are, they are rarely cited formally, and OpenAlex covers them thinly.\n- Mentions without a formal reference, such as a GitHub URL in a footnote or a methods section, are missed.\n- Papers linked from the README as related work never count: only the paper the repository asks to be cited for.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}",
+     "result_summary": "1 row",
+     "store": "SPARQL",
+     "title": "Citations of acme-labs/widget.py's papers"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper",
+     "result_summary": "2 papers",
+     "store": "SPARQL",
+     "title": "Papers describing acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year",
+     "result_summary": "6 years",
+     "store": "SPARQL",
+     "title": "Citing works per year, acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'software_citations' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# The latest citation counts of the papers this repository\\n# declares as its own, summed. Each paper counts once.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\\n  SELECT DISTINCT ?paper ?count ?date WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:citationCount ?count ;\\n             pulse:citationCountDate ?date .\\n    }\\n  }\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# The papers this repository declares, with their counts.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\\n  GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    OPTIONAL { ?paper schema:name ?title }\\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\\n               ?counted pulse:citationCount ?count ;\\n                        pulse:citationCountDate ?date }\\n  }\\n}\\nORDER BY DESC(?count) ?paper\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '[.rows[][0]]')\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nbody3=$(cat <<'__BODY__'\n{\n  \"query\": \"# Citing works per publication year, summed over the papers.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\\n  SELECT DISTINCT ?paper ?year ?count WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:hasYearlyCitationCount ?yearly .\\n    ?yearly pulse:citationYear ?year ;\\n            pulse:citationCount ?count .\\n    }\\n  }\\n}\\nGROUP BY ?year\\nORDER BY ?year\"\n}\n__BODY__\n)\nr3=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body3\")\nv3=$(echo \"$r3\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$v1\necho \"software_citations = $headline\"",
+    "js": "// Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Citations of acme-labs/widget.py's papers ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}`,\n  });\n  const v1 = r1.rows?.[0]?.[0] != null ? Number(r1.rows[0][0]) : null;\n\n  // ── trace 2: Papers describing acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper`,\n  });\n  const v2 = (r2.rows || []).map(row => row[0]);\n\n  // ── trace 3: Citing works per year, acme-labs/widget.py ──\n  const r3 = await post(\"/api/databases/sparql/query\", {\n    query: `# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year`,\n  });\n  const v3 = (r3.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`software_citations = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nquery1 = \"\"\"# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = int(r1['rows'][0][0]) if r1.get('rows') and r1['rows'][0][0] is not None else None\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nquery2 = \"\"\"# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = [row[0] for row in r2.get('rows', [])]\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nquery3 = \"\"\"# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year\"\"\"\nr3 = post('/api/databases/sparql/query', {\"query\": query3})\nv3 = [row[0] for row in r3.get('rows', [])]\n\n# ── unification ──\nheadline = v1\nprint(f\"software_citations = {headline}\")"
+   },
+   "secondary": "counted 2026-03-02 to 2026-06-14 by OpenAlex, over 2 papers",
+   "series": [
+    {
+     "date": "2019",
+     "value": 12
+    },
+    {
+     "date": "2020",
+     "value": 40
+    },
+    {
+     "date": "2021",
+     "value": 0
+    },
+    {
+     "date": "2022",
+     "value": 150
+    },
+    {
+     "date": "2023",
+     "value": 120
+    },
+    {
+     "date": "2024",
+     "value": 90
+    }
+   ],
+   "series_unit": "citing works",
+   "slug": "software_citations",
+   "unavailable": false,
+   "unification": "Sum of `pulse:citationCount` over the distinct papers this repository declares (`pulse:describedBy`) in `<urn:pulse:graph:canonical>`, each read from the paper's `pulse:hasCitationCount` as OpenAlex reported it on its `pulse:citationCountDate`. The yearly series sums the counts' `pulse:hasYearlyCitationCount`.",
+   "value": "412",
+   "visual": null
+  }
+ },
+ "nothing_answers": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no describing paper counted",
+   "notes": "No citation count is stored for this repository. Either it names no paper of its own (no CITATION.cff preferred-citation, CITATION.bib or 'How to cite' section), OpenAlex does not know that paper, or the repository has not been extracted and unified since GME began recording counts.\n\nCounts the works that cite the paper describing the software (`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or README asks to be cited), as OpenAlex reported them. GME reads the count when it extracts the repository and records it on the paper with its date, like the stars on a repository; it reuses an OpenAlex record for up to 90 days. The count shown is the latest the canonical graph holds, so it is as old as the last unification.\n\nLimits:\n\n- It counts citations of the paper, not use of the software: a paper can be cited for its method by people who never ran the code.\n- A repository with several papers shows their sum. A preprint and its journal version that OpenAlex keeps apart are two papers, so a work citing both counts twice; when OpenAlex has merged them, they are one.\n- Software DOIs (Zenodo) are not counted yet. Even once they are, they are rarely cited formally, and OpenAlex covers them thinly.\n- Mentions without a formal reference, such as a GitHub URL in a footnote or a methods section, are missed.\n- Papers linked from the README as related work never count: only the paper the repository asks to be cited for.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "index": null,
+     "mode": null,
+     "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Citations of acme-labs/widget.py's papers"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "software_citations",
+   "unavailable": false,
+   "unification": "Sum of `pulse:citationCount` over the distinct papers this repository declares (`pulse:describedBy`) in `<urn:pulse:graph:canonical>`, each read from the paper's `pulse:hasCitationCount` as OpenAlex reported it on its `pulse:citationCountDate`. The yearly series sums the counts' `pulse:hasYearlyCitationCount`.",
+   "value": "—",
+   "visual": null
+  }
+ },
+ "sparse": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}"
+   },
+   {
+    "backend": "sparql",
+    "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper"
+   },
+   {
+    "backend": "sparql",
+    "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [
+    {
+     "count": "0",
+     "detail": "https://doi.org/10.1000/widget",
+     "label": "https://doi.org/10.1000/widget",
+     "source": "OpenAlex"
+    }
+   ],
+   "headline_tone": null,
+   "label": "works citing its paper",
+   "notes": "Counts the works that cite the paper describing the software (`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or README asks to be cited), as OpenAlex reported them. GME reads the count when it extracts the repository and records it on the paper with its date, like the stars on a repository; it reuses an OpenAlex record for up to 90 days. The count shown is the latest the canonical graph holds, so it is as old as the last unification.\n\nLimits:\n\n- It counts citations of the paper, not use of the software: a paper can be cited for its method by people who never ran the code.\n- A repository with several papers shows their sum. A preprint and its journal version that OpenAlex keeps apart are two papers, so a work citing both counts twice; when OpenAlex has merged them, they are one.\n- Software DOIs (Zenodo) are not counted yet. Even once they are, they are rarely cited formally, and OpenAlex covers them thinly.\n- Mentions without a formal reference, such as a GitHub URL in a footnote or a methods section, are missed.\n- Papers linked from the README as related work never count: only the paper the repository asks to be cited for.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}",
+     "result_summary": "1 row",
+     "store": "SPARQL",
+     "title": "Citations of acme-labs/widget.py's papers"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper",
+     "result_summary": "1 paper",
+     "store": "SPARQL",
+     "title": "Papers describing acme-labs/widget.py"
+    },
+    {
+     "engine": "sparql",
+     "error": null,
+     "index": null,
+     "mode": null,
+     "query": "# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year",
+     "result_summary": "0 years",
+     "store": "SPARQL",
+     "title": "Citing works per year, acme-labs/widget.py"
+    }
+   ],
+   "recipes": {
+    "bash": "#!/usr/bin/env bash\n# Reproduce the CHAOSS 'software_citations' metric (requires curl + jq).\nset -euo pipefail\n\nBASE=\"http://openpulse.epfl.ch:7507\"\nAUTH=\"openpulse:${OPENPULSE_TOKEN:?set OPENPULSE_TOKEN before running}\"\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nbody1=$(cat <<'__BODY__'\n{\n  \"query\": \"# The latest citation counts of the papers this repository\\n# declares as its own, summed. Each paper counts once.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\\n  SELECT DISTINCT ?paper ?count ?date WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:citationCount ?count ;\\n             pulse:citationCountDate ?date .\\n    }\\n  }\\n}\"\n}\n__BODY__\n)\nr1=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body1\")\nv1=$(echo \"$r1\" | jq -r '(.rows[0][0] | if . == null then null else tonumber end)')\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nbody2=$(cat <<'__BODY__'\n{\n  \"query\": \"# The papers this repository declares, with their counts.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\\n  GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    OPTIONAL { ?paper schema:name ?title }\\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\\n               ?counted pulse:citationCount ?count ;\\n                        pulse:citationCountDate ?date }\\n  }\\n}\\nORDER BY DESC(?count) ?paper\"\n}\n__BODY__\n)\nr2=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body2\")\nv2=$(echo \"$r2\" | jq -r '[.rows[][0]]')\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nbody3=$(cat <<'__BODY__'\n{\n  \"query\": \"# Citing works per publication year, summed over the papers.\\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\\nPREFIX schema: <http://schema.org/>\\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\\n  SELECT DISTINCT ?paper ?year ?count WHERE {\\n    GRAPH <urn:pulse:graph:canonical> {\\n    ?repo pulse:describedBy ?paper .\\n    FILTER(LCASE(STR(?repo)) = \\\"https://github.com/acme-labs/widget.py\\\")\\n    ?paper pulse:hasCitationCount ?counted .\\n    ?counted pulse:hasYearlyCitationCount ?yearly .\\n    ?yearly pulse:citationYear ?year ;\\n            pulse:citationCount ?count .\\n    }\\n  }\\n}\\nGROUP BY ?year\\nORDER BY ?year\"\n}\n__BODY__\n)\nr3=$(curl -sf -u \"$AUTH\" -H \"content-type: application/json\" \\\n        -X POST \"$BASE/api/databases/sparql/query\" --data \"$body3\")\nv3=$(echo \"$r3\" | jq -r '[.rows[][0]]')\n\n# ── unification ──\nheadline=$v1\necho \"software_citations = $headline\"",
+    "js": "// Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN.\n// Requires Node 18+ (built-in fetch + Buffer).\n\nconst BASE = \"http://openpulse.epfl.ch:7507\";\nconst TOKEN = process.env.OPENPULSE_TOKEN;\nif (!TOKEN) { console.error(\"set OPENPULSE_TOKEN\"); process.exit(1); }\nconst AUTH = \"Basic \" + Buffer.from(`openpulse:${TOKEN}`).toString(\"base64\");\n\nasync function post(path, body) {\n  const r = await fetch(BASE + path, {\n    method: \"POST\",\n    headers: { \"Authorization\": AUTH, \"Content-Type\": \"application/json\" },\n    body: JSON.stringify(body),\n  });\n  if (!r.ok) throw new Error(\"HTTP \" + r.status);\n  return r.json();\n}\n\n(async () => {\n  // ── trace 1: Citations of acme-labs/widget.py's papers ──\n  const r1 = await post(\"/api/databases/sparql/query\", {\n    query: `# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}`,\n  });\n  const v1 = r1.rows?.[0]?.[0] != null ? Number(r1.rows[0][0]) : null;\n\n  // ── trace 2: Papers describing acme-labs/widget.py ──\n  const r2 = await post(\"/api/databases/sparql/query\", {\n    query: `# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper`,\n  });\n  const v2 = (r2.rows || []).map(row => row[0]);\n\n  // ── trace 3: Citing works per year, acme-labs/widget.py ──\n  const r3 = await post(\"/api/databases/sparql/query\", {\n    query: `# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year`,\n  });\n  const v3 = (r3.rows || []).map(row => row[0]);\n\n  // ── unification ──\n  const headline = v1;\n  console.log(`software_citations = ${headline}`);\n})();",
+    "python": "\"\"\"Reproduce the CHAOSS 'software_citations' metric. Set OPENPULSE_TOKEN before running.\"\"\"\nimport os\nimport requests\nfrom requests.auth import HTTPBasicAuth\n\nBASE = \"http://openpulse.epfl.ch:7507\"\nAUTH = HTTPBasicAuth(\"openpulse\", os.environ[\"OPENPULSE_TOKEN\"])\n\ndef post(path, body):\n    r = requests.post(BASE + path, json=body, auth=AUTH, timeout=30)\n    r.raise_for_status()\n    return r.json()\n\n# ── trace 1: Citations of acme-labs/widget.py's papers ──\nquery1 = \"\"\"# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}\"\"\"\nr1 = post('/api/databases/sparql/query', {\"query\": query1})\nv1 = int(r1['rows'][0][0]) if r1.get('rows') and r1['rows'][0][0] is not None else None\n\n# ── trace 2: Papers describing acme-labs/widget.py ──\nquery2 = \"\"\"# The papers this repository declares, with their counts.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT DISTINCT ?paper ?title ?count ?date WHERE {\n  GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    OPTIONAL { ?paper schema:name ?title }\n    OPTIONAL { ?paper pulse:hasCitationCount ?counted .\n               ?counted pulse:citationCount ?count ;\n                        pulse:citationCountDate ?date }\n  }\n}\nORDER BY DESC(?count) ?paper\"\"\"\nr2 = post('/api/databases/sparql/query', {\"query\": query2})\nv2 = [row[0] for row in r2.get('rows', [])]\n\n# ── trace 3: Citing works per year, acme-labs/widget.py ──\nquery3 = \"\"\"# Citing works per publication year, summed over the papers.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT ?year (SUM(?count) AS ?citing) WHERE {\n  SELECT DISTINCT ?paper ?year ?count WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:hasYearlyCitationCount ?yearly .\n    ?yearly pulse:citationYear ?year ;\n            pulse:citationCount ?count .\n    }\n  }\n}\nGROUP BY ?year\nORDER BY ?year\"\"\"\nr3 = post('/api/databases/sparql/query', {\"query\": query3})\nv3 = [row[0] for row in r3.get('rows', [])]\n\n# ── unification ──\nheadline = v1\nprint(f\"software_citations = {headline}\")"
+   },
+   "secondary": "counted 2026-06-14 by OpenAlex, over 1 paper",
+   "series": [],
+   "series_unit": "citing works",
+   "slug": "software_citations",
+   "unavailable": false,
+   "unification": "Sum of `pulse:citationCount` over the distinct papers this repository declares (`pulse:describedBy`) in `<urn:pulse:graph:canonical>`, each read from the paper's `pulse:hasCitationCount` as OpenAlex reported it on its `pulse:citationCountDate`. The yearly series sums the counts' `pulse:hasYearlyCitationCount`.",
+   "value": "0",
+   "visual": null
+  }
+ },
+ "stores_raise": {
+  "requests": [
+   {
+    "backend": "sparql",
+    "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}"
+   }
+  ],
+  "result": {
+   "error": null,
+   "examples": [],
+   "headline_tone": null,
+   "label": "no describing paper counted",
+   "notes": "No citation count is stored for this repository. Either it names no paper of its own (no CITATION.cff preferred-citation, CITATION.bib or 'How to cite' section), OpenAlex does not know that paper, or the repository has not been extracted and unified since GME began recording counts.\n\nCounts the works that cite the paper describing the software (`pulse:describedBy`: the paper its CITATION.cff, CITATION.bib or README asks to be cited), as OpenAlex reported them. GME reads the count when it extracts the repository and records it on the paper with its date, like the stars on a repository; it reuses an OpenAlex record for up to 90 days. The count shown is the latest the canonical graph holds, so it is as old as the last unification.\n\nLimits:\n\n- It counts citations of the paper, not use of the software: a paper can be cited for its method by people who never ran the code.\n- A repository with several papers shows their sum. A preprint and its journal version that OpenAlex keeps apart are two papers, so a work citing both counts twice; when OpenAlex has merged them, they are one.\n- Software DOIs (Zenodo) are not counted yet. Even once they are, they are rarely cited formally, and OpenAlex covers them thinly.\n- Mentions without a formal reference, such as a GitHub URL in a footnote or a methods section, are missed.\n- Papers linked from the README as related work never count: only the paper the repository asks to be cited for.",
+   "queries": [
+    {
+     "engine": "sparql",
+     "error": "sparql exploded",
+     "index": null,
+     "mode": null,
+     "query": "# The latest citation counts of the papers this repository\n# declares as its own, summed. Each paper counts once.\nPREFIX pulse:  <https://open-pulse.epfl.ch/ontology#>\nPREFIX schema: <http://schema.org/>\nSELECT (SUM(?count) AS ?total) (COUNT(?paper) AS ?papers)\n       (MIN(?date) AS ?earliest) (MAX(?date) AS ?latest) WHERE {\n  SELECT DISTINCT ?paper ?count ?date WHERE {\n    GRAPH <urn:pulse:graph:canonical> {\n    ?repo pulse:describedBy ?paper .\n    FILTER(LCASE(STR(?repo)) = \"https://github.com/acme-labs/widget.py\")\n    ?paper pulse:hasCitationCount ?counted .\n    ?counted pulse:citationCount ?count ;\n             pulse:citationCountDate ?date .\n    }\n  }\n}",
+     "result_summary": "error",
+     "store": "SPARQL",
+     "title": "Citations of acme-labs/widget.py's papers"
+    }
+   ],
+   "recipes": null,
+   "secondary": null,
+   "series": [],
+   "series_unit": "events",
+   "slug": "software_citations",
+   "unavailable": false,
+   "unification": "Sum of `pulse:citationCount` over the distinct papers this repository declares (`pulse:describedBy`) in `<urn:pulse:graph:canonical>`, each read from the paper's `pulse:hasCitationCount` as OpenAlex reported it on its `pulse:citationCountDate`. The yearly series sums the counts' `pulse:hasYearlyCitationCount`.",
+   "value": "—",
+   "visual": null
+  }
+ }
+}
