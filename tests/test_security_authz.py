@@ -16,6 +16,7 @@ import dataclasses
 import json
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -634,17 +635,22 @@ def test_stop_script_only_signals_the_matching_quest_run(tmp_path: Path) -> None
             ["bash", "-c", script], capture_output=True, check=False
         ).returncode
 
-    def spawn(argv0: str | None, stdout: Any) -> subprocess.Popen:
-        cmd = f"exec -a {argv0!r} sleep 30" if argv0 else "exec sleep 30"
-        return subprocess.Popen(["bash", "-c", cmd], stdout=stdout)
+    def spawn(argv0: str, stdout: Any) -> subprocess.Popen:
+        # A Python sleeper under a fake argv[0], not `sleep`: a multicall
+        # coreutils (Nix) picks the program from argv[0] and exits at once.
+        # Popen returns once the exec has happened, so cmdline is in place.
+        return subprocess.Popen(
+            [argv0, "-c", "import time; time.sleep(30)"],
+            executable=sys.executable,
+            stdout=stdout,
+        )
 
-    unrelated = spawn(None, subprocess.DEVNULL)
+    unrelated = spawn("unrelated-daemon", subprocess.DEVNULL)
     with log.open("wb") as fh, other_log.open("wb") as other_fh:
         quest = spawn("open-pulse quest start --config q.yml", fh)
         lookalike = spawn("open-pulse quest start --config q.yml", other_fh)
     procs = [unrelated, quest, lookalike]
     try:
-        time.sleep(0.3)  # let the execs land
         assert run(unrelated.pid, log) == 4
         assert unrelated.poll() is None
         assert run(lookalike.pid, log) == 4
