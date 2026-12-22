@@ -72,7 +72,7 @@ docker compose -f docker-compose.yml \
 
 | Profile | Adds |
 | --- | --- |
-| `default` | No profile: only services without one (in practice the overlays' services, such as `open-pulse-cli`). The main stack has none since Neo4j left; the crawl graph lives in Oxigraph (`sparql`). |
+| `default` | No profile: only services without one (in practice the overlays' services, such as `open-pulse-cli`). The main stack has none; the crawl graph lives in Oxigraph (`sparql`). |
 | `crawler` | `open-pulse-crawler` |
 | `extractor` | `git-metadata-extractor` + `open-pulse-selenium` |
 | `sparql` | `oxigraph-open-pulse` + `sparql-proxy-open-pulse` |

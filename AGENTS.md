@@ -370,14 +370,11 @@ it with a fixture.
 ## 8. Data model and metrics
 
 - **Crawl graph:** the crawler's accounts, resources and their relations, in
-  the named graph `urn:pulse:graph:crawl` and the crawl vocabulary
-  (`https://open-pulse.epfl.ch/ontology/crawl#`, prefix `crawl:`), loaded by
-  `services/crawl_rdf.py`. Classes `crawl:UserAccount`,
-  `crawl:OrganizationAccount`, `crawl:Resource`, `crawl:CrawlRun`; edges such
-  as `crawl:owns`, `crawl:contributesTo`, `crawl:forkOf`, `crawl:dependsOn`.
-  Edges only accumulate; single values (name, owner handle, …) are replaced by
-  each upload; `crawl:exploredAt` is never cleared by a later crawl. A scoped
-  reader token sees it only when the graph is in its list. Count it with
+  the named graph `urn:pulse:graph:crawl` (prefix `crawl:` =
+  `https://open-pulse.epfl.ch/ontology/crawl#`), loaded by
+  `services/crawl_rdf.py`. Edges only accumulate; each upload replaces single
+  values such as the name; `crawl:exploredAt` is never cleared. A scoped
+  reader token sees it only if the graph is in its list. Count it with
   `SELECT ?t (COUNT(?s) AS ?n) WHERE { GRAPH <urn:pulse:graph:crawl> { ?s a ?t } } GROUP BY ?t`.
 - **Oxigraph:** JSON-LD from GME converted to N-Triples client-side and loaded
   through `/store`. Endpoints used by the code: `/query`, `/update`, `/store`.
@@ -398,16 +395,13 @@ it with a fixture.
   and Quality. API: `GET /api/v1/metrics/chaoss` with `window` (days),
   `category`, `include=traces,recipes,series`, `refresh`; plus `/topics` and
   `/repos`. Reference: `docs/development/reference/chaoss-api.md`.
-- **Citation counts:** GME records a paper's OpenAlex citation count, its
-  date and its yearly counts on the article a repository declares
-  (`pulse:describedBy`), when it extracts the repository
-  (`V2_DESCRIBED_BY_ARTICLES_ENABLED`, on in the stack).
-  `software_citations` reads them from the canonical graph
-  (`urn:pulse:graph:canonical`), so counts appear after the next
-  unification; it never calls OpenAlex. Its project roll-up
-  (`sum_distinct`) counts a paper several repositories share once.
-  `academic_impact` is a different thing: papers written by the
-  contributors.
+- **Citation counts:** GME records the OpenAlex citation count, with its date,
+  on the paper a repository declares (`pulse:describedBy`)
+  (`V2_DESCRIBED_BY_ARTICLES_ENABLED`, on in the stack). `software_citations`
+  reads it from `urn:pulse:graph:canonical`, so counts appear after the next
+  unification; it never calls OpenAlex itself. A paper several repositories
+  share counts once in a project roll-up. `academic_impact` is different:
+  papers written by the contributors.
 
 ## 9. Development workflow
 

@@ -77,35 +77,29 @@ curl -su "reader:$HUB_AUTH_READER" \
 
 ## Citation data
 
-`software_citations` (*Software Paper Citations*) is the number of
-works citing the paper or papers a repository names as its own
-(`pulse:describedBy`), as counted by [OpenAlex](https://openalex.org).
-The metadata extractor reads the count when it extracts the repository
-and records it on the paper with its date, reusing an OpenAlex record
-for up to 90 days. The Hub does not call OpenAlex: it reads the count
-from the canonical graph, so the value is as fresh as the last
-extraction and unification, and `secondary` says when it was counted.
-`series` gives the citing works per publication year, and `examples`
-lists each paper with its own count.
+`software_citations` (*Software Paper Citations*) counts the works that
+cite the paper a repository names as its own (`pulse:describedBy`), as
+reported by [OpenAlex](https://openalex.org). The extractor records the
+count and its date when it extracts the repository, reusing an OpenAlex
+record for up to 90 days. The Hub reads the count from the canonical
+graph and never calls OpenAlex, so the value is as fresh as the last
+extraction. `secondary` gives the count's date, `series` the citing works
+per year, and `examples` each paper's own count.
 
 Limits:
 
 - It counts citations of the paper, not use of the software.
-- Only papers the repository declares as its own (a `CITATION.cff`
-  `preferred-citation`, a `CITATION.bib` or a README "How to cite"
-  section) are counted. A repository that declares none shows no data.
+- Only declared papers count: a `CITATION.cff` `preferred-citation`, a
+  `CITATION.bib` or a README "How to cite" section. No declared paper
+  means no data.
 - Software DOIs (Zenodo) are not counted yet.
-- Mentions without a formal reference, such as a GitHub URL in a
-  footnote, are missed.
-- A repository with several papers shows their sum. A preprint and its
-  journal version that OpenAlex keeps apart are two papers, so a work
-  citing both counts twice.
-- The project roll-up adds each distinct paper once, so a paper two
-  repositories of the project declare is not counted twice. A work
-  citing the papers of two repositories still counts once for each.
+- Informal mentions, such as a GitHub URL in a footnote, are missed.
+- Several papers are summed. A preprint and its journal version count as
+  two papers.
+- A project counts each distinct paper once.
 
-`academic_impact` is a different metric: papers written by the
-repository's contributors.
+`academic_impact` is different: papers written by the repository's
+contributors.
 
 Per-project results are cached (default TTL 8 days, disk-persisted) and
 warmed weekly — see

@@ -48,15 +48,10 @@ graph LR
   R -- forkOf --> R2
 ```
 
-Three node classes and twelve relations, all in the `crawl:` namespace. The
-core relations are `crawl:owns`, `crawl:contributesTo`, `crawl:memberOf` and
-`crawl:forkOf`; the crawler can additionally record `crawl:dependsOn`,
-`crawl:starred`, `crawl:watches`, `crawl:follows`, `crawl:openedIssueIn`,
-`crawl:openedPullRequestIn`, `crawl:commentedIn` and
-`crawl:reviewedPullRequestIn` (issue and pull-request edges are opt-in via
-the quest's `crawl_issues` / `crawl_prs` flags). The
-[crawl graph page](crawl-graph.md) lists every class and property and how
-uploads change the graph.
+Three node classes and twelve relations, all in the `crawl:` namespace. Issue
+and pull-request relations are recorded only when the quest sets `crawl_issues`
+or `crawl_prs`. The [crawl graph page](crawl-graph.md) lists every class and
+property, and how uploads change the graph.
 
 ### SPARQL examples
 
